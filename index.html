@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Vocal Room — 正在連線</title>
+<style>
+:root{
+  --bg:#0a0a0d; --panel:#12131a; --line:rgba(255,255,255,.10);
+  --fg:#f2f4f8; --muted:#959cad; --accent:#6c8cff; --bad:#ff7466;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:radial-gradient(ellipse 65% 40% at 50% 0%,rgba(108,140,255,.14),transparent 72%),var(--bg);
+  color:var(--fg);font:15px/1.55 var(--font);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.card{
+  width:min(400px,100%);padding:34px 26px 28px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+  border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.55);
+  display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;
+}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:rgba(158,178,224,.72)}
+h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#bcc8e0);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.spin{
+  width:34px;height:34px;border-radius:50%;
+  border:2.5px solid rgba(108,140,255,.2);border-top-color:var(--accent);
+  animation:rot .85s linear infinite;margin:4px 0;
+}
+@keyframes rot{to{transform:rotate(360deg)}}
+.msg{margin:0;font-size:14px;color:var(--muted)}
+.acts{display:flex;gap:10px;width:100%;justify-content:center;margin-top:4px;flex-wrap:wrap}
+a.btn,button.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:42px;padding:9px 20px;border-radius:999px;font:600 14px var(--font);
+  text-decoration:none;cursor:pointer;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.05);color:var(--fg);transition:background .15s,border-color .15s;
+}
+a.btn.primary,button.btn.primary{
+  background:var(--accent);border-color:var(--accent);color:#0a0a0d;font-weight:700;
+}
+a.btn:hover,button.btn:hover{border-color:var(--accent);background:rgba(108,140,255,.16)}
+a.btn.primary:hover{background:#829eff}
+.meta{font-size:11.5px;color:rgba(149,156,173,.65);margin-top:4px;word-break:break-all}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="kicker">VOCAL STUDIO</div>
+  <h1>練唱調音器</h1>
+  <div class="spin" id="spin" aria-hidden="true"></div>
+  <p class="msg" id="msg">正在取得最新伺服器位址…</p>
+  <div class="acts" id="acts" hidden>
+    <a class="btn primary" id="goBtn" href="#">立即進入</a>
+    <button class="btn" id="retryBtn" type="button">重新連線</button>
+  </div>
+  <div class="meta" id="meta" hidden></div>
+</main>
+<script>
+(function(){
+  const REPO = 'vocal-room/vocal-room.github.io';
+  const SAFE_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
+  const $ = id => document.getElementById(id);
+
+  function parseUrlObj(obj){
+    if (!obj || typeof obj !== 'object') return null;
+    const raw = String(obj.url || '').trim().replace(/\/+$/, '');
+    if (!SAFE_RE.test(raw)) return null;
+    return { url: raw, updated: String(obj.updated || '') };
+  }
+
+  async function fetchLatest(){
+    // 1) GitHub Contents API：無 CDN 快取，伺服器推新網址後 1 秒內即時生效
+    try {
+      const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/url.json', {
+        cache: 'no-store',
+        headers: { 'Accept': 'application/vnd.github+json' }
+      });
+      if (r.ok){
+        const j = await r.json();
+        if (j && j.content){
+          const txt = atob(String(j.content).replace(/\s+/g, ''));
+          const hit = parseUrlObj(JSON.parse(txt));
+          if (hit) return hit;
+        }
+      }
+    } catch(e){}
+    // 2) 備援：raw.githubusercontent.com
+    try {
+      const r = await fetch('https://raw.githubusercontent.com/' + REPO + '/main/url.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok){
+        const hit = parseUrlObj(await r.json());
+        if (hit) return hit;
+      }
+    } catch(e){}
+    // 3) 最後備援：同源 url.json
+    try {
+      const r = await fetch('./url.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok){
+        const hit = parseUrlObj(await r.json());
+        if (hit) return hit;
+      }
+    } catch(e){}
+    return null;
+  }
+
+  async function run(){
+    $('spin').hidden = false;
+    $('acts').hidden = true;
+    $('msg').textContent = '正在取得最新伺服器位址…';
+    const info = await fetchLatest();
+    if (!info){
+      $('spin').hidden = true;
+      $('msg').textContent = '目前找不到有效的連線位址，請確認伺服器電腦已開機並開啟通道。';
+      $('goBtn').hidden = true;
+      $('acts').hidden = false;
+      return;
+    }
+    const suffix = (location.search || '') + (location.hash || '');
+    const target = info.url + '/' + suffix.replace(/^\/+/, '');
+    $('goBtn').href = target;
+    $('goBtn').hidden = false;
+    if (info.updated){
+      $('meta').textContent = '上次同步：' + info.updated;
+      $('meta').hidden = false;
+    }
+    $('msg').textContent = '連線就緒，正在前往練唱頁…';
+    setTimeout(() => {
+      $('spin').hidden = true;
+      $('acts').hidden = false;
+    }, 1500);
+    location.replace(target);
+  }
+
+  $('retryBtn').onclick = () => run();
+  run();
+})();
+</script>
+</body>
+</html>
