@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin"><!-- 只送「https://vocal-room.github.io」這個來源（不含路徑、不含 #）：練唱頁靠它確認權杖真的是入口頁交過來的 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com 'self'; base-uri 'none'; form-action 'none'">
 <title>Vocal Room — 正在連線</title>
 <style>
 :root{
@@ -69,6 +70,64 @@ a.btn.primary:hover{background:#829eff}
   const SAFE_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
   const $ = id => document.getElementById(id);
 
+  // ---------- 記住這台裝置（換網址免重新登入，2026-12-04）----------
+  // 練唱頁登入時勾「記住這台裝置」→ 小幫手發一張裝置權杖 → 練唱頁跳回這裡（網址 # 後面，不會送到任何伺服器）交給這頁存在
+  // 這個網站自己的 localStorage。之後不管通道網址怎麼換，這頁轉過去時把權杖放在 # 後面交給新網址的練唱頁，
+  // 練唱頁拿它換一張新的登入（權杖每用一次就換新，新的再跳回來這裡存）。
+  // 防偽：每次轉過去都帶一個一次性的 vr_n（只有這頁和那個分頁知道）；跳回來時 vr_n 對得上才收（擋別人用連結塞權杖給你）。
+  const K_TOK = 'vr-dev', K_PEND = 'vr-pend';
+  const TOK_RE = /^[A-Za-z0-9_-]{12,32}\.[A-Za-z0-9_-]{40,128}$/;
+  const N_RE = /^[A-Za-z0-9_-]{20,64}$/;
+  const PEND_MAX = 8, PEND_TTL = 12 * 3600 * 1000;
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+    set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
+    del(k){ try { localStorage.removeItem(k); } catch(e){} },
+  };
+  function pendList(){
+    let a = [];
+    try { a = JSON.parse(store.get(K_PEND) || '[]'); } catch(e){}
+    const now = Date.now();
+    return (Array.isArray(a) ? a : []).filter(x => x && N_RE.test(String(x.n || '')) && now - (+x.t || 0) < PEND_TTL);
+  }
+  function newNonce(){
+    const b = new Uint8Array(18); crypto.getRandomValues(b);
+    const n = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const a = pendList(); a.push({n, t: Date.now()});
+    store.set(K_PEND, JSON.stringify(a.slice(-PEND_MAX)));
+    return n;
+  }
+  function takeNonce(n){             // 對得上 → 用掉（一次性）
+    if (!N_RE.test(String(n || ''))) return false;
+    const a = pendList(), i = a.findIndex(x => x.n === n);
+    if (i < 0) return false;
+    a.splice(i, 1); store.set(K_PEND, JSON.stringify(a));
+    return true;
+  }
+  function cleanNext(s){             // 回練唱頁要回到哪（只收「/」開頭的路徑；一律接在最新的通道網址後面，不會被帶去別的網站）
+    s = String(s || '');
+    return (s.length <= 400 && /^\/(?![\/\\])[^\s\\#]*$/.test(s)) ? s : '';
+  }
+  let next = '';
+  (function incoming(){            // 練唱頁跳回來：存新權杖／忘記權杖
+    const h = location.hash || '';
+    if (!/(^#|&)vr_n=/.test(h)) return;
+    const p = new URLSearchParams(h.slice(1));
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    if (!takeNonce(p.get('vr_n'))) return;          // 不是這頁發出去的 → 什麼都不做
+    const tok = p.get('vr_save');
+    if (tok && TOK_RE.test(tok)) store.set(K_TOK, tok);
+    else if (p.get('vr_forget') === '1') store.del(K_TOK);
+    next = cleanNext(p.get('vr_next'));
+  })();
+  function handoff(){              // 轉去練唱頁時放在 # 後面的東西
+    const q = new URLSearchParams();
+    q.set('vr_n', newNonce());
+    const tok = store.get(K_TOK);
+    if (tok && TOK_RE.test(tok)) q.set('vr_dev', tok);
+    return '#' + q.toString();
+  }
+
   function parseUrlObj(obj){
     if (!obj || typeof obj !== 'object') return null;
     const raw = String(obj.url || '').trim().replace(/\/+$/, '');
@@ -123,9 +182,10 @@ a.btn.primary:hover{background:#829eff}
       $('acts').hidden = false;
       return;
     }
-    const suffix = (location.search || '') + (location.hash || '');
-    const target = info.url + '/' + suffix.replace(/^\/+/, '');
-    $('goBtn').href = target;
+    const base = info.url + (next || ('/' + (location.search || '')));
+    const target = base + handoff();
+    $('goBtn').href = base;                         // 按鈕不放權杖（長按複製連結也不會帶出去）
+    $('goBtn').onclick = e => { e.preventDefault(); location.replace(info.url + (next || ('/' + (location.search || ''))) + handoff()); };
     $('goBtn').hidden = false;
     if (info.updated){
       $('meta').textContent = '上次同步：' + info.updated;
