@@ -890,11 +890,15 @@ function syncSmoothClock(t, nowMs){
   const pred = ktv.smoothT + dtPerf * effRate;
   const lastRaw = ktv._lastYtRawT != null ? ktv._lastYtRawT : ktv.rawYtT;
   if (t === lastRaw || Math.abs(t - lastRaw) < 1e-4){
-    // YouTube iframe 還沒回報新秒數：絕不把平滑時鐘拉回舊值倒車，只防長時間緩衝跑太遠
+    // YouTube iframe 還沒回報新秒數：絕不把平滑時鐘拉回舊值倒車；
+    // 在首頁／歌單／紀錄等頁時 #ytBox 移出視窗外（left:-10000px），Chromium 會將跨源 iframe 節流至 1~2 秒回報一次，
+    // 若沿用 0.65s 上限會造成底部播放列歌詞「每 0.65 秒卡死再瞬跳 1.5 秒」；播放中（YT state===1）放寬至 2.6s 維持絲滑連續。
     ktv._effRate = effRate;
+    const ytState = (ktv.player && typeof ktv.player.getPlayerState === 'function') ? ktv.player.getPlayerState() : -1;
+    const maxCoast = (!isStemPlaying && ytState === 1) ? 2.6 : 0.65;
     let outT = pred;
-    if (pred - targetT > 0.65){
-      ktv.smoothT = targetT + 0.65;
+    if (pred - targetT > maxCoast){
+      ktv.smoothT = targetT + maxCoast;
       ktv.smoothPerf = now;
       outT = ktv.smoothT;
     }

@@ -1,32 +1,30 @@
 /* =====================================================================
- * VocalRoom 歌姬桌寵 — 零位移浮動看板娘／隨機亂入／爬 Logo＆黑膠 CD／5 人同台
+ * VocalRoom 歌姬桌寵 — Live2D 2D 網格骨骼變形＋真實 Shimeji 物理桌寵
  * 嚴格隔離：所有節點皆直接掛載於 document.body（position: fixed），對 #app 0px 零影響
  * ===================================================================== */
 
-/* ---------- 主看板娘容器（右下角預設，自動閃避 #miniDock） ---------- */
+/* ---------- 主看板娘容器（全畫面自由走動／爬行／坐上 Logo＆CD，座標由物理引擎控制） ---------- */
 #mcRoot{
   --mc-accent:#b8a4ff;
   --mc-glow:rgba(184,164,255,.32);
-  --mc-beat-ms:600ms;
   --mc-h:132px;
   position:fixed;
-  right:18px;
-  bottom:18px;
-  z-index:60;
+  left:0;
+  top:0;
+  z-index:62;
   display:flex;
   flex-direction:column;
-  align-items:flex-end;
+  align-items:center;
   pointer-events:none;
   user-select:none;
   -webkit-user-select:none;
   touch-action:none;
-  transition:bottom .24s cubic-bezier(.22,1,.36,1),opacity .22s ease;
+  will-change:transform;
   font-family:var(--font);
 }
 #mcRoot[hidden]{display:none !important}
-body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
-#mcRoot.mc-dragging{transition:none !important}
-#mcRoot.mc-dragging .mcStage{cursor:grabbing;transform:scale(1.04) translateY(-4px)}
+#mcRoot.mc-dragging .mcStage{cursor:grabbing}
+#mcRoot.mc-perched{z-index:66}
 
 /* 舞台區（單人或 5 人同台） */
 .mcStage{
@@ -37,49 +35,60 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   gap:2px;
   pointer-events:auto;
   cursor:grab;
-  transition:transform .18s ease;
 }
 
-/* 單一歌姬卡片 */
+/* 單一歌姬骨骼畫布單元（寬高對齊角色實體，畫布四邊適度外擴防變形裁切） */
 .mcUnit{
   position:relative;
   display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:flex-end;
+  align-items:flex-end;
+  justify-content:center;
   height:var(--mc-h);
-  min-width:calc(var(--mc-h) * .72);
+  width:calc(var(--mc-h) * .72);
   pointer-events:auto;
-  transform-origin:50% 94%;
-  will-change:transform;
+  overflow:visible;
 }
 .mcAura{
   position:absolute;
-  bottom:4px;
+  bottom:2px;
   left:50%;
-  width:68%;
-  height:20px;
+  width:70%;
+  height:16px;
   transform:translateX(-50%);
   border-radius:999px;
   background:radial-gradient(ellipse at center,var(--mc-glow) 0%,transparent 72%);
   filter:blur(6px);
-  opacity:.72;
+  opacity:.55;
   pointer-events:none;
-  transition:opacity .25s ease,transform .25s ease;
+  transition:opacity .22s ease,transform .22s ease;
 }
-.mcSprite{
+#mcRoot.mc-air .mcAura,
+#mcRoot.mc-climb .mcAura{
+  opacity:.12;
+  transform:translateX(-50%) scale(.65);
+}
+#mcRoot.mc-play.mc-high .mcAura{
+  opacity:.95;
+  transform:translateX(-50%) scale(1.22);
+}
+
+.mcCanvas{
+  position:absolute;
+  left:50%;
+  bottom:0;
+  transform:translateX(-50%);
   display:block;
-  height:var(--mc-h);
-  width:auto;
-  max-width:calc(var(--mc-h) * 1.05);
-  object-fit:contain;
   pointer-events:none;
-  -webkit-user-drag:none;
-  filter:drop-shadow(0 6px 14px rgba(0,0,0,.58));
-  transform-origin:50% 95%;
-  transition:opacity .18s ease,filter .22s ease;
+  filter:drop-shadow(0 6px 13px rgba(0,0,0,.56));
+  transition:filter .22s ease;
 }
-.mcSprite.mc-swap{animation:mcSwapPop .28s cubic-bezier(.22,1,.36,1)}
+#mcRoot.mc-sleep .mcCanvas{
+  filter:drop-shadow(0 5px 10px rgba(0,0,0,.48)) brightness(.93);
+}
+.mcUnit.mc-blush .mcCanvas{
+  filter:drop-shadow(0 5px 14px rgba(255,142,188,.52));
+}
+
 .mcFallback{
   display:none;
   align-items:center;
@@ -94,18 +103,19 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   font-weight:700;
   box-shadow:var(--shadow-sm);
 }
-.mcUnit.mc-img-err .mcSprite{display:none}
+.mcUnit.mc-img-err .mcCanvas{display:none}
 .mcUnit.mc-img-err .mcFallback{display:flex}
 
 /* 臉紅光暈（摸頭／互動時） */
 .mcBlush{
   position:absolute;
-  inset:18% 12% 28% 12%;
+  inset:16% 10% 34% 10%;
   border-radius:50%;
   background:radial-gradient(circle,rgba(255,142,188,.34) 0%,transparent 68%);
   opacity:0;
   pointer-events:none;
   transition:opacity .22s ease;
+  z-index:2;
 }
 .mcUnit.mc-blush .mcBlush{opacity:1}
 
@@ -113,9 +123,9 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
 .mcRx{
   position:absolute;
   top:-10px;
-  right:-10px;
-  width:42px;
-  height:42px;
+  right:-12px;
+  width:40px;
+  height:40px;
   border-radius:999px;
   background:var(--pop-bg);
   border:1px solid var(--line2);
@@ -128,7 +138,7 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   opacity:0;
   transform:scale(.5) translateY(6px);
   transition:opacity .18s ease,transform .22s cubic-bezier(.22,1,.36,1);
-  z-index:4;
+  z-index:5;
 }
 .mcRx.show{opacity:1;transform:scale(1) translateY(0)}
 .mcRx img{
@@ -145,14 +155,14 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   letter-spacing:.02em;
 }
 
-/* 語音小氣泡（主看板娘） */
+/* 語音小氣泡（智慧避開螢幕上／左／右邊緣） */
 .mcBubble{
   position:absolute;
   bottom:calc(100% + 6px);
-  right:4px;
+  left:50%;
   max-width:176px;
   padding:5px 10px;
-  border-radius:11px 11px 3px 11px;
+  border-radius:11px;
   background:var(--pop-bg);
   border:1px solid var(--line2);
   backdrop-filter:var(--blur-subtle);
@@ -164,17 +174,46 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   box-shadow:var(--shadow-sm);
   pointer-events:none;
   opacity:0;
-  transform:translateY(6px) scale(.94);
+  transform:translate(-50%,6px) scale(.94);
   transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);
-  z-index:6;
+  z-index:8;
 }
-.mcBubble.show{opacity:1;transform:translateY(0) scale(1)}
+.mcBubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#mcRoot.mc-edge-right .mcBubble{
+  left:auto;
+  right:0;
+  border-radius:11px 11px 3px 11px;
+  transform:translate(0,6px) scale(.94);
+}
+#mcRoot.mc-edge-right .mcBubble.show{transform:translate(0,0) scale(1)}
+#mcRoot.mc-edge-left .mcBubble{
+  left:0;
+  border-radius:11px 11px 11px 3px;
+  transform:translate(0,6px) scale(.94);
+}
+#mcRoot.mc-edge-left .mcBubble.show{transform:translate(0,0) scale(1)}
+#mcRoot.mc-edge-top .mcBubble{
+  bottom:auto;
+  top:10px;
+  left:calc(100% + 6px);
+  right:auto;
+  border-radius:11px 11px 11px 3px;
+  transform:translate(-4px,0) scale(.94);
+}
+#mcRoot.mc-edge-top .mcBubble.show{transform:translate(0,0) scale(1)}
+#mcRoot.mc-edge-top.mc-edge-right .mcBubble{
+  left:auto;
+  right:calc(100% + 6px);
+  border-radius:11px 11px 3px 11px;
+  transform:translate(4px,0) scale(.94);
+}
+#mcRoot.mc-edge-top.mc-edge-right .mcBubble.show{transform:translate(0,0) scale(1)}
 
 /* 懸停小控制膠囊（齒輪＋縮小，低存在感不搶戲） */
 .mcBar{
   position:absolute;
   top:-6px;
-  left:-6px;
+  left:-8px;
   display:flex;
   align-items:center;
   gap:4px;
@@ -182,7 +221,11 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   transform:translateY(4px);
   transition:opacity .16s ease,transform .16s ease;
   pointer-events:none;
-  z-index:7;
+  z-index:9;
+}
+#mcRoot.mc-edge-top .mcBar{
+  top:auto;
+  bottom:-4px;
 }
 #mcRoot:hover .mcBar,
 #mcRoot:focus-within .mcBar,
@@ -191,6 +234,10 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   opacity:1;
   transform:translateY(0);
   pointer-events:auto;
+}
+#mcRoot.mc-dragging .mcBar{
+  opacity:0 !important;
+  pointer-events:none !important;
 }
 .mcToolBtn{
   width:24px;
@@ -212,58 +259,45 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
 .mcToolBtn:hover{color:var(--fg);border-color:var(--mc-accent);background:var(--panel2)}
 .mcToolBtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* 飄浮音符／愛心／星光粒子（純 GPU transform + opacity） */
+/* 飄浮音符／愛心／星光／落地煙塵粒子（純 GPU transform + opacity） */
 .mcFxLayer{
   position:absolute;
-  inset:-24px -16px 0 -16px;
+  inset:-24px -18px -6px -18px;
   pointer-events:none;
   overflow:visible;
-  z-index:5;
+  z-index:7;
 }
 .mcPt{
   position:absolute;
   left:50%;
-  bottom:58%;
+  bottom:62%;
   font-size:13px;
   line-height:1;
   color:var(--mc-accent);
   text-shadow:0 0 8px var(--mc-glow);
   pointer-events:none;
   will-change:transform,opacity;
-  animation:mcFloatUp 1.35s cubic-bezier(.2,.7,.3,1) forwards;
+  animation:mcFloatUp 1.3s cubic-bezier(.2,.7,.3,1) forwards;
 }
 .mcPt.heart{color:#ff8fb8;text-shadow:0 0 8px rgba(255,143,184,.55)}
 .mcPt.star{color:#ffe08a;text-shadow:0 0 10px rgba(255,224,138,.6)}
+.mcPt.dizzy{color:#ffd580;font-size:12px;animation:mcDizzyFloat 1.1s ease-out forwards}
 .mcPt.zzz{color:var(--muted);font-size:11px;font-weight:700;animation-duration:2.1s}
-
-/* ---------- 節奏律動與狀態動畫（零 JS RAF、純 CSS 合成層） ---------- */
-#mcRoot.mc-idle .mcUnit{
-  animation:mcBreathe 3.4s ease-in-out infinite;
-}
-#mcRoot.mc-play .mcUnit{
-  animation:mcBeatBounce var(--mc-beat-ms) cubic-bezier(.32,.04,.24,1) infinite;
-}
-#mcRoot.mc-play.mc-high .mcUnit{
-  animation:mcHighJump calc(var(--mc-beat-ms) * .85) cubic-bezier(.28,.04,.22,1) infinite;
-}
-#mcRoot.mc-play.mc-high .mcAura{
-  opacity:1;
-  transform:translateX(-50%) scale(1.22);
-}
-#mcRoot.mc-sleep .mcUnit{
-  animation:mcSleepBreathe 4.6s ease-in-out infinite;
-}
-#mcRoot.mc-sleep .mcSprite{
-  filter:drop-shadow(0 5px 10px rgba(0,0,0,.5)) brightness(.92);
-}
-.mcUnit.mc-pet{
-  animation:mcPetBounce .46s cubic-bezier(.22,1,.36,1) !important;
+.mcPt.dust{
+  bottom:6px;
+  width:10px;
+  height:6px;
+  border-radius:999px;
+  background:rgba(215,222,240,.42);
+  filter:blur(2px);
+  text-shadow:none;
+  animation:mcDustPuff .44s cubic-bezier(.2,.8,.3,1) forwards;
 }
 
 /* ---------- 5 人迷你演唱會模式 ---------- */
 #mcRoot.mc-squad{
   --mc-h:104px;
-  max-width:calc(100vw - 24px);
+  max-width:calc(100vw - 20px);
 }
 #mcRoot.mc-squad .mcStage{
   gap:0;
@@ -272,7 +306,7 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   background:radial-gradient(ellipse at 50% 100%,rgba(124,155,255,.14) 0%,transparent 72%);
 }
 #mcRoot.mc-squad .mcUnit{
-  min-width:58px;
+  width:62px;
   margin:0 -6px;
 }
 #mcRoot.mc-squad .mcUnit[data-slot="0"],
@@ -280,25 +314,15 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   height:84px;
   z-index:1;
 }
-#mcRoot.mc-squad .mcUnit[data-slot="0"] .mcSprite,
-#mcRoot.mc-squad .mcUnit[data-slot="4"] .mcSprite{height:84px}
 #mcRoot.mc-squad .mcUnit[data-slot="1"],
 #mcRoot.mc-squad .mcUnit[data-slot="3"]{
   height:94px;
   z-index:2;
 }
-#mcRoot.mc-squad .mcUnit[data-slot="1"] .mcSprite,
-#mcRoot.mc-squad .mcUnit[data-slot="3"] .mcSprite{height:94px}
 #mcRoot.mc-squad .mcUnit[data-slot="2"]{
   height:110px;
   z-index:3;
 }
-#mcRoot.mc-squad .mcUnit[data-slot="2"] .mcSprite{height:110px}
-#mcRoot.mc-squad.mc-play .mcUnit[data-slot="0"]{animation-delay:0ms}
-#mcRoot.mc-squad.mc-play .mcUnit[data-slot="1"]{animation-delay:110ms}
-#mcRoot.mc-squad.mc-play .mcUnit[data-slot="2"]{animation-delay:220ms}
-#mcRoot.mc-squad.mc-play .mcUnit[data-slot="3"]{animation-delay:330ms}
-#mcRoot.mc-squad.mc-play .mcUnit[data-slot="4"]{animation-delay:440ms}
 #mcRoot.mc-squad .mcUnit:hover{z-index:5}
 
 /* ---------- 縮小收起迷你頭像鈕 ---------- */
@@ -307,7 +331,7 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
   position:fixed;
   right:16px;
   bottom:16px;
-  z-index:60;
+  z-index:62;
   width:40px;
   height:40px;
   padding:0;
@@ -326,7 +350,7 @@ body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
 }
 #mcMiniFab[hidden]{display:none !important}
 body.hasMiniDock #mcMiniFab{bottom:86px}
-#mcMiniFab:hover{border-color:var(--mc-accent);transform:scale(1.08)}
+#mcMiniFab:hover{border-color:var(--mc-accent);transform:translateY(-2px)}
 #mcMiniFab img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;pointer-events:none}
 #mcMiniFab .mcFabDot{
   position:absolute;
@@ -339,41 +363,39 @@ body.hasMiniDock #mcMiniFab{bottom:86px}
   border:1.5px solid var(--bg);
 }
 
-/* ---------- 隨機夥伴偷偷亂入（#mcCameo） ---------- */
+/* ---------- 隨機夥伴步行串門子（#mcCameo，零瞬移，同款 2D 網格骨骼） ---------- */
 #mcCameo{
   --mc-accent:#7ca8ff;
   --mc-glow:rgba(124,168,255,.35);
   position:fixed;
+  left:0;
+  top:0;
   z-index:64;
   display:flex;
   align-items:flex-end;
+  justify-content:center;
   pointer-events:none;
   user-select:none;
   -webkit-user-select:none;
-  opacity:0;
-  transition:transform .52s cubic-bezier(.22,1,.36,1),opacity .32s ease;
+  will-change:transform;
 }
 #mcCameo[hidden]{display:none !important}
 #mcCameo .mcCameoBody{
   position:relative;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  height:106px;
+  width:74px;
   pointer-events:auto;
   cursor:pointer;
-  transform-origin:50% 90%;
-}
-#mcCameo .mcCameoImg{
-  display:block;
-  height:96px;
-  width:auto;
-  object-fit:contain;
-  filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));
-  pointer-events:none;
-  -webkit-user-drag:none;
+  overflow:visible;
 }
 #mcCameo .mcCameoBub{
   position:absolute;
-  bottom:calc(100% + 4px);
+  bottom:calc(100% + 5px);
   left:50%;
-  transform:translateX(-50%);
+  transform:translate(-50%,5px) scale(.94);
   padding:4px 9px;
   border-radius:10px;
   background:var(--pop-bg);
@@ -386,132 +408,16 @@ body.hasMiniDock #mcMiniFab{bottom:86px}
   white-space:nowrap;
   box-shadow:var(--shadow-sm);
   pointer-events:none;
-}
-#mcCameo.mc-left-peek{
-  left:-6px;
-  top:50%;
-  transform:translate3d(-110%,-50%,0) rotate(14deg);
-}
-#mcCameo.mc-left-peek.show{
-  opacity:1;
-  transform:translate3d(0,-50%,0) rotate(14deg);
-}
-#mcCameo.mc-left-peek .mcCameoBub{
-  left:76%;
-  transform:rotate(-14deg);
-}
-#mcCameo.mc-tr-peek{
-  right:-12px;
-  top:64px;
-  transform:translate3d(110%,0,0) rotate(-14deg);
-}
-#mcCameo.mc-tr-peek.show{
-  opacity:1;
-  transform:translate3d(0,0,0) rotate(-14deg);
-}
-#mcCameo.mc-tr-peek .mcCameoBub{
-  left:auto;
-  right:62%;
-  transform:rotate(14deg);
-}
-#mcCameo.mc-buddy-slide{
-  transform:translate3d(32px,14px,0) scale(.86);
-}
-#mcCameo.mc-buddy-slide.show{
-  opacity:1;
-  transform:translate3d(0,0,0) scale(1);
-}
-#mcCameo.mc-blush .mcCameoBody{animation:mcPetBounce .42s cubic-bezier(.22,1,.36,1)}
-#mcCameo.mc-blush .mcCameoImg{filter:drop-shadow(0 0 12px rgba(255,142,188,.55))}
-
-/* ---------- 爬上 Logo / 黑膠 CD 坐著搖擺彩蛋（#mcLogoPerch） ---------- */
-#mcLogoPerch{
-  --mc-accent:#7ca8ff;
-  --mc-glow:rgba(124,168,255,.35);
-  --mc-beat-ms:600ms;
-  position:fixed;
-  z-index:62;
-  pointer-events:none;
-  user-select:none;
-  -webkit-user-select:none;
-  will-change:transform,opacity;
-}
-#mcLogoPerch[hidden]{display:none !important}
-#mcLogoPerch .mcPerchWrap{
-  position:relative;
-  display:flex;
-  align-items:flex-end;
-  justify-content:center;
-  pointer-events:auto;
-  cursor:pointer;
-  transform-origin:50% 92%;
-  will-change:transform,opacity;
-}
-#mcLogoPerch .mcPerchImg{
-  display:block;
-  height:60px;
-  width:auto;
-  object-fit:contain;
-  pointer-events:none;
-  -webkit-user-drag:none;
-  filter:drop-shadow(0 5px 10px rgba(0,0,0,.62));
-}
-#mcLogoPerch.mc-perch-cd .mcPerchImg{
-  height:70px;
-}
-#mcLogoPerch .mcPerchBub{
-  position:absolute;
-  top:2px;
-  left:calc(100% + 4px);
-  padding:4px 8px;
-  border-radius:10px 10px 10px 3px;
-  background:var(--pop-bg);
-  border:1px solid var(--line2);
-  backdrop-filter:var(--blur-subtle);
-  -webkit-backdrop-filter:var(--blur-subtle);
-  color:var(--fg);
-  font-size:11px;
-  line-height:1.3;
-  white-space:nowrap;
-  box-shadow:var(--shadow-sm);
-  pointer-events:none;
   opacity:0;
-  transform:translateX(-4px) scale(.94);
   transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);
+  z-index:8;
 }
-#mcLogoPerch .mcPerchBub.show{
+#mcCameo .mcCameoBub.show{
   opacity:1;
-  transform:translateX(0) scale(1);
-}
-#mcLogoPerch.mc-perch-cd .mcPerchBub{
-  top:-24px;
-  left:50%;
-  transform:translate(-50%,4px) scale(.94);
-  border-radius:10px;
-}
-#mcLogoPerch.mc-perch-cd .mcPerchBub.show{
   transform:translate(-50%,0) scale(1);
 }
-#mcLogoPerch.mc-climbing-logo .mcPerchWrap{
-  animation:mcClimbUp 1.15s cubic-bezier(.24,.8,.28,1) forwards;
-}
-#mcLogoPerch.mc-climbing-cd .mcPerchWrap{
-  animation:mcClimbSide 1.25s cubic-bezier(.24,.8,.28,1) forwards;
-}
-#mcLogoPerch.mc-swaying .mcPerchWrap{
-  animation:mcPerchSway 2.6s ease-in-out infinite;
-}
-#mcLogoPerch.mc-swaying.mc-perch-playing .mcPerchWrap{
-  animation:mcPerchSwayBeat calc(var(--mc-beat-ms) * 2) ease-in-out infinite;
-}
-#mcLogoPerch.mc-perch-pet .mcPerchWrap{
-  animation:mcPetBounce .44s cubic-bezier(.22,1,.36,1) !important;
-}
-#mcLogoPerch.mc-perch-pet .mcPerchImg{
-  filter:drop-shadow(0 0 12px rgba(255,142,188,.6));
-}
-#mcLogoPerch.mc-hopping-off .mcPerchWrap{
-  animation:mcHopOff .42s cubic-bezier(.32,0,.67,0) forwards !important;
+#mcCameo.mc-blush .mcCanvas{
+  filter:drop-shadow(0 5px 14px rgba(255,142,188,.55));
 }
 
 /* ---------- 質感極簡黑控制彈窗（#mcPop） ---------- */
@@ -519,7 +425,7 @@ body.hasMiniDock #mcMiniFab{bottom:86px}
   --mc-accent:#b8a4ff;
   position:fixed;
   z-index:118;
-  width:274px;
+  width:280px;
   max-width:calc(100vw - 20px);
   max-height:calc(100dvh - 36px);
   overflow-y:auto;
@@ -563,6 +469,7 @@ body.hasMiniDock #mcMiniFab{bottom:86px}
   align-items:center;
   justify-content:center;
   flex:none;
+  cursor:pointer;
 }
 .mcPopClose:hover{color:var(--fg);background:var(--surface-hover);border-color:transparent}
 
@@ -676,13 +583,13 @@ body.hasMiniDock #mcMiniFab{bottom:86px}
   border-color:var(--accent-line);
 }
 
-/* 互動彩蛋區 */
+/* 互動開關與即時動作按鈕 */
 .mcToggleRow{
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:8px;
-  padding:4px 2px;
+  padding:3px 2px;
   cursor:pointer;
   color:var(--fg);
   font-size:12px;
@@ -703,121 +610,41 @@ body.hasMiniDock #mcMiniFab{bottom:86px}
   padding:5px 6px;
   border-radius:8px;
   font-size:11.5px;
+  font-weight:500;
   color:var(--muted);
   background:var(--surface);
   border:1px solid var(--line);
+  cursor:pointer;
+  transition:background .14s ease,color .14s ease,border-color .14s ease;
 }
 .mcFootRow button:hover{color:var(--fg);background:var(--surface-hover);border-color:var(--line2)}
 
-/* ---------- Keyframes（全 GPU transform / opacity） ---------- */
-@keyframes mcBreathe{
-  0%,100%{transform:translate3d(0,0,0) scale(1,1)}
-  50%{transform:translate3d(0,-3px,0) scale(.99,1.015)}
-}
-@keyframes mcSleepBreathe{
-  0%,100%{transform:translate3d(0,1px,0) scale(1.01,.985)}
-  50%{transform:translate3d(0,-1px,0) scale(.99,1.01)}
-}
-@keyframes mcBeatBounce{
-  0%,100%{transform:translate3d(0,0,0) scale(1,1) rotate(0deg)}
-  28%{transform:translate3d(0,-8px,0) scale(.96,1.045) rotate(-1.8deg)}
-  56%{transform:translate3d(0,1px,0) scale(1.04,.955) rotate(.8deg)}
-  80%{transform:translate3d(0,-4px,0) scale(.985,1.02) rotate(1.4deg)}
-}
-@keyframes mcHighJump{
-  0%,100%{transform:translate3d(0,0,0) scale(1,1) rotate(0deg)}
-  34%{transform:translate3d(0,-16px,0) scale(.94,1.07) rotate(-3deg)}
-  62%{transform:translate3d(0,2px,0) scale(1.07,.92) rotate(2deg)}
-  82%{transform:translate3d(0,-6px,0) scale(.98,1.03) rotate(-1deg)}
-}
-@keyframes mcPetBounce{
-  0%{transform:translate3d(0,0,0) scale(1,1)}
-  25%{transform:translate3d(0,-12px,0) scale(.92,1.09) rotate(-3deg)}
-  55%{transform:translate3d(0,2px,0) scale(1.09,.9) rotate(2deg)}
-  78%{transform:translate3d(0,-5px,0) scale(.97,1.04) rotate(-1deg)}
-  100%{transform:translate3d(0,0,0) scale(1,1)}
-}
-@keyframes mcSwapPop{
-  0%{opacity:.55;transform:scale(.92) translateY(4px)}
-  65%{opacity:1;transform:scale(1.04) translateY(-2px)}
-  100%{opacity:1;transform:scale(1) translateY(0)}
-}
+/* ---------- 粒子 Keyframes（本體動作全由 2D 骨骼網格引擎控制，絕無待機假晃） ---------- */
 @keyframes mcFloatUp{
   0%{opacity:0;transform:translate3d(var(--mc-dx,0px),6px,0) scale(.65)}
-  18%{opacity:1;transform:translate3d(var(--mc-dx,0px),-8px,0) scale(1.05)}
+  18%{opacity:1;transform:translate3d(var(--mc-dx,0px),-8px,0) scale(1)}
   100%{opacity:0;transform:translate3d(calc(var(--mc-dx,0px) * 1.6),-46px,0) scale(.85)}
 }
-/* 爬上 Logo：左右扭身向上爬 → 小跳翻上 → 軟彈落地 */
-@keyframes mcClimbUp{
-  0%{opacity:0;transform:translate3d(0,48px,0) rotate(-10deg) scale(.86,.94)}
-  18%{opacity:1;transform:translate3d(-5px,34px,0) rotate(11deg) scale(.94,1.06)}
-  38%{opacity:1;transform:translate3d(5px,20px,0) rotate(-11deg) scale(1.04,.94)}
-  58%{opacity:1;transform:translate3d(-4px,7px,0) rotate(9deg) scale(.95,1.06)}
-  76%{opacity:1;transform:translate3d(0,-11px,0) rotate(-3deg) scale(.93,1.08)}
-  90%{opacity:1;transform:translate3d(0,2px,0) rotate(2deg) scale(1.10,.88)}
-  100%{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1,1)}
+@keyframes mcDizzyFloat{
+  0%{opacity:0;transform:translate3d(var(--mc-dx,0px),0,0) rotate(0deg) scale(.7)}
+  25%{opacity:1;transform:translate3d(calc(var(--mc-dx,0px) * 1.2),-14px,0) rotate(160deg) scale(1)}
+  100%{opacity:0;transform:translate3d(calc(var(--mc-dx,0px) * 1.5),-32px,0) rotate(360deg) scale(.75)}
 }
-/* 爬上黑膠 CD / 專輯封面側邊：抱著側緣左右爬上去 → 跳上頂緣坐好 */
-@keyframes mcClimbSide{
-  0%{opacity:0;transform:translate3d(36px,72px,0) rotate(-14deg) scale(.84,.94)}
-  18%{opacity:1;transform:translate3d(34px,52px,0) rotate(11deg) scale(.95,1.05)}
-  36%{opacity:1;transform:translate3d(30px,34px,0) rotate(-11deg) scale(1.04,.94)}
-  54%{opacity:1;transform:translate3d(24px,15px,0) rotate(10deg) scale(.94,1.06)}
-  70%{opacity:1;transform:translate3d(12px,-2px,0) rotate(-8deg) scale(.95,1.07)}
-  82%{opacity:1;transform:translate3d(2px,-15px,0) rotate(4deg) scale(.93,1.09)}
-  92%{opacity:1;transform:translate3d(0,3px,0) rotate(-2deg) scale(1.10,.88)}
-  100%{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1,1)}
-}
-/* 坐穩搖擺（待機與跟拍 BPM 兩種節奏） */
-@keyframes mcPerchSway{
-  0%,100%{transform:translate3d(0,0,0) rotate(-3deg)}
-  50%{transform:translate3d(0,-2px,0) rotate(3deg)}
-}
-@keyframes mcPerchSwayBeat{
-  0%,100%{transform:translate3d(0,0,0) rotate(-4.5deg) scale(1,1)}
-  25%{transform:translate3d(0,-4px,0) rotate(0deg) scale(.98,1.03)}
-  50%{transform:translate3d(0,0,0) rotate(4.5deg) scale(1.02,.98)}
-  75%{transform:translate3d(0,-4px,0) rotate(0deg) scale(.98,1.03)}
-}
-/* 俏皮跳下退場 */
-@keyframes mcHopOff{
-  0%{opacity:1;transform:translate3d(0,0,0) scale(1,1)}
-  32%{opacity:1;transform:translate3d(6px,-14px,0) rotate(8deg) scale(.94,1.08)}
-  100%{opacity:0;transform:translate3d(20px,42px,0) rotate(22deg) scale(.84,.9)}
+@keyframes mcDustPuff{
+  0%{opacity:.72;transform:translate3d(0,0,0) scale(.5)}
+  100%{opacity:0;transform:translate3d(var(--mc-dx,14px),-8px,0) scale(1.65)}
 }
 
 /* ---------- 行動裝置響應式（不擋歌詞與播放列） ---------- */
 @media (max-width:700px){
-  #mcRoot{
-    --mc-h:98px;
-    right:10px;
-    bottom:14px;
-  }
-  body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
+  #mcRoot{--mc-h:98px}
   #mcRoot.mc-squad{--mc-h:72px}
-  #mcRoot.mc-squad .mcUnit{min-width:44px;margin:0 -7px}
+  #mcRoot.mc-squad .mcUnit{width:46px;margin:0 -7px}
   #mcRoot.mc-squad .mcUnit[data-slot="0"],
   #mcRoot.mc-squad .mcUnit[data-slot="4"]{height:60px}
-  #mcRoot.mc-squad .mcUnit[data-slot="0"] .mcSprite,
-  #mcRoot.mc-squad .mcUnit[data-slot="4"] .mcSprite{height:60px}
   #mcRoot.mc-squad .mcUnit[data-slot="1"],
   #mcRoot.mc-squad .mcUnit[data-slot="3"]{height:68px}
-  #mcRoot.mc-squad .mcUnit[data-slot="1"] .mcSprite,
-  #mcRoot.mc-squad .mcUnit[data-slot="3"] .mcSprite{height:68px}
   #mcRoot.mc-squad .mcUnit[data-slot="2"]{height:78px}
-  #mcRoot.mc-squad .mcUnit[data-slot="2"] .mcSprite{height:78px}
-  #mcCameo .mcCameoImg{height:78px}
-  #mcLogoPerch .mcPerchImg{height:50px}
-  #mcLogoPerch.mc-perch-cd .mcPerchImg{height:58px}
+  #mcCameo .mcCameoBody{height:82px;width:58px}
   .mcBubble{font-size:11px;padding:4px 8px;max-width:148px}
-}
-
-@media (prefers-reduced-motion:reduce){
-  #mcRoot.mc-idle .mcUnit,
-  #mcRoot.mc-play .mcUnit,
-  #mcRoot.mc-play.mc-high .mcUnit,
-  #mcRoot.mc-sleep .mcUnit,
-  #mcLogoPerch.mc-swaying .mcPerchWrap{
-    animation:none !important;
-  }
 }

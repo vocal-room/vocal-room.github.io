@@ -1918,8 +1918,8 @@ function ktvTick(){
   if (!ktv.rec && !ktv.playing && inSubView) return;
   const listenActive = typeof isListenActive === 'function' && isListenActive();
   const nowMs = performance.now();
-  // 透過統一 PerfSched 模組依目前狀態控頻：背景純播歌 450ms、逛子頁無歌詞 240ms、有可見 KTV 逐字歌詞（聽歌／左欄／寬螢幕底列）全速 50fps
-  const miniLyOn = !!(inSubView && !ktv.rec && $('miniLyric') && !$('miniLyric').hidden && (window.innerWidth || 0) >= 1100);
+  // 透過統一 PerfSched 模組依目前狀態控頻：背景純播歌 450ms、逛子頁無歌詞 240ms、有可見 KTV 逐字歌詞（聽歌／左欄／>=820px 底列）全速更新
+  const miniLyOn = !!(inSubView && !ktv.rec && $('miniLyric') && !$('miniLyric').hidden && (window.innerWidth || 0) >= 820);
   const railLyOn = inSubView && !ktv.rec && railLyricsVisible();
   const minGap = typeof PerfSched !== 'undefined' ? PerfSched.ktvTickMinMs(inSubView, listenActive, railLyOn, miniLyOn) : 0;
   if (minGap > 0){

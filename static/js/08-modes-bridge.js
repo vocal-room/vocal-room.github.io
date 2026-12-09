@@ -4278,7 +4278,22 @@ function syncMiniDockLyric(cur){
         }
       }
     }
+    _ensureMiniLyRaf();
   } catch(_e){}
+}
+let _miniLyRafId = 0;
+function _ensureMiniLyRaf(){
+  if (_miniLyRafId) return;
+  const box = $('miniLyric');
+  const inListen = typeof isListenActive === 'function' && isListenActive();
+  if (document.hidden || inListen || !ktv.playing || ktv.paused || !box || box.hidden || (window.innerWidth || 0) < 820) return;
+  _miniLyRafId = requestAnimationFrame(function _miniLyStep(){
+    _miniLyRafId = 0;
+    const b = $('miniLyric');
+    const il = typeof isListenActive === 'function' && isListenActive();
+    if (document.hidden || il || !ktv.playing || ktv.paused || !b || b.hidden || (window.innerWidth || 0) < 820) return;
+    syncMiniDockLyric();
+  });
 }
 let _miniProgW = 0, _miniProgRaf = 0;
 function _measureMiniProgW(){
