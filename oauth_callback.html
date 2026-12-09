@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com 'self'; base-uri 'none'; form-action 'none'">
+<title>Vocal Room — YouTube 授權轉接</title>
+<style>
+:root{
+  --bg:#0a0a0d; --line:rgba(255,255,255,.10);
+  --fg:#f2f4f8; --muted:#959cad; --accent:#6c8cff;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:radial-gradient(ellipse 65% 40% at 50% 0%,rgba(108,140,255,.14),transparent 72%),var(--bg);
+  color:var(--fg);font:15px/1.55 var(--font);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.card{
+  width:min(400px,100%);padding:32px 24px 26px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+  border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.55);
+  display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;
+}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:rgba(158,178,224,.72)}
+h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em}
+.spin{
+  width:32px;height:32px;border-radius:50%;
+  border:2.5px solid rgba(108,140,255,.2);border-top-color:var(--accent);
+  animation:rot .85s linear infinite;margin:4px 0;
+}
+@keyframes rot{to{transform:rotate(360deg)}}
+.msg{margin:0;font-size:14px;color:var(--muted)}
+button.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:42px;padding:9px 22px;border-radius:999px;font:600 14px var(--font);
+  cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#0a0a0d;
+}
+button.btn:hover{background:#829eff}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="kicker">VOCAL ROOM</div>
+  <h1>YouTube 授權轉接</h1>
+  <div class="spin" id="spin" aria-hidden="true"></div>
+  <p class="msg" id="msg">正在連接伺服器完成授權…</p>
+  <button class="btn" id="retryBtn" type="button" hidden>重試連線</button>
+</main>
+<script>
+(function(){
+  const REPO = "vocal-room/vocal-room.github.io";
+  const SAFE_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
+  const $ = id => document.getElementById(id);
+
+  function parseUrlObj(obj){
+    if (!obj || typeof obj !== 'object') return null;
+    const raw = String(obj.url || '').trim().replace(/\/+$/, '');
+    return SAFE_RE.test(raw) ? raw : null;
+  }
+
+  async function fetchWithTimeout(url, opts, ms){
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms || 4000) : null;
+    try {
+      const o = Object.assign({}, opts || {});
+      if (ctrl) o.signal = ctrl.signal;
+      return await fetch(url, o);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function b64ToUtf8(b64){
+    const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return typeof TextDecoder === 'function' ? new TextDecoder('utf-8').decode(bytes) : bin;
+  }
+
+  async function fetchTunnelUrl(){
+    try {
+      const r = await fetchWithTimeout('https://api.github.com/repos/' + REPO + '/contents/url.json', {
+        cache: 'no-store',
+        headers: { 'Accept': 'application/vnd.github+json' }
+      }, 4000);
+      if (r.ok){
+        const j = await r.json();
+        if (j && j.content){
+          const hit = parseUrlObj(JSON.parse(b64ToUtf8(j.content)));
+          if (hit) return hit;
+        }
+      }
+    } catch(e){}
+    try {
+      const r = await fetchWithTimeout('https://raw.githubusercontent.com/' + REPO + '/main/url.json?t=' + Date.now(), { cache: 'no-store' }, 4000);
+      if (r.ok){
+        const hit = parseUrlObj(await r.json());
+        if (hit) return hit;
+      }
+    } catch(e){}
+    try {
+      const r = await fetchWithTimeout('./url.json?t=' + Date.now(), { cache: 'no-store' }, 4000);
+      if (r.ok){
+        const hit = parseUrlObj(await r.json());
+        if (hit) return hit;
+      }
+    } catch(e){}
+    return null;
+  }
+
+  async function run(){
+    $('spin').hidden = false;
+    $('retryBtn').hidden = true;
+    $('msg').textContent = '正在連接伺服器完成授權…';
+    const tunnelUrl = await fetchTunnelUrl();
+    if (!tunnelUrl){
+      $('spin').hidden = true;
+      $('msg').textContent = '目前連不到伺服器通道，請確認主機已開機並開啟連線後重試。';
+      $('retryBtn').hidden = false;
+      return;
+    }
+    location.replace(tunnelUrl + '/api/yt_oauth/callback' + (location.search || ''));
+  }
+
+  $('retryBtn').onclick = () => run();
+  run();
+})();
+</script>
+</body>
+</html>

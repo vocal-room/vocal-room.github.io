@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>錄 AI 素材</title>
+<link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
+<link rel="icon" href="/static/img/favicon.ico?v=fbe8b979" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/img/icon-192.png?v=23963734">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=22cad47e">
+<style>
+:root{
+  --bg:#0b1020; --panel:#121a2b; --panel2:#18223a; --line:#24304a; --line2:#33425f;
+  --fg:#eef2f8; --muted:#93a1b8; --dim:#5f6d86; --accent:#7d9cff; --good:#3ccf8a; --warn:#f0b43c; --bad:#ff7466;
+  --purple:#b48cff;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--font)}
+button,select,input{font:inherit;color:var(--fg)}
+button{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#0b1020;font-weight:700}
+button.rec{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+button.good{background:var(--good);border-color:var(--good);color:#0b1020;font-weight:700}
+button.big{font-size:18px;padding:10px 24px;border-radius:10px}
+button.link{background:none;border:none;color:var(--accent);padding:2px 6px;text-decoration:underline}
+input[type=text]{background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;width:8em}
+#wrap{max-width:1000px;margin:0 auto;padding:14px 16px 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#brand{font-weight:800;letter-spacing:.05em;color:var(--accent);font-size:18px}
+.chip{border:1px solid var(--line2);border-radius:999px;padding:2px 10px;color:var(--muted);font-size:13px}
+.chip b{color:var(--fg)}
+.chip.ok{color:var(--good);border-color:var(--good)} .chip.err{color:var(--bad);border-color:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:16px}
+.muted{color:var(--muted)} .dim{color:var(--dim)} .good{color:var(--good)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--accent)}
+#needList{margin:6px 0 10px;padding-left:1.3em}
+#needList li{margin:2px 0}
+#hint{background:rgba(60,207,138,.12);border:1px solid var(--good);border-radius:10px;padding:8px 12px;margin:8px 0;color:var(--good);font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;flex:1;min-width:120px}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+#tips li{margin:2px 0}
+#stepHead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+#stepNo{color:var(--muted);font-size:13px}
+#stepTitle{font-size:20px;font-weight:800}
+#say{font-size:18px;margin:6px 0 4px;min-height:1.6em}
+#target{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin:6px 0}
+#tNote{font-size:34px;font-weight:800;color:var(--accent);min-height:1.2em}
+#tNext{color:var(--muted)}
+#pattern{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px;min-height:30px}
+#pattern span{border:1px solid var(--line2);border-radius:8px;padding:2px 9px;color:var(--muted);font-size:14px}
+#pattern span.on{background:var(--accent);border-color:var(--accent);color:#0b1020;font-weight:700}
+#pattern span.ok{border-color:var(--good);color:var(--good)}
+#pattern span.miss{border-color:var(--bad);color:var(--bad)}
+#cv{width:100%;height:220px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+#meters{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0;color:var(--muted)}
+#meters b{color:var(--fg)}
+#lvl{width:120px;height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle}
+#lvl i{display:block;height:100%;width:0;background:var(--good)}
+#ctrl{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#sentence{font-size:24px;font-weight:700;margin:6px 0;min-height:1.4em}
+#result h3{margin:0 0 6px;font-size:16px}
+#result ul{margin:4px 0 8px;padding-left:1.3em}
+.verdict{font-size:20px;font-weight:800}
+#log{font-size:13px;color:var(--muted)}
+#log div{border-top:1px solid var(--line);padding:4px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:8px 16px;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:9}
+#loginCard{border-color:var(--warn);text-align:center;padding:22px 16px}
+#loginCard h2{font-size:20px;margin-bottom:6px}
+#loginCard a.btn{display:inline-block;margin-top:10px;background:var(--accent);color:#0b1020;font-weight:700;border-radius:10px;padding:10px 24px;text-decoration:none;font-size:18px}
+#userChip a{color:var(--accent)}
+@media (max-width:600px){
+  #wrap{padding:10px 10px 60px}
+  #tNote{font-size:26px} #stepTitle{font-size:18px} button.big{font-size:16px;padding:9px 16px}
+  header{gap:8px} header .chip{font-size:12px}
+  #entry button{flex:1 1 100%;white-space:normal;min-height:46px}
+  #ctrl button,#rAsk button{flex:1 1 40%;min-height:46px;white-space:normal}
+  #btnRange{min-height:44px}
+  #cv{height:180px}
+  #loginCard a.btn{display:block}
+}
+@media (max-width:600px),(hover:none) and (pointer:coarse){
+  #userBtn,header a.link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 10px;box-sizing:border-box}
+  header #userChip{display:inline-flex;align-items:center;gap:4px;padding:0 0 0 10px}
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header>
+  <span id="brand">錄 AI 素材</span>
+  <span class="chip" id="micChip">🎤 還沒開</span>
+  <span class="chip" id="statusChip">讀取中…</span>
+  <span class="chip" id="userChip" title="素材、清單、模型都分使用者存放；要換人請回練唱頁換">🎤 <b id="userName">…</b> <a href="./" id="userBtn">換人</a></span>
+  <a class="link" href="./" style="margin-left:auto;color:var(--accent)">回練唱頁</a>
+</header>
+
+<!-- 外部連線沒登入 -->
+<section class="card" id="loginCard" hidden>
+  <h2>請先回練唱頁登入</h2>
+  <div class="muted">登入之後再回來這頁，錄的素材才會存到你自己的地方。</div>
+  <a class="btn" href="./">回練唱頁登入</a>
+</section>
+
+<!-- 還缺什麼 -->
+<section class="card" id="needsCard">
+  <h2>AI 還需要</h2>
+  <div class="row"><span id="progText" class="muted">讀取中…</span><div class="bar"><i id="progBar"></i></div></div>
+  <div id="hint" hidden></div>
+  <ul id="needList"></ul>
+  <div class="row" id="entry">
+    <button class="primary big" id="btnStarter">第一次使用：起步包（約 8 分鐘）</button>
+    <button class="big" id="btnGaps">繼續補素材：只錄缺的部分</button>
+    <button id="btnFull">完整流程（約 13 分鐘）</button>
+    <button id="btnResume" hidden></button>
+  </div>
+  <div class="row" style="margin-top:6px"><span class="dim" style="font-size:13px" id="rangeText"></span>
+    <button id="btnRange" title="只做暖身滑音（約 1 分鐘），重新量你的音域；不會放進訓練素材">重新量音域</button></div>
+</section>
+
+<!-- 提醒 -->
+<section class="card" id="tipsCard">
+  <h2>開始前</h2>
+  <ul id="tips" style="margin:0;padding-left:1.3em">
+    <li><b>戴耳機</b>，或在<b>安靜的房間</b>；<b>關掉冷氣、風扇</b>、電視和音樂。</li>
+    <li>麥克風距離嘴巴大約一個拳頭，整段都保持一樣的距離。</li>
+    <li>用流行歌的唱法：像說話一樣自然。高音用舒服的聲音（混聲），<b>不要喊、不要擠</b>；喉嚨覺得緊或卡，就按「到這裡就好」或「跳過這段」。</li>
+    <li>引導音播的時候不會錄音；輪到你唱才錄。</li>
+  </ul>
+</section>
+
+<!-- 錄音中 -->
+<section class="card" id="stepCard" hidden>
+  <div id="stepHead"><span id="stepTitle"></span><span id="stepNo"></span></div>
+  <div id="say"></div>
+  <div id="target"><span id="tNote"></span><span id="tNext"></span></div>
+  <div id="pattern"></div>
+  <div id="sentence" hidden></div>
+  <canvas id="cv" width="960" height="220"></canvas>
+  <div id="meters">
+    <span>你現在的音：<b id="mNow">—</b></span>
+    <span>音量 <span id="lvl"><i></i></span></span>
+    <span>這段錄了 <b id="mSec">0</b> 秒</span>
+    <span id="mState" class="acc"></span>
+  </div>
+  <div id="ctrl">
+    <button class="rec big" id="btnGo">開始這段</button>
+    <button id="btnNext" hidden>下一句</button>
+    <button id="btnEnough" hidden>到這裡就好</button>
+    <button id="btnDone" hidden>這段完成</button>
+    <button id="btnSkip">跳過這段</button>
+    <button id="btnQuit">先停在這裡（下次接著錄）</button>
+  </div>
+</section>
+
+<!-- 每段結果 -->
+<section class="card" id="result" hidden>
+  <h3>這段的品質檢查</h3>
+  <div id="rVerdict" class="verdict"></div>
+  <div id="rBody"></div>
+  <div class="row" id="rAsk" style="margin-top:8px">
+    <span id="rQ">這段要加入訓練素材嗎？</span>
+    <button class="good" id="btnAdd">加入</button>
+    <button id="btnNo">不要</button>
+    <button id="btnRedo">重錄</button>
+    <button id="btnForce" hidden>還是要加入</button>
+  </div>
+</section>
+
+<section class="card" id="logCard" hidden>
+  <h2>這次錄的</h2>
+  <div id="log"></div>
+</section>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+// ---------------- 小工具 ----------------
+const $ = id => document.getElementById(id);
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SOLFA = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
+const VOWELS = ['啊','喔','嗚','咿','欸'];
+const nn = m => NAMES[((Math.round(m)%12)+12)%12] + (Math.floor(Math.round(m)/12)-1);
+const nl = m => SOLFA[((Math.round(m)%12)+12)%12] + '（' + nn(m) + '）';
+const hz = m => 440 * Math.pow(2, (m-69)/12);
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const lsSet = (k,v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} };
+let toastT = 0;
+function toast(s, ms=3500){ const t=$('toast'); t.textContent=s; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true, ms); }
+const P = new URLSearchParams(location.search);
+const ssGet = k => { try { return sessionStorage.getItem(k); } catch(e){ return null; } };
+// 目前使用者：跟練唱頁同一個（設計 2-8：網址 user= → 這個分頁的 sessionStorage 'sing-user' → localStorage 'sing-user'；
+// 'sing-current-user' 是另一個可能的鍵名，一起認）。值可能是代號字串或 {id:…} 的 JSON。外部登入時以小幫手說的為準（whoAmI）。
+function uidOf(v){
+  if (!v) return null;
+  if (v[0] === '{') { try { v = JSON.parse(v).id; } catch(e){ return null; } }
+  return typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v) ? v : null;
+}
+let USER = uidOf(P.get('user')) || uidOf(ssGet('sing-user')) || uidOf(lsGet('sing-user'))
+  || uidOf(ssGet('sing-current-user')) || uidOf(lsGet('sing-current-user')) || 'me';
+let USER_NAME = '';
+// 這頁自己的 localStorage 鍵加使用者前綴：u:<id>:mvrec-range 等（跟練唱頁 u:<id>:sing-… 同一套）
+const uk = k => 'u:' + USER + ':' + k;
+function migrateKeys(){   // 舊鍵 mvrec-<x>-<id> 複製成 u:<id>:mvrec-<x>（不刪舊的，留著當備份）
+  for (const k of ['mvrec-range', 'mvrec-prog', 'mvrec-bg']) {
+    const old = lsGet(k + '-' + USER);
+    if (old != null && lsGet(uk(k)) == null) lsSet(uk(k), old);
+  }
+}
+// 所有自己的 /api/ 請求都帶 X-User＋同源 cookie（Portal 模式跨網域改走 Bearer + url.json 自動探索）；外部沒登入（401 need_login）→ 請他回練唱頁登入
+const IS_PORTAL_MODE = !!document.querySelector('meta[name="vr-portal"][content="1"]') || location.hostname.toLowerCase() === 'vocal-room.github.io';
+window.__SING_IS_PORTAL__ = IS_PORTAL_MODE;
+if (typeof window.__SING_API_BASE__ !== 'string') window.__SING_API_BASE__ = '';
+const VR_PORTAL_REPO = 'vocal-room/vocal-room.github.io';
+const _fetch = window.fetch.bind(window);
+function _normApiBase(u){ return String(u || '').trim().replace(/\/+$/, ''); }
+function _isValidApiBase(u){
+  const s = _normApiBase(u);
+  if (!s) return false;
+  if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(s)) return true;
+  const host = (location.hostname || '').toLowerCase();
+  if (location.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost')){
+    if (/^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/i.test(s)) return true;
+  }
+  return false;
+}
+function _b64ToUtf8(b64){
+  const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return typeof TextDecoder === 'function' ? new TextDecoder('utf-8').decode(bytes) : bin;
+}
+async function _fetchTimeout(url, opts, ms){
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const tid = ac ? setTimeout(() => ac.abort(), ms || 4500) : 0;
+  try {
+    const o = Object.assign({}, opts || {});
+    if (ac) o.signal = ac.signal;
+    return await _fetch(url, o);
+  } finally {
+    if (tid) clearTimeout(tid);
+  }
+}
+function _extractApiBase(obj){
+  if (!obj || typeof obj !== 'object') return '';
+  const raw = _normApiBase(obj.url);
+  return _isValidApiBase(raw) ? raw : '';
+}
+let _vrDiscoverP = null;
+async function vrDiscoverApiBase(forceRefresh){
+  if (!IS_PORTAL_MODE) return window.__SING_API_BASE__ || '';
+  if (!forceRefresh && window.__SING_API_BASE__ && _isValidApiBase(window.__SING_API_BASE__)) return window.__SING_API_BASE__;
+  if (_vrDiscoverP) return _vrDiscoverP;
+  _vrDiscoverP = (async () => {
+    const host = (location.hostname || '').toLowerCase();
+    const isLocalHost = location.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost');
+    let found = '';
+    if (isLocalHost){
+      try {
+        const r = await _fetchTimeout('./url.json?t=' + Date.now(), { cache: 'no-store' }, 4500);
+        if (r && r.ok) found = _extractApiBase(await r.json());
+      } catch(e){}
+    } else {
+      try {
+        const r = await _fetchTimeout('https://api.github.com/repos/' + VR_PORTAL_REPO + '/contents/url.json', {
+          cache: 'no-store',
+          headers: { 'Accept': 'application/vnd.github.raw+json' }
+        }, 4500);
+        if (r && r.ok){
+          const txt = await r.text();
+          let j = null;
+          try { j = JSON.parse(txt); } catch(e){}
+          if (j && typeof j.url === 'string') found = _extractApiBase(j);
+          else if (j && typeof j.content === 'string'){
+            try { found = _extractApiBase(JSON.parse(_b64ToUtf8(j.content))); } catch(e){}
+          }
+        }
+      } catch(e){}
+      if (!found){
+        try {
+          const r = await _fetchTimeout('https://raw.githubusercontent.com/' + VR_PORTAL_REPO + '/main/url.json?t=' + Date.now(), { cache: 'no-store' }, 4500);
+          if (r && r.ok) found = _extractApiBase(await r.json());
+        } catch(e){}
+      }
+      if (!found){
+        try {
+          const r = await _fetchTimeout('./url.json?t=' + Date.now(), { cache: 'no-store' }, 4500);
+          if (r && r.ok) found = _extractApiBase(await r.json());
+        } catch(e){}
+      }
+    }
+    if (found) window.__SING_API_BASE__ = found;
+    return found;
+  })().finally(() => { _vrDiscoverP = null; });
+  return _vrDiscoverP;
+}
+window.vrDiscoverApiBase = vrDiscoverApiBase;
+function _doApiFetch(input, pathAndQuery, init){
+  const base = (IS_PORTAL_MODE && window.__SING_API_BASE__) ? window.__SING_API_BASE__ : '';
+  if (!base){
+    const opts = Object.assign({}, init || {}, {credentials: 'same-origin'});
+    const h = new Headers(opts.headers || (typeof input !== 'string' ? input.headers : undefined));
+    if (USER && !h.has('X-User')) h.set('X-User', USER);
+    opts.headers = h;
+    return _fetch(input, opts);
+  }
+  const opts = Object.assign({}, init || {}, {credentials: 'omit'});
+  if (typeof input !== 'string' && !(input instanceof URL) && input && typeof input === 'object'){
+    if (!opts.method && input.method) opts.method = input.method;
+    if (!opts.headers && input.headers) opts.headers = input.headers;
+  }
+  const h = new Headers(opts.headers || {});
+  const tok = (ssGet('vr_sess_tok') || '').trim();
+  if (tok && !h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+  opts.headers = h;
+  return _fetch(base + pathAndQuery, opts);
+}
+window.fetch = (input, init) => {
+  let pathAndQuery = '';
+  try {
+    const raw = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input && input.url));
+    const u = new URL(raw, location.href);
+    if (u.origin === location.origin && u.pathname.startsWith('/api/')) pathAndQuery = u.pathname + u.search;
+  } catch(e){}
+  if (!pathAndQuery) return _fetch(input, init);
+  const run = async () => {
+    const prevBase = (IS_PORTAL_MODE && window.__SING_API_BASE__) ? window.__SING_API_BASE__ : '';
+    let r = null, netErr = null;
+    try { r = await _doApiFetch(input, pathAndQuery, init); } catch(e){ netErr = e; }
+    if (prevBase && ((netErr && (netErr instanceof TypeError || netErr.name === 'TypeError')) || (r && r.status === 530))){
+      let nextBase = '';
+      try { nextBase = await vrDiscoverApiBase(true); } catch(e){}
+      if (nextBase && nextBase !== prevBase){
+        r = await _doApiFetch(input, pathAndQuery, init);
+        netErr = null;
+      }
+    }
+    if (netErr) throw netErr;
+    if (r.status === 401) r.clone().json().then(d => { if (d && d.need_login) needLogin(); }).catch(()=>{});
+    return r;
+  };
+  return run();
+};
+function needLogin(){
+  if (S.needLogin) return; S.needLogin = true; S.abort = true;
+  $('loginCard').hidden = false;
+  for (const id of ['needsCard','tipsCard','stepCard','result','logCard']) $(id).hidden = true;
+  $('userName').textContent = '還沒登入'; $('statusChip').textContent = '請先登入'; $('statusChip').className = 'chip err';
+}
+// 問小幫手現在是誰、暱稱是什麼（外部登入的人一律用登入的帳號）
+async function whoAmI(){
+  try {
+    const r = await fetch('/api/auth/me');
+    if (r.ok) {
+      const d = await r.json();
+      if (d.need_login || (d.external && !d.logged_in)) { needLogin(); return false; }
+      if (d.external && d.user && uidOf(d.user.id)) { USER = d.user.id; USER_NAME = d.user.name || ''; }
+    } else if (r.status === 401) { needLogin(); return false; }
+  } catch(e){}
+  if (!USER_NAME) {
+    try {
+      const r = await fetch('/api/users');
+      if (r.ok) {
+        const d = await r.json(), x = (d.users || []).find(u => u.id === USER);
+        if (x) USER_NAME = x.name || '';
+        else if (d.me && d.me !== USER && uidOf(d.me)) { USER = d.me; const y = (d.users || []).find(u => u.id === USER); USER_NAME = y && y.name || ''; }
+      } else if (r.status === 400) {
+        toast('找不到這位使用者，請回練唱頁重新選人。', 8000);
+      }
+    } catch(e){}
+  }
+  $('userName').textContent = USER_NAME || USER;
+  return true;
+}
+const FAKE = P.get('fake') === '1';        // 測試用：假的聲音（不用麥克風）
+function api(path, q={}){ const u = new URLSearchParams(Object.assign({user:USER}, q)); return '/api/myvoice/' + path + '?' + u.toString(); }
+
+// ---------------- 狀態 ----------------
+const S = {
+  needs: null, range: null,        // range: {lo, hi}（量到的、舒服的音域）
+  mode: null, plan: [], idx: 0,
+  ctx: null, stream: null, an: null, buf: null, rec: null, chunks: [],
+  recOn: false, recSec: 0, recT0: 0,
+  pitch: [], target: null, toneOn: false, lastMidi: null, level: 0,
+  abort: false, enough: false, nextSentence: null, doneFlag: false,
+  lastTake: null, stepInfo: null, log: [],
+  fakeOsc: null, fakeGain: null, fakeMax: 66, fakeMin: 50,
+};
+window.__mv = S;
+
+// ---------------- 還缺什麼 ----------------
+async function loadNeeds(){
+  try {
+    const r = await fetch(api('needs')); const d = await r.json(); S.needs = d;
+    $('statusChip').innerHTML = '<b>' + (d.status||'') + '</b>';
+    const goal = d.models && d.models.length ? d.goal.total_good*60 : d.goal.starter_s;
+    const have = d.total_min*60;
+    $('progText').textContent = d.models && d.models.length
+      ? `${d.status}；建議總共 ${d.goal.total_min}～${d.goal.total_good} 分鐘`
+      : `${d.status}（夠 5 分鐘就能訓練第一版；最好 ${d.goal.total_min}～${d.goal.total_good} 分鐘）`;
+    $('progBar').style.width = Math.min(100, have/goal*100) + '%';
+    const h = d.training ? '⏳ ' + d.training : d.train_hint ? '✓ ' + d.train_hint : '';
+    $('hint').hidden = !h; $('hint').textContent = h;
+    $('needList').innerHTML = d.lines.length ? d.lines.map(s => '<li>' + esc(s) + '</li>').join('') : '<li class="good">都夠了！之後想更像，可以多錄自由唱。</li>';
+    // 音域：這台記住的（最近一次量好的）優先；小幫手記的看起來不對就不用，提示重新量
+    const loc = localRange(), odd = d.range_lo != null && rangeOdd(d.range_lo, d.range_hi);
+    if (!S.range) S.range = loc ? {lo: loc.lo, hi: loc.hi} : (d.range_lo != null && !odd ? {lo: d.range_lo, hi: d.range_hi} : null);
+    S.rangeOdd = !loc && (odd || !d.measured);
+    let rt;
+    if (loc) rt = `量到的音域：${nl(loc.lo)} ～ ${nl(loc.hi)}`
+      + (d.range_lo != null && (Math.abs(d.range_lo - loc.lo) > 2 || Math.abs(d.range_hi - loc.hi) > 2)
+         ? `（「AI 還需要」清單是用小幫手記的 ${nl(d.range_lo)} ～ ${nl(d.range_hi)} 算的，可能含之前量錯的那次；這頁排要錄的音會用上面這個）` : '');
+    else if (d.range_lo != null) rt = `量到的音域：${nl(d.range_lo)} ～ ${nl(d.range_hi)}` + (odd ? '　⚠ 這個音域看起來量錯了（太窄或太低），請按「重新量音域」' : '');
+    else rt = '還沒量過音域（起步包第一段會量）';
+    if (d.song_s) rt += `；其中 ${(d.song_s/60).toFixed(1)} 分鐘是平常唱歌的錄音`;
+    $('rangeText').textContent = rt;
+    $('btnRange').className = S.rangeOdd && d.range_lo != null ? 'primary' : '';
+    $('btnGaps').disabled = d.done;
+    const first = !(d.starter && d.starter.done);
+    $('btnStarter').className = first ? 'primary big' : 'big';
+    $('btnGaps').className = first ? 'big' : 'primary big';
+  } catch(e){ $('statusChip').textContent = '連不到小幫手'; $('statusChip').className = 'chip err'; $('progText').textContent = '請用「開啟練唱調音器」開小幫手，再重新整理這頁。'; }
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ---------------- 麥克風 ----------------
+async function openMic(){
+  if (S.stream) return true;
+  try {
+    S.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (FAKE){
+      const o = S.ctx.createOscillator(), g = S.ctx.createGain(), d = S.ctx.createMediaStreamDestination();
+      o.type = 'sawtooth'; o.frequency.value = 220; g.gain.value = 0; o.connect(g); g.connect(d); o.start();
+      S.fakeOsc = o; S.fakeGain = g; S.stream = d.stream;
+    } else {
+      S.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+    }
+    const src = S.ctx.createMediaStreamSource(S.stream);
+    S.an = S.ctx.createAnalyser(); S.an.fftSize = 2048; src.connect(S.an);
+    S.buf = new Float32Array(S.an.fftSize);
+    $('micChip').textContent = FAKE ? '🎤 測試用假聲音' : '🎤 麥克風開著'; $('micChip').className = 'chip ok';
+    setInterval(tick, 33);
+    return true;
+  } catch(e){
+    $('micChip').textContent = '🎤 開不了'; $('micChip').className = 'chip err';
+    toast('麥克風開不了：請允許這個網頁使用麥克風，再按一次。', 6000);
+    return false;
+  }
+}
+function pickMime(){
+  for (const m of ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus']) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+// 音高（YIN 簡化版）
+function yin(b, sr){
+  const n = b.length, W = Math.floor(n/2), tmin = Math.floor(sr/1000), tmax = Math.min(W-1, Math.floor(sr/70));
+  let rms = 0; for (let i=0;i<n;i++) rms += b[i]*b[i]; rms = Math.sqrt(rms/n);
+  if (rms < 0.004) return {f:0, rms};
+  const d = new Float32Array(tmax+1);
+  for (let t=tmin; t<=tmax; t++){ let s=0; for (let i=0;i<W;i++){ const x=b[i]-b[i+t]; s+=x*x; } d[t]=s; }
+  let run = 0, best = -1;
+  const cm = new Float32Array(tmax+1);
+  for (let t=1; t<=tmax; t++){ if (t < tmin){ cm[t]=1; continue; } run += d[t]; cm[t] = d[t]*t/(run||1); }
+  for (let t=tmin+1; t<tmax; t++){ if (cm[t] < 0.15){ while (t+1<tmax && cm[t+1]<cm[t]) t++; best=t; break; } }
+  if (best < 0) return {f:0, rms};
+  const a=cm[best-1], c=cm[best+1], bb=cm[best], den = a+c-2*bb;
+  const tt = best + (den ? (a-c)/(2*den) : 0);
+  return {f: sr/tt, rms};
+}
+function tick(){
+  if (!S.an) return;
+  if (FAKE) fakeVoice();
+  S.an.getFloatTimeDomainData(S.buf);
+  const {f, rms} = yin(S.buf, S.ctx.sampleRate);
+  S.level = rms;
+  const now = performance.now()/1000;
+  const m = (f > 0 && !S.toneOn) ? 69 + 12*Math.log2(f/440) : null;
+  S.lastMidi = m;
+  S.pitch.push({t: now, m, tg: S.target, rec: S.recOn});
+  while (S.pitch.length && S.pitch[0].t < now - 10) S.pitch.shift();   // 畫圖只留 10 秒
+  if (S.collect && S.recOn) S.collect.push({t: now, m, rms});            // 整段量音域用（不受 10 秒限制）
+  if (S.recOn) $('mSec').textContent = Math.floor(S.recSec + (now - S.recT0));
+  $('mNow').textContent = m ? nl(m) : '—';
+  $('lvl').firstElementChild.style.width = Math.min(100, Math.max(0, (20*Math.log10(rms+1e-9)+60)/50*100)) + '%';
+  draw();
+}
+function fakeVoice(){   // 測試：假裝的人聲，跟著目標音唱，超過 fakeMax／低於 fakeMin 就唱不到
+  const g = S.fakeGain.gain, f = S.fakeOsc.frequency, t = S.ctx.currentTime;
+  if (S.recOn && S.target != null && !S.toneOn){
+    let m = S.target; if (m > S.fakeMax) m = S.fakeMax - 1.5 + Math.random(); if (m < S.fakeMin) m = S.fakeMin + 1.5;
+    f.setTargetAtTime(hz(m), t, 0.03); g.setTargetAtTime(0.25, t, 0.02);
+  } else if (S.recOn && S.fakeFree){ f.setTargetAtTime(hz(55 + 8*Math.abs(Math.sin(t/3))), t, 0.05); g.setTargetAtTime(0.25, t, 0.02); }
+  else g.setTargetAtTime(0, t, 0.02);
+}
+function draw(){
+  const cv = $('cv'), g = cv.getContext('2d');
+  const W = cv.clientWidth || 960, H = cv.clientHeight || 220, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const r = S.range || {lo:52, hi:66};
+  let lo = r.lo - 4, hi = r.hi + 4;
+  if (S.target != null){ lo = Math.min(lo, S.target-3); hi = Math.max(hi, S.target+3); }
+  const y = m => H - 8 - (m - lo) / (hi - lo) * (H - 16);
+  const now = performance.now()/1000, x = t => W - (now - t) / 8 * (W - 70);
+  g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textBaseline = 'middle';
+  for (let m = Math.ceil(lo); m <= hi; m++){
+    const white = [0,2,4,5,7,9,11].includes(((m%12)+12)%12);
+    if (!white) continue;
+    g.strokeStyle = (m%12===0) ? '#33425f' : '#1c2740'; g.beginPath(); g.moveTo(60, y(m)); g.lineTo(W, y(m)); g.stroke();
+    g.fillStyle = '#5f6d86'; g.fillText(SOLFA[m%12] + ' ' + nn(m), 4, y(m));
+  }
+  // 目標
+  let prev = null;
+  for (const p of S.pitch){
+    if (p.tg == null) { prev = null; continue; }
+    g.fillStyle = 'rgba(125,156,255,.25)'; g.fillRect(Math.max(60,x(p.t)), y(p.tg+0.5), 3, y(p.tg-0.5)-y(p.tg+0.5));
+  }
+  // 你唱的
+  g.lineWidth = 2.5; g.lineCap = 'round';
+  prev = null;
+  for (const p of S.pitch){
+    if (p.m == null || p.m < lo-1 || p.m > hi+1){ prev = null; continue; }
+    if (prev){
+      const ok = p.tg == null ? null : Math.abs(p.m - p.tg) <= 0.6;
+      g.strokeStyle = ok == null ? '#eef2f8' : ok ? '#3ccf8a' : '#f0b43c';
+      g.beginPath(); g.moveTo(x(prev.t), y(prev.m)); g.lineTo(x(p.t), y(p.m)); g.stroke();
+    }
+    prev = p;
+  }
+}
+
+// ---------------- 錄音 ----------------
+function recStart(){
+  S.chunks = []; S.recSec = 0;
+  const mime = pickMime();
+  S.rec = new MediaRecorder(S.stream, Object.assign(mime ? {mimeType: mime} : {}, {audioBitsPerSecond: 510000}));
+  S.rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
+  S.rec.start(1000); S.recOn = true; S.recT0 = performance.now()/1000;
+}
+function recPause(){ if (S.rec && S.rec.state === 'recording'){ S.rec.pause(); S.recSec += performance.now()/1000 - S.recT0; } S.recOn = false; }
+function recResume(){ if (S.rec && S.rec.state === 'paused'){ S.rec.resume(); S.recT0 = performance.now()/1000; } S.recOn = !!S.rec; }
+function recStop(){
+  return new Promise(res => {
+    if (!S.rec || S.rec.state === 'inactive') return res(null);
+    if (S.rec.state === 'recording') S.recSec += performance.now()/1000 - S.recT0;
+    S.recOn = false;
+    S.rec.onstop = () => res(new Blob(S.chunks, {type: S.rec.mimeType || 'audio/webm'}));
+    S.rec.stop();
+  });
+}
+// 引導音（播的時候錄音暫停）
+async function tone(m, sec=0.8){
+  const was = S.recOn; recPause(); S.toneOn = true;
+  const t = S.ctx.currentTime, o = S.ctx.createOscillator(), o2 = S.ctx.createOscillator(), g = S.ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = hz(m); o2.type = 'sine'; o2.frequency.value = hz(m)*2;
+  const g2 = S.ctx.createGain(); g2.gain.value = 0.15; o2.connect(g2); g2.connect(g);
+  o.connect(g); if (!FAKE) g.connect(S.ctx.destination);   // 測試模式（fake=1）完全不發聲
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t+0.03); g.gain.setTargetAtTime(0.0001, t+sec-0.15, 0.06);
+  o.start(t); o2.start(t); o.stop(t+sec+0.2); o2.stop(t+sec+0.2);
+  await wait(sec*1000 + 250);
+  S.toneOn = false; if (was) recResume();
+}
+const wait = ms => new Promise((res, rej) => { const t0 = performance.now(); const iv = setInterval(() => {
+  if (S.abort){ clearInterval(iv); rej(new Error('abort')); } else if (performance.now() - t0 >= ms){ clearInterval(iv); res(); } }, 20); });
+function framesSince(t0){ return S.pitch.filter(p => p.t >= t0 && p.rec); }
+
+// ---------------- 每一種段落 ----------------
+// 每段：{kind, seg, title, say, vowel, dyn, run()} → run 回傳要附在上傳的資料 {top,bottom,failed,note}
+const DYNSAY = {
+  '大聲': '大聲一點：像跟房間另一頭的人講話，但不要喊、喉嚨不要用力',
+  '正常': '正常音量：像平常唱歌那樣',
+  '小聲': '小聲：像晚上怕吵到家人那樣，聲音還是要有',
+  '氣音': '帶一點氣音：像說悄悄話，氣多一點、聲音輕一點',
+};
+function setUI(o){
+  if ('title' in o) $('stepTitle').textContent = o.title;
+  if ('say' in o) $('say').textContent = o.say;
+  if ('note' in o) $('tNote').textContent = o.note == null ? '' : (typeof o.note === 'number' ? nl(o.note) : o.note);
+  if ('next' in o) $('tNext').textContent = o.next || '';
+  if ('state' in o) $('mState').textContent = o.state || '';
+}
+function setPattern(notes, on=-1, marks={}){
+  $('pattern').innerHTML = notes.map((m,i) => `<span class="${i===on?'on':''} ${marks[i]||''}">${SOLFA[((m%12)+12)%12]}</span>`).join('');
+}
+
+async function runGlide(st){
+  setPattern([]); setUI({note:'從低滑到高、再滑回來', next:'做 3 次'});
+  recStart(); S.target = null;
+  const t0 = performance.now()/1000;
+  showButtons({done:true});
+  S.doneFlag = false;
+  let sec = 0;
+  // 以前用 framesSince（畫圖用的 S.pitch 只留最後 10 秒）→ 只量到最後滑回低音那幾秒（21:22 量成 G2～A2）。改成整段自己收。
+  S.collect = [];
+  try {
+    while (!S.doneFlag){ await wait(200); sec += 0.2; if (sec > 90) break;
+      setUI({state: sec < 25 ? '慢慢滑，不用趕' : '滑 3 次就可以按「這段完成」'}); }
+  } finally { S.glideFrames = S.collect; S.collect = null; }
+  const r = glideRange(S.glideFrames || []);
+  if (r.bad) return {note:'', warn: r.why + '　音域先不更新，請按「重錄」再滑一次。', bad: true};
+  S.range = {lo: r.clo, hi: r.chi};
+  saveRange('glide');
+  // 上傳給小幫手的是「舒服的範圍」（「AI 還需要」用它排要錄的音），不是滑得到的極限
+  return {top: r.chi, bottom: r.clo, note: nn(r.lo) + '-' + nn(r.hi),
+          info: `量到你滑得到 ${nl(r.lo)} ～ ${nl(r.hi)}；之後在 ${nl(r.clo)} ～ ${nl(r.chi)} 之間錄（頭尾留空間，不用唱到極限）`};
+}
+// 從暖身滑音的音高算音域：只用夠大聲、連續 ≥0.25 秒、不亂跳的有聲段（八度錯判、雜音、快沒聲音的尾巴都去掉）
+function glideRange(fr){
+  const db = p => 20*Math.log10((p.rms || 0) + 1e-9);
+  const v = fr.filter(p => p.m != null && p.m >= 36 && p.m <= 86);
+  if (v.length < 90) return {bad: true, why: '沒聽到夠多的聲音（至少要滑 3 秒）。'};
+  const ds = v.map(db).sort((a,b) => a-b), loud = ds[Math.floor(ds.length*0.9)];
+  const floor = loud - 18;                    // 比大聲的地方小 18 dB 以上＝快沒聲音（氣聲、尾巴、雜音）
+  const keep = []; let seg = [];
+  const flush = () => { if (seg.length && seg[seg.length-1].t - seg[0].t >= 0.25) keep.push(...seg); seg = []; };
+  for (const p of fr){
+    const ok = p.m != null && p.m >= 36 && p.m <= 86 && db(p) >= floor;
+    if (!ok){ flush(); continue; }
+    if (seg.length && Math.abs(p.m - seg[seg.length-1].m) > 1.5) flush();   // 突然跳（多半是八度錯判）→ 另起一段，太短就丟
+    seg.push(p);
+  }
+  flush();
+  if (keep.length < 60) return {bad: true, why: '聲音太小或斷斷續續，量不出來。'};
+  const ms = keep.map(p => p.m).sort((a,b) => a-b);
+  const q = x => ms[Math.min(ms.length-1, Math.floor(x*ms.length))];
+  const lo = Math.round(q(0.03)), hi = Math.round(q(0.97));
+  if (hi - lo < 7) return {bad: true, why: `只量到 ${nl(lo)} ～ ${nl(hi)}，範圍太窄（可能沒滑到高音或低音）。`};
+  if (hi < 55 || lo > 64) return {bad: true, why: `量到 ${nl(lo)} ～ ${nl(hi)}，不太像一般人的音域（可能錄到雜音）。`};
+  // 舒服的範圍：唇顫音／哼比真的唱「啊」容易滑得更低、更高 → 低音留 3 個半音、高音留 5 個半音
+  let clo = lo + 3, chi = hi - 5;
+  if (chi - clo < 5){ const c = Math.round((lo + hi)/2); clo = c - 2; chi = c + 3; }
+  if (chi - clo > 18) chi = clo + 18;
+  return {lo, hi, clo, chi, n: keep.length};
+}
+function saveRange(src){ if (S.range) lsSet(uk('mvrec-range'), JSON.stringify({lo: S.range.lo, hi: S.range.hi, src, t: Date.now()})); }
+function localRange(){ try { const r = JSON.parse(lsGet(uk('mvrec-range')) || 'null'); return r && isFinite(r.lo) && isFinite(r.hi) ? r : null; } catch(e){ return null; } }
+// 小幫手記的音域看起來不對（太窄、太低、太高）
+const rangeOdd = (lo, hi) => lo == null || hi == null || hi - lo < 5 || hi < 55 || lo < 45 || lo > 64;
+
+// 音階掃描：Do Re Mi Fa Sol Fa Mi Re Do，每輪升（或降）半音
+async function runScan(st){
+  if (!S.range) S.range = {lo:55, hi:62};   // 正常不會發生（前面一定先量音域）
+  const r = S.range;
+  const up = st.dir !== 'down';
+  const limitHi = st.push ? r.hi + 4 : r.hi, limitLo = st.push ? r.lo - 4 : r.lo;
+  // 音型配合量到的音域：夠寬用 Do～Sol，窄一點用 Do～Mi，再窄用 Do Re Do
+  const w = r.hi - r.lo, comfy = up && !st.push;
+  const big = comfy ? 9 : 7, mid = comfy ? 6 : 4;     // 舒服模式：音型留空間，至少升 3 輪
+  const pat = up ? (w >= big ? [0,2,4,5,7,5,4,2,0] : w >= mid ? [0,2,4,2,0] : [0,2,0])
+                 : (w >= 7 ? [7,5,4,2,0] : w >= 4 ? [4,2,0] : [2,0]);
+  const span = Math.max(...pat);
+  const DN = {0:'Do',2:'Re',4:'Mi',5:'Fa',7:'Sol'}, words = pat.map(i => DN[i]).join(' ');
+  setUI({say: up ? `用「${st.vowel}」唱 ${words}，每一輪升半音。` + (st.push ? '一路往上，唱不上去或聲音快破掉就停（會自動停）。高音用說話的聲音往上帶，不要喊。' : '只在你舒服的範圍內，升上去再降回來。')
+                 : `用「${st.vowel}」唱 ${words}，每一輪降半音，低到唱不出來或聲音沒了就停。低音不要壓喉嚨，輕輕的就好。`});
+  const evalIdx = up ? pat.indexOf(span) : pat.length-1;
+  let root = up ? (st.start != null ? st.start : r.lo) : (st.start != null ? st.start : Math.max(r.lo, Math.min(r.lo + 4, r.hi - span)));
+  let rounds = 0;
+  recStart(); recPause();
+  showButtons({enough:true});
+  S.enough = false;
+  let best = null, fails = 0; const failed = [];
+  const NOTE = 0.6;
+  // 舒服模式（起步包、補母音）：在量到的音域裡升上去再降回來，至少 6 輪；往上探／往下探才一路推到唱不到
+  let seq = null;
+  if (up && !st.push){
+    const topRoot = Math.max(r.lo, limitHi - span), a = [];
+    for (let x = r.lo; x <= topRoot; x++) a.push(x);
+    seq = a.concat(a.slice(0, -1).reverse());
+    while (seq.length < 6) seq = seq.concat(seq.length > 1 ? seq.slice(1) : seq);
+  }
+  while (!S.enough){
+    if (seq){ if (rounds >= seq.length) break; root = seq[rounds]; }
+    const notes = pat.map(i => root + i);
+    const goal = notes[evalIdx];
+    if (rounds++ > 0 && !seq && up && goal > limitHi) break;
+    if (rounds > 1 && !up && goal < limitLo) break;
+    if (rounds > 30) break;
+    setPattern(notes); setUI({note: notes[0], next: `這一輪最高 ${nl(Math.max(...notes))}，最低 ${nl(Math.min(...notes))}`, state:'聽引導音…'});
+    S.target = null;
+    await tone(notes[0], 0.7);
+    recResume(); setUI({state:'唱！'});
+    const marks = {}; let evalOk = false;
+    for (let i = 0; i < notes.length; i++){
+      S.target = notes[i]; setPattern(notes, i, marks); setUI({note: notes[i]});
+      const t0 = performance.now()/1000;
+      await wait((i === notes.length-1 ? 1.1 : NOTE) * 1000);
+      const fr = framesSince(t0 + 0.12);
+      const hit = fr.filter(p => p.m != null && Math.abs(p.m - notes[i]) <= 0.8).length / Math.max(1, fr.length);
+      marks[i] = hit >= 0.35 ? 'ok' : 'miss';
+      if (i === evalIdx) evalOk = hit >= 0.35;
+    }
+    S.target = null; setPattern(notes, -1, marks);
+    recPause();
+    if (evalOk){ best = best == null ? goal : (up ? Math.max(best, goal) : Math.min(best, goal)); fails = 0; if (!seq) root += up ? 1 : -1; setUI({state:'✓ 唱到了，換下一個音'}); }
+    else {
+      fails++; failed.push(goal);
+      if (fails >= 2){ setUI({state: up ? '這裡就是現在舒服的最高了，不用勉強' : '這裡就是現在舒服的最低了'}); await wait(900); break; }
+      setUI({state: seq ? '沒唱到也沒關係，繼續（卡就按「到這裡就好」）' : '沒唱到也沒關係，同一個音再試一次（卡就按「到這裡就好」）'});
+    }
+    await wait(700);
+  }
+  const res = {note: best == null ? '' : nn(best), failed: [...new Set(failed.filter(f => best == null || (up ? f > best : f < best)))]};
+  if (best != null){ if (up) res.top = best; else res.bottom = best; }
+  if (best != null && S.range){ if (up) S.range.hi = Math.max(S.range.hi, Math.min(best, S.range.hi + 2)); else S.range.lo = Math.min(S.range.lo, Math.max(best, S.range.lo - 2)); saveRange('scan'); }
+  res.info = best == null ? '這段沒量到' : (up ? `最高唱到 ${nl(best)}` : `最低唱到 ${nl(best)}`);
+  return res;
+}
+
+// 長音：每個音撐 4 秒
+async function runLong(st){
+  const notes = st.notes();
+  recStart(); recPause();
+  showButtons({enough:true});
+  S.enough = false;
+  const done = [];
+  for (let i = 0; i < notes.length && !S.enough; i++){
+    const m = notes[i];
+    setPattern(notes, i); setUI({note: m, next: `第 ${i+1}/${notes.length} 個音，母音「${st.vowel}」`, state:'聽引導音…'});
+    S.target = null; await tone(m, 0.9);
+    recResume(); S.target = m;
+    for (let k = 4; k > 0; k--){ setUI({state: `撐住…${k}`}); await wait(1000); }
+    S.target = null; recPause(); done.push(m);
+    setUI({state:'換氣'}); await wait(1200);
+  }
+  return {note: done.map(nn).join(','), info: `唱了 ${done.length} 個長音`};
+}
+
+// 說話式：先唸再唱（自己寫的一般句子，不是歌詞）
+const SENTENCES = [
+  '一、二、三、四、五、六、七、八、九、十',
+  '今天天氣很好，我們去公園走走吧',
+  '早餐想吃蛋餅，再加一杯溫豆漿',
+  '外面下雨了，出門記得帶傘',
+  '這個週末一起去看電影好不好',
+  '我把鑰匙放在門口的桌子上',
+  '晚上回家的路上，順便買一點水果',
+];
+async function runSpeech(st){
+  const list = st.sentences || SENTENCES;
+  $('sentence').hidden = false; setPattern([]);
+  recStart(); S.target = null;
+  showButtons({next:true, done:true});
+  S.doneFlag = false;
+  for (let i = 0; i < list.length && !S.doneFlag; i++){
+    $('sentence').textContent = list[i];
+    setUI({note:'', next:`第 ${i+1}/${list.length} 句`, state:'先用說的唸一次，再用唱的唱一次（隨便一個舒服的音，像說話一樣自然）'});
+    S.fakeFree = true;
+    await new Promise(res => { S.nextSentence = res; const iv = setInterval(() => { if (S.doneFlag || S.abort){ clearInterval(iv); res(); } }, 100); });
+  }
+  S.fakeFree = false;
+  $('sentence').hidden = true;
+  return {note:'', info:'唸＋唱完成'};
+}
+
+// 自由唱：自己挑熟的歌清唱
+async function runFree(st){
+  setPattern([]); S.target = null;
+  setUI({note:'自己挑一首熟的歌', next:'不用放音樂、這頁不顯示歌詞'});
+  recStart(); S.fakeFree = true;
+  showButtons({done:true});
+  S.doneFlag = false; let sec = 0;
+  while (!S.doneFlag && sec < (st.max || 120)){ await wait(250); sec += 0.25;
+    setUI({state: sec < 60 ? `唱 1～2 分鐘（${Math.floor(sec)} 秒）` : `可以停了，也可以繼續唱到 2 分鐘（${Math.floor(sec)} 秒）`}); }
+  S.fakeFree = false;
+  return {note:'', info:`唱了 ${Math.round(sec)} 秒`};
+}
+
+// ---------------- 排流程 ----------------
+function spread(lo, hi, n){ const out = []; if (hi < lo) return [Math.round((lo+hi)/2)]; for (let i=0;i<n;i++) out.push(Math.round(lo + (hi-lo) * (n===1 ? .5 : i/(n-1)))); return [...new Set(out)]; }
+const comfy = n => () => { const r = S.range || {lo:55, hi:62}; return spread(r.lo + 1, r.hi - 1, n); };
+const G = (o) => Object.assign({kind:'', vowel:'', dyn:''}, o);
+function glideStep(){ return G({kind:'glide', seg:'暖身 滑音', title:'暖身＋量音域', run: runGlide,
+  say:'用唇顫音（嘴唇放鬆「嘟嚕嚕」）或閉嘴哼「嗯」，從舒服的低音慢慢滑到高音、再滑回來，像警報聲。到高的地方輕輕過去就好，不要用力。'}); }
+function scanStep(v, dir, push){ return G({kind:'scan', seg:`音階 ${v}${dir==='down'?' 往下':''}`, vowel:v, dyn:'正常', dir, push, run: runScan,
+  title: `音階「${v}」` + (dir==='down' ? '：往下探' : push ? '：往上探' : ''),
+  say: dir==='down' ? `用「${v}」唱 Sol Fa Mi Re Do，每一輪降半音，低到唱不出來或聲音沒了就停。低音不要壓喉嚨，輕輕的就好。`
+    : `用「${v}」唱 Do Re Mi Fa Sol Fa Mi Re Do，每一輪升半音。` + (push ? '一路往上，唱不上去或聲音快破掉就停（會自動停）。高音用說話的聲音往上帶，不要喊。' : '只在你舒服的範圍內。')}); }
+function longStep(dyn, vowel, notesFn){ return G({kind:'long', seg:`長音 ${dyn} ${vowel}`, vowel, dyn, run: runLong, notes: notesFn,
+  title:`長音：${dyn}`, say:`每個音用「${vowel}」撐 4 秒。${DYNSAY[dyn]}。`}); }
+function speechStep(){ return G({kind:'speech', seg:'說話式', run: runSpeech, title:'先唸、再唱',
+  say:'每一句先用平常說話的方式唸一次，再用唱的唱一次。唱完按「下一句」。'}); }
+function freeStep(max=120){ return G({kind:'free', seg:'自由唱', run: runFree, max, title:'自由唱',
+  say:'挑一首你很熟的歌，不放音樂清唱 1～2 分鐘。用你平常的唱法就好。唱完按「這段完成」。'}); }
+
+function planFor(mode){
+  if (mode === 'starter') return [glideStep(), ...VOWELS.map(v => scanStep(v, 'up', false)),
+    longStep('正常', '啊', comfy(5)), longStep('小聲', '嗚', comfy(4)), speechStep(), freeStep(90)];
+  if (mode === 'full') return [glideStep(), scanStep('啊','up',true), scanStep('啊','down',true),
+    ...['喔','嗚','咿','欸'].map(v => scanStep(v, 'up', true)),
+    longStep('大聲','啊',comfy(5)), longStep('正常','喔',comfy(5)), longStep('小聲','嗚',comfy(5)), longStep('氣音','欸',comfy(4)),
+    speechStep(), freeStep(120)];
+  if (mode === 'range') return [glideStep()];
+  // 只錄缺的
+  const d = S.needs || {}; const out = [];
+  if (!d.measured || S.rangeOdd) out.push(glideStep());
+  // 小幫手的清單可能用了量錯的音域：只錄這台量到的音域裡缺的音（頭尾各放寬 1 個半音）
+  const R = S.range;
+  const miss = (d.missing_semis || []).map(x => x.midi).filter(m => !R || (m >= R.lo - 1 && m <= R.hi + 1));
+  const mv = (d.missing_vowels || []).map(x => x.vowel);
+  const md = (d.missing_dyns || []).map(x => x.dyn);
+  for (const v of mv) out.push(scanStep(v, 'up', false));
+  const dyns = md.length ? md : ['正常'];
+  if (miss.length){
+    // 缺的音分幾組，每組一段長音（音量輪流用缺的那幾種）
+    const chunks = []; for (let i=0;i<miss.length;i+=5) chunks.push(miss.slice(i,i+5));
+    // 輪到時再過濾一次：前面暖身剛重新量好音域的話，量錯的音（例如太低）就不錄
+    const inR = c => () => { const R = S.range; const f = R ? c.filter(m => m >= R.lo - 1 && m <= R.hi + 1) : c; return f.length ? f : comfy(5)(); };
+    chunks.forEach((c, i) => out.push(longStep(dyns[i % dyns.length], VOWELS[i % VOWELS.length], inR(c))));
+    // 很多音都缺：多一輪音階把整段補上
+    if (miss.length > 6 && !mv.length) out.push(scanStep('啊', 'up', false));
+  }
+  for (const dy of md.slice(miss.length ? Math.ceil(miss.length/5) : 0)) out.push(longStep(dy, VOWELS[out.length % 5], comfy(5)));
+  if ((d.total_min || 0) < (d.goal ? d.goal.total_min : 15)) out.push(freeStep(120));
+  if (!out.length) out.push(freeStep(120));
+  return out;
+}
+
+// ---------------- 進行 ----------------
+function saveProg(){ lsSet(uk('mvrec-prog'), S.mode && S.mode !== 'gaps' && S.mode !== 'range' && S.idx < S.plan.length ? JSON.stringify({mode:S.mode, idx:S.idx, range:S.range, t:Date.now()}) : null); }
+function showResume(){
+  let p = null; try { p = JSON.parse(lsGet(uk('mvrec-prog')) || 'null'); } catch(e){}
+  const b = $('btnResume');
+  if (p && p.mode){ const n = planFor(p.mode).length; b.hidden = false; b.className = 'primary big';
+    b.textContent = `接著錄：${p.mode==='starter'?'起步包':'完整流程'}（上次到第 ${p.idx+1}/${n} 段）`;
+    b.onclick = () => begin(p.mode, p.idx, p.range); }
+  else b.hidden = true;
+}
+async function begin(mode, idx=0, range=null){
+  if (!(await openMic())) return;
+  if (S.ctx.state === 'suspended') await S.ctx.resume();
+  S.abort = false; S.quit = false;
+  S.mode = mode; if (range) S.range = range;
+  S.plan = planFor(mode); S.idx = idx;
+  $('needsCard').hidden = true; $('tipsCard').hidden = true; $('logCard').hidden = false;
+  if (idx === 0 && mode !== 'range') { const ok = await noiseCheck(); if (!ok) return; }
+  startStep();
+}
+async function noiseCheck(){
+  $('stepCard').hidden = false; $('result').hidden = true;
+  setUI({title:'先量背景聲音', say:'請安靜 3 秒（不要說話、不要動），量一下房間有多吵。', note:'', next:'', state:'量測中…'});
+  $('stepNo').textContent = ''; setPattern([]); showButtons({});
+  $('btnGo').hidden = true;
+  const t0 = performance.now()/1000; const lv = [];
+  const iv = setInterval(() => lv.push(S.level), 50);
+  try { await wait(3000); } catch(e){ clearInterval(iv); return false; }
+  clearInterval(iv);
+  const fr = S.pitch.filter(p => p.t >= t0);
+  const pitched = fr.filter(p => p.m != null).length / Math.max(1, fr.length);
+  lv.sort((a,b)=>a-b); const med = lv[Math.floor(lv.length/2)] || 1e-6;
+  const db = 20*Math.log10(med + 1e-9);
+  S.bgDb = Math.round(db*10)/10; lsSet(uk('mvrec-bg'), String(S.bgDb));
+  let msg, cls;
+  if (db > -40 || pitched > 0.25){ msg = `背景 ${db.toFixed(0)} dB：太吵了` + (pitched > 0.25 ? '（好像有音樂、電視或說話聲）' : '') + '。請關掉冷氣風扇、換安靜的地方或戴耳機，再量一次。'; cls='bad'; }
+  else if (db > -50){ msg = `背景 ${db.toFixed(0)} dB：有點吵（像冷氣、風扇）。可以錄，但關掉會更好。`; cls='warn'; }
+  else { msg = `背景 ${db.toFixed(0)} dB：很安靜，可以開始了。`; cls='good'; }
+  setUI({state:''}); $('say').innerHTML = `<span class="${cls}">${msg}</span>`;
+  return await new Promise(res => {
+    $('btnGo').hidden = false; $('btnGo').textContent = cls === 'bad' ? '還是要開始' : '開始';
+    $('btnGo').onclick = () => res(true);
+    $('btnSkip').hidden = false; $('btnSkip').textContent = '再量一次'; $('btnSkip').onclick = async () => { $('btnSkip').textContent = '跳過這段'; res(await noiseCheck()); };
+  });
+}
+function showButtons(o){
+  $('btnGo').hidden = true; $('btnNext').hidden = !o.next; $('btnEnough').hidden = !o.enough; $('btnDone').hidden = !o.done;
+  $('btnSkip').hidden = false; $('btnSkip').textContent = '跳過這段'; $('btnSkip').onclick = skipStep;
+}
+function startStep(){
+  saveProg();
+  if (S.idx >= S.plan.length) return finishAll();
+  const st = S.plan[S.idx];
+  $('stepCard').hidden = false; $('result').hidden = true;
+  $('stepNo').textContent = `第 ${S.idx+1}/${S.plan.length} 段`;
+  setUI({title: st.title, say: st.say, note: '', next: '', state: ''});
+  setPattern([]); $('mSec').textContent = '0';
+  $('btnNext').hidden = $('btnEnough').hidden = $('btnDone').hidden = true;
+  $('btnGo').hidden = false; $('btnGo').textContent = '開始這段'; $('btnGo').onclick = () => runStep(st);
+  $('btnSkip').hidden = false; $('btnSkip').textContent = '跳過這段';
+  $('btnSkip').onclick = () => { S.idx++; startStep(); };
+}
+async function runStep(st){
+  S.abort = false; S.quit = false; S.enough = false; S.doneFlag = false;
+  $('btnGo').hidden = true;
+  let info;
+  try { info = await st.run(st); }
+  catch(e){ if (e.message !== 'abort') { console.error(e); toast('出錯了：' + e.message); } info = {skipped:true}; }
+  S.target = null;
+  const blob = await recStop();
+  const secs = S.recSec;
+  if (info.skipped){
+    // 跳過：已經錄到的也照樣存（不刪錄音），自動標「不要」
+    if (blob && secs > 3) upload(st, blob, info, true);
+    if (S.quit){ S.quit = false; return; }
+    S.idx++; return startStep();
+  }
+  if (!blob || secs < 2){ toast('這段幾乎沒錄到，再來一次'); return startStep(); }
+  await upload(st, blob, info, false);
+}
+function skipStep(){ S.abort = true; }
+async function upload(st, blob, info, rejected){
+  const q = {seg: st.seg, kind: st.kind, vowel: st.vowel, dyn: st.dyn, note: info.note || '', step: S.mode + ':' + (S.idx+1)};
+  const bg = S.bgDb != null ? S.bgDb : parseFloat(lsGet(uk('mvrec-bg')));
+  if (isFinite(bg)) q.bg = bg;
+  if (info.top) q.top = info.top; if (info.bottom) q.bottom = info.bottom; if (info.failed && info.failed.length) q.failed = info.failed.join(',');
+  if (rejected){
+    fetch(api('take', q), {method:'POST', headers:{'Content-Type': blob.type}, body: blob}).then(r => r.json())
+      .then(d => d.file && fetch(api('reject', {file: d.file}), {method:'POST'})).catch(()=>{});
+    return;
+  }
+  $('stepCard').hidden = true; $('result').hidden = false;
+  $('rVerdict').textContent = '檢查中…（幾秒）'; $('rVerdict').className = 'verdict muted'; $('rBody').innerHTML = ''; $('rAsk').hidden = true;
+  let d;
+  try { const r = await fetch(api('take', q), {method:'POST', headers:{'Content-Type': blob.type}, body: blob}); d = await r.json(); if (!r.ok) throw new Error(d.error || r.status); }
+  catch(e){ $('rVerdict').textContent = '上傳失敗：' + e.message; $('rVerdict').className = 'verdict bad';
+    $('rAsk').hidden = false; $('btnAdd').hidden = $('btnNo').hidden = true; $('btnForce').hidden = true;
+    $('btnRedo').onclick = () => { $('btnAdd').hidden = $('btnNo').hidden = false; startStep(); }; return; }
+  S.lastTake = d;
+  const c = d.check || {};
+  const cls = c.suggest === '適合' ? 'good' : c.suggest === '不太適合' ? 'warn' : 'bad';
+  $('rVerdict').innerHTML = `<span class="${cls}">${c.suggest === '適合' ? '✓ 適合當 AI 素材' : c.suggest === '不太適合' ? '△ 不太適合（可以用，但會拉低品質）' : '✕ 不適合'}</span>`;
+  const items = [];
+  if (info.info) items.push(`<li class="acc">${esc(info.info)}</li>`);
+  if (info.warn) items.push(`<li class="warn">${esc(info.warn)}</li>`);
+  (c.good || []).forEach(s => items.push(`<li class="good">${esc(s)}</li>`));
+  (c.reasons || []).forEach(s => items.push(`<li class="warn">${esc(s)}</li>`));
+  items.push(`<li class="dim">有聲音 ${c.voiced_s ?? '—'} 秒／背景雜音 ${c.noise_db ?? '—'} dB／音量 ${c.voice_db ?? '—'} dB／人聲比雜音大 ${c.snr_db ?? '—'} dB／破音 ${c.crack_n ?? 0} 次／錄爆 ${c.clip_n ?? 0} 處</li>`);
+  $('rBody').innerHTML = `<ul>${items.join('')}</ul>`;
+  $('rAsk').hidden = false; $('btnAdd').hidden = $('btnNo').hidden = false; $('btnForce').hidden = true; $('btnAdd').disabled = $('btnNo').disabled = $('btnRedo').disabled = false;
+  $('rQ').textContent = '這段要加入訓練素材嗎？';
+  const next = () => { S.idx++; startStep(); };
+  // 暖身（唇顫音／哼）只用來量音域，不放進訓練：沒有母音和咬字，AI 會學成嗡嗡聲
+  if (st.kind === 'glide'){
+    $('rQ').textContent = info.bad ? '音域沒量好：建議按「重錄」再滑一次（從最低滑到最高、再滑回來）。'
+                                   : '暖身只用來量你的音域，不會放進 AI 訓練素材。';
+    $('btnAdd').textContent = S.mode === 'range' ? '完成' : '下一段'; $('btnAdd').onclick = next;
+    $('btnAdd').className = info.bad ? '' : 'good'; $('btnRedo').className = info.bad ? 'primary' : '';
+    $('btnRedo').onclick = () => { $('btnAdd').className = 'good'; $('btnRedo').className = ''; startStep(); };
+    $('btnNo').hidden = true;
+    return;
+  }
+  $('btnAdd').className = 'good'; $('btnRedo').className = '';
+  $('btnAdd').onclick = () => addTake(d.file, false, next);
+  $('btnForce').onclick = () => addTake(d.file, true, next);
+  $('btnNo').onclick = async () => { await fetch(api('reject', {file: d.file}), {method:'POST'}).catch(()=>{}); logTake(st, d, '不要（錄音有留著）'); next(); };
+  $('btnRedo').onclick = async () => { await fetch(api('reject', {file: d.file}), {method:'POST'}).catch(()=>{}); logTake(st, d, '重錄（舊的有留著）'); startStep(); };
+  // 起步包：「適合」的自動加入（還是可以按「不要」拿掉）
+  if (S.mode === 'starter' && c.suggest === '適合'){
+    $('rQ').textContent = '起步包：適合的自動加入中…';
+    const ok = await addTake(d.file, false, null, 'auto');
+    if (ok){
+      $('rQ').textContent = '已自動加入訓練素材。';
+      $('btnAdd').textContent = '下一段'; $('btnAdd').onclick = next;
+      $('btnNo').onclick = async () => { await fetch(api('train_remove', {file: d.file}), {method:'POST'}); await fetch(api('reject', {file: d.file}), {method:'POST'}); logTake(st, d, '拿掉了（可復原）'); next(); };
+    }
+  }
+}
+async function addTake(file, force, next, by){
+  $('btnAdd').disabled = $('btnNo').disabled = $('btnRedo').disabled = true;
+  $('rQ').textContent = '加入中：分離人聲、切片段（約 5～20 秒）…';
+  let d;
+  try { const r = await fetch(api('train_add', Object.assign({file}, force ? {force:1} : {}, by ? {by} : {})), {method:'POST'}); d = await r.json(); }
+  catch(e){ d = {ok:false, error: e.message}; }
+  $('btnAdd').disabled = $('btnNo').disabled = $('btnRedo').disabled = false;
+  $('btnAdd').textContent = '加入';
+  const st = S.plan[S.idx];
+  if (d.ok){
+    logTake(st, S.lastTake, `加入（${d.seconds} 秒、${d.n} 個片段）`);
+    if (next){ toast(`已加入 ${d.seconds} 秒`); next(); }
+    return true;
+  }
+  $('rQ').textContent = '沒加入：' + (d.error || '') + (d.reasons && d.reasons.length ? '（' + d.reasons.join('；') + '）' : '');
+  $('btnForce').hidden = !(d.error && d.error.includes('不適合'));
+  return false;
+}
+function logTake(st, d, what){
+  const div = document.createElement('div');
+  div.textContent = `${st.title}：${(d.check||{}).suggest || ''} → ${what}　${d.file}`;
+  $('log').prepend(div);
+}
+async function finishAll(){
+  lsSet(uk('mvrec-prog'), null);
+  $('stepCard').hidden = true; $('result').hidden = true;
+  $('needsCard').hidden = false; $('tipsCard').hidden = false;
+  await loadNeeds(); showResume();
+  toast(S.needs && S.needs.train_hint ? S.needs.train_hint : '這一輪錄完了！上面是 AI 還需要的。', 6000);
+}
+$('btnQuit').onclick = () => { S.quit = !$('btnGo').hidden ? false : true; S.abort = true; saveProg(); setTimeout(() => { $('stepCard').hidden = true; $('result').hidden = true; $('needsCard').hidden = false; $('tipsCard').hidden = false; loadNeeds(); showResume(); }, 300); };
+$('btnEnough').onclick = () => { S.enough = true; setUI({state:'好，這一輪唱完就停'}); };
+$('btnDone').onclick = () => { S.doneFlag = true; S.enough = true; if (S.nextSentence) S.nextSentence(); };
+$('btnNext').onclick = () => { if (S.nextSentence) S.nextSentence(); };
+$('btnStarter').onclick = () => begin('starter');
+$('btnFull').onclick = () => begin('full');
+$('btnGaps').onclick = () => begin('gaps');
+$('btnRange').onclick = () => { S.range = null; begin('range'); };
+$('btnQuit').title = '這段錄到的會留著但不算素材；下次從這一段重新開始';
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.target.tagName === 'INPUT') return;
+  e.preventDefault();
+  for (const id of ['btnGo','btnNext','btnAdd']) { const b = $(id); if (!b.hidden && b.offsetParent && !b.disabled){ b.click(); return; } }
+});
+setInterval(() => { if (!IS_PORTAL_MODE || window.__SING_API_BASE__) fetch('/api/ping').catch(()=>{}); }, 5000);
+window.addEventListener('pagehide', () => { try { if (!window.__SING_API_BASE__) navigator.sendBeacon('/api/bye', 'bye'); } catch(e){} });
+(async () => {
+  if (IS_PORTAL_MODE){
+    const base = await vrDiscoverApiBase(true);
+    if (!base){
+      $('statusChip').textContent = '伺服器未連線'; $('statusChip').className = 'chip err';
+      $('progText').textContent = 'VocalRoom 主機目前休息中（尚未開機或重連中），請稍後重新整理。';
+      return;
+    }
+  }
+  const ok = await whoAmI();
+  if (!ok) return;
+  migrateKeys();
+  return loadNeeds().then(showResume);
+})();
+</script>
+</body>
+</html>

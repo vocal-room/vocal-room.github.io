@@ -1,0 +1,1629 @@
+/* ===== VocalRoom 獨立插件：極簡 OLED 吉他彈唱舞台與互動六弦按法圖 ===== */
+#gtrSingBtn.on {
+  background: var(--surface-active);
+  color: var(--fg);
+  border-color: var(--line2);
+}
+#lmTabGuitar.on {
+  background: var(--surface-active);
+  color: var(--fg);
+  border: none;
+}
+#gtrHost {
+  container-type: inline-size;
+  container-name: gtrhost;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  min-width: 0;
+  gap: 5px;
+  padding: 2px 10px 8px 0;
+  background: var(--bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+#gtrHost[hidden] { display: none !important; }
+#app.gtrSingOn #laneWrap { display: none !important; }
+#app.gtrListenOn #listenLyrics { display: none !important; }
+#app.gtrListenOn:not(.gtrSideOpen) #lmQueuePanel,
+#app.gtrListenOn:not(.gtrSideOpen) #lmRecentPanel { display: none !important; }
+#app.gtrListenOn #lmRight { position: relative; min-width: 0; }
+/* 預設（小螢幕／窄版）：點「待播歌單／最近播放」乾淨切頁顯示完整清單，絕不半遮吉他譜工具列與跑道！ */
+#app.gtrListenOn.gtrSideOpen #gtrHost { display: none !important; }
+#app.gtrListenOn.gtrSideOpen #lmQueuePanel:not([hidden]),
+#app.gtrListenOn.gtrSideOpen #lmRecentPanel:not([hidden]) {
+  position: static;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  padding: 6px 2px 10px;
+  background: transparent;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+#app.gtrListenOn.gtrSideOpen #lmQueuePanel:not([hidden]) { overflow: hidden; }
+#app.gtrListenOn.gtrSideOpen #lmRecentPanel:not([hidden]) { overflow-y: auto; }
+/* 桌機寬橫螢幕（>=1120px）與桌機直螢幕（>=820px）：100% 共用 modes.css 的單一真相來源 Token，切換歌詞↔吉他譜 0px 零位移！ */
+@media (min-width: 1120px) and (orientation: landscape), (min-width: 820px) and (orientation: portrait) {
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmRight {
+    display: grid;
+    grid-template-columns: var(--lm-split-cols);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--lm-split-gap);
+  }
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmTabs {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: flex-start;
+  }
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmTabQueue { margin-left: auto; }
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmTabs .lmHeadIco { display: none; }
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmSourceTag { display: none; }
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #gtrHost {
+    display: flex !important;
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel:not([hidden]),
+  #app.listenMode.gtrListenOn:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel:not([hidden]) {
+    display: flex !important;
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    border-left: 1px solid var(--line);
+    padding: var(--lm-queue-pad);
+  }
+  #app.listenMode.gtrListenOn.lmQueueFolded:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmRight {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px 0 !important;
+  }
+  #app.listenMode.gtrListenOn.lmQueueFolded:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #gtrHost {
+    grid-column: 1 / -1;
+  }
+  #app.listenMode.gtrListenOn.lmQueueFolded:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel,
+  #app.listenMode.gtrListenOn.lmQueueFolded:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel {
+    display: none !important;
+  }
+}
+#app.gtrListenOn #lmTabLyrics { background: transparent; color: var(--muted); }
+#app.gtrListenOn:not(.gtrSideOpen) #lmTabQueue,
+#app.gtrListenOn:not(.gtrSideOpen) #lmTabRecent { background: transparent; color: var(--muted); }
+
+/* 1. 頂部減法 2 列定高控制列（去盒中盒嵌套邊框、統一 OLED 色盤、28px 起舒適點按、0px 換行零跳動） */
+.gtrBar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.gtrBarRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  height: 32px;
+  min-height: 32px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+.gtrBarRow::-webkit-scrollbar { display: none; }
+.gtrBarRow > * { flex: none; }
+.gtrBarPushR { margin-left: auto; }
+
+/* 橫向捲動列柔和漸層收邊（僅實際溢出時由 JS 啟用，桌機全展開時 100% 銳利無遮罩） */
+.gtrBarRow.fadeR,
+.gtrRhCtrls.fadeR,
+.gtrInterlude.fadeR {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+}
+.gtrBarRow.fadeL,
+.gtrRhCtrls.fadeL,
+.gtrInterlude.fadeL {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+}
+.gtrBarRow.fadeL.fadeR,
+.gtrRhCtrls.fadeL.fadeR,
+.gtrInterlude.fadeL.fadeR {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+}
+
+.gtrCapoGrp {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: none;
+}
+.gtrCapoLbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 4px 0 6px;
+  white-space: nowrap;
+}
+.gtrCapoBtn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: background .12s ease, color .12s ease, opacity .12s ease;
+}
+.gtrCapoBtn:hover { background: var(--surface-hover); color: var(--fg); }
+.gtrCapoBtn:disabled { opacity: .34; cursor: default; }
+.gtrCapoBtn:disabled:hover { background: transparent; color: var(--fg); }
+.gtrCapoVal {
+  min-width: 18px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.gtrRateVal {
+  min-width: 36px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.gtrRateVal:hover { background: var(--surface-hover); }
+.gtrRateVal.on {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+/* 雙態分段切換（無外框、無盒中盒；切換 .on 絕不改 font-weight／字級／邊框寬度） */
+.gtrBarSeg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: none;
+  flex: none;
+}
+.gtrSegBtn {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.gtrSegBtn:hover { color: var(--fg); background: var(--surface-hover); }
+.gtrSegBtn.on {
+  background: var(--surface-active);
+  color: var(--fg);
+}
+
+.gtrPill {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: none;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.gtrPill:hover { background: var(--surface-hover); color: var(--fg); border: none; }
+.gtrPill.on { background: var(--accent-bg); color: var(--accent-fg); border: none; }
+.gtrPill.rec { color: var(--good); border: none; background: rgba(60, 201, 133, .12); }
+.gtrPill.rec:hover { background: rgba(60, 201, 133, .20); color: var(--fg); }
+
+.gtrVolWrap {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: none;
+  background: var(--accent-bg);
+  flex: none;
+}
+.gtrVolLbl { font-size: 11px; font-weight: 600; color: var(--accent-fg); white-space: nowrap; }
+.gtrVolRng { width: 42px; height: 4px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.gtrVolPct { font-size: 11px; font-weight: 600; color: var(--accent-fg); min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.gtrKeyInfo {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gtrKeyInfo b { color: var(--fg); font-weight: 700; }
+.gtrMetaR {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  transition: color .12s ease;
+}
+.gtrMetaR.isScaled { color: var(--accent-fg); }
+@container gtrhost (max-width: 820px) {
+  .gtrBar { padding: 4px 6px; }
+  .gtrBarRow { gap: 5px; }
+  .gtrCapoLbl { font-size: 11px; padding: 0 3px 0 4px; }
+  .gtrKeyInfo { font-size: 11px; }
+}
+@container gtrhost (max-width: 580px) {
+  .gtrMetaR { display: none; }
+}
+
+/* 2. 本首和弦指法總覽（點擊展開：自動換行不橫向裁切、保留 scrollbar-gutter 防跳寬） */
+.gtrPalette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  max-height: 224px;
+  padding: 4px 2px 6px;
+  flex: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+  box-sizing: border-box;
+}
+.gtrPalette[hidden] { display: none !important; }
+.gtrPalItem {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 5px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+.gtrPalItem:hover { background: var(--surface-hover); border-color: var(--line2); }
+.gtrPalItem.cur { border-color: var(--accent-line); background: var(--accent-bg); }
+.gtrPalName { font-size: 13px; font-weight: 700; color: var(--fg); line-height: 1.2; }
+.gtrPalSvg { width: 70px; height: 76px; display: block; }
+
+/* 3. 無側欄單一視線彈唱舞台（釋放最大高度與寬度給和弦歌詞譜主體） */
+.gtrStage {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+/* 拆除多餘外框（去盒中盒），把空間與視覺焦點歸還給下方譜面 */
+.gtrTopHud {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* 3A. 極簡單行節奏帶（鎖定單行定高、統一單一自訂下拉箭頭零重疊） */
+.gtrRhythmStrip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  padding: 0 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.gtrRhCtrls {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+.gtrRhCtrls::-webkit-scrollbar { display: none; }
+.gtrRhCtrls > * { flex: none; }
+.gtrRhythmStrip .gtrRhSeg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: none;
+  border-radius: 7px;
+  background: var(--surface);
+  flex: none;
+}
+.gtrRhythmStrip .gtrRhOpt {
+  position: relative;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.gtrRhythmStrip .gtrRhOpt:hover { color: var(--fg); background: var(--surface-hover); }
+.gtrRhythmStrip .gtrRhOpt.on { color: var(--fg); background: var(--surface-active); }
+.gtrRhythmStrip .gtrRhOpt.isDef::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+.gtrRhDiv {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--line2);
+}
+
+/* 節奏型下拉選單：保留單一原生俐落箭頭（跨瀏覽器杜絕雙重箭頭重疊） */
+.gtrRhythmStrip .gtrPatSel,
+select.gtrPatSel {
+  flex: 0 1 auto;
+  min-width: 96px;
+  max-width: 156px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px 0 9px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+select.gtrPatSel::-ms-expand { display: none; }
+.gtrRhythmStrip .gtrPatSel:hover,
+select.gtrPatSel:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--line2);
+  color: var(--fg);
+}
+select.gtrPatSel option {
+  background: var(--panel2);
+  color: var(--fg);
+}
+
+.gtrRhythmStrip .gtrStarBtn,
+.gtrRhythmStrip .gtrDynBtn {
+  height: 26px;
+  min-height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: background .12s ease, color .12s ease;
+}
+.gtrRhythmStrip .gtrStarBtn { width: 26px; min-width: 26px; padding: 0; font-size: 13px; }
+.gtrRhythmStrip .gtrDynBtn { padding: 0 7px; white-space: nowrap; }
+.gtrRhythmStrip .gtrStarBtn:hover,
+.gtrRhythmStrip .gtrDynBtn:hover { background: var(--surface-hover); color: var(--fg); }
+.gtrRhythmStrip .gtrStarBtn.on,
+.gtrRhythmStrip .gtrDynBtn.on { background: var(--surface-active); color: var(--fg); }
+
+.gtrRhythmStrip .gtrHybridTag {
+  flex: none;
+  min-width: 64px;
+  text-align: center;
+  padding: 2px 7px;
+  border: none;
+  border-radius: 5px;
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gtrRhythmStrip .gtrHybridTag.strum {
+  background: rgba(232, 179, 73, .14);
+  color: var(--warn);
+}
+.gtrRhythmStrip .gtrHybridTag[hidden] { display: none !important; }
+
+.gtrRhythmStrip .gtrRhPat {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 96px;
+  height: 34px;
+  display: grid;
+  grid-template-columns: repeat(var(--rh-steps, 8), minmax(0, 1fr));
+  align-items: center;
+  padding: 0 2px;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+.gtrRhythmStrip .gtrRhStep {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 0;
+  padding: 0 0 4px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--muted);
+  transition: background-color .08s ease, color .08s ease, transform .08s ease;
+  user-select: none;
+}
+.gtrRhythmStrip .gtrRhStep.rest { color: var(--dim); opacity: .55; }
+.gtrRhythmStrip .gtrRhStep.beatStart { margin-left: 0; }
+.gtrRhythmStrip .gtrRhStep.beatStart::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  height: 10px;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.gtrRhythmStrip .gtrRhGl { display: inline-block; }
+.gtrRhythmStrip .gtrRhStep.done { color: var(--fg); }
+.gtrRhythmStrip .gtrRhStep.rest.done { opacity: .72; }
+.gtrRhythmStrip .gtrRhStep.now {
+  color: var(--accent-fg);
+  background: var(--accent-bg);
+  transform: scale(1.06);
+}
+.gtrRhythmStrip .gtrRhStep.now .gtrRhGl {
+  color: transparent;
+  background-image: linear-gradient(90deg, var(--accent-fg) var(--rp, 0%), var(--fg) var(--rp, 0%));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.gtrRhythmStrip .gtrRhStep.rest.now {
+  background: var(--surface-hover);
+  transform: none;
+}
+.gtrRhythmStrip .gtrRhStep.rest.now .gtrRhGl {
+  color: var(--accent-fg);
+  background-image: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+}
+.gtrRhythmStrip .gtrDynBar {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 8px;
+  height: 4px;
+  border-radius: 2px;
+  transform-origin: center bottom;
+  transform: translateX(-50%) scaleY(0);
+  opacity: 0;
+  background: var(--muted);
+  transition: opacity .12s ease, transform .12s ease, background-color .08s ease;
+  pointer-events: none;
+}
+.gtrRhythmStrip .gtrRhPat.showDyn .gtrRhStep.dyn-hi .gtrDynBar { opacity: 1; transform: translateX(-50%) scaleY(1); background: var(--fg); }
+.gtrRhythmStrip .gtrRhPat.showDyn .gtrRhStep.dyn-md .gtrDynBar { opacity: 1; transform: translateX(-50%) scaleY(.62); background: var(--muted); }
+.gtrRhythmStrip .gtrRhPat.showDyn .gtrRhStep.dyn-lo .gtrDynBar { opacity: 1; transform: translateX(-50%) scaleY(.35); background: var(--dim); }
+.gtrRhythmStrip .gtrRhPat.showDyn .gtrRhStep.dyn-off .gtrDynBar { opacity: 0; transform: translateX(-50%) scaleY(0); }
+.gtrRhythmStrip .gtrRhPat.showDyn .gtrRhStep.now .gtrDynBar { background: var(--accent); }
+.gtrRhythmStrip .gtrRhProg {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+  pointer-events: none;
+}
+.gtrRhythmStrip .gtrRhProg i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.gtrRhythmStrip .gtrBeats { flex: none; margin-left: 2px; }
+
+.gtrBeats { display: inline-flex; align-items: center; gap: 5px; }
+.gtrBeats i {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: var(--line2);
+  transition: background .08s ease, transform .08s ease;
+}
+.gtrBeats i.on { background: var(--fg); transform: scale(1.25); box-shadow: 0 0 8px rgba(124, 155, 255, .45); }
+.gtrBeats i.b1.on { background: var(--accent); }
+
+@container gtrhost (max-width: 579px) {
+  .gtrRhythmStrip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    height: 66px;
+    min-height: 66px;
+    max-height: 66px;
+    padding: 0 6px;
+  }
+  .gtrRhCtrls {
+    width: 100%;
+    height: 34px;
+    min-height: 34px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .gtrRhDiv { display: none; }
+  .gtrRhythmStrip .gtrPatSel { flex: none; min-width: 84px; max-width: 132px; }
+  .gtrRhythmStrip .gtrBeats { margin-left: auto; padding-left: 4px; }
+  .gtrRhythmStrip .gtrRhPat { width: 100%; min-width: 0; height: 30px; min-height: 30px; }
+}
+
+/* 3B. 頂部「固定 4 格等寬循環跑道」：全曲鎖死 4 等分格寬（0px 位移、換句絕不失焦） */
+.gtrTimeline {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.gtrTlBlk {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 7px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 3px;
+  transition: border-color .14s ease, background .14s ease;
+}
+.gtrTlBlk.empty {
+  border-color: var(--hairline);
+  background: transparent;
+  opacity: .32;
+  cursor: default;
+  pointer-events: none;
+}
+.gtrTlBlk:hover { border-color: var(--line2); background: var(--surface-hover); color: var(--fg); }
+.gtrTlBlk.cur {
+  border-color: var(--accent-line);
+  background: var(--accent-bg);
+  color: var(--fg);
+}
+.gtrTlBlk.past {
+  border-color: var(--hairline);
+  background: transparent;
+  color: var(--dim);
+  opacity: .56;
+}
+.gtrTlBlk.past .gtrTlName { color: var(--muted); }
+.gtrTlBlk.past .gtrTlStep { color: var(--dim); }
+.gtrTlBlk.past .gtrTlProg { background: var(--surface); }
+.gtrTlBlk.queued {
+  border: 1px dashed var(--line2);
+  background: var(--surface);
+  color: var(--muted);
+}
+.gtrTlBlk.queued .gtrTlName { color: var(--fg); opacity: .86; }
+.gtrTlBlk.queued .gtrTlStep { color: var(--dim); }
+.gtrTlBlk.queued.nxt.soon {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--fg);
+}
+.gtrTlBlk.queued.nxt.soon .gtrTlName { color: var(--fg); opacity: 1; }
+.gtrTlQueueTag {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  z-index: 2;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--surface-active);
+  color: var(--fg);
+  letter-spacing: 0;
+  pointer-events: none;
+}
+.gtrTlQueueTag[hidden] { display: none !important; }
+.gtrTlBlk.nxt {
+  border-color: var(--line2);
+  background: var(--surface);
+  color: var(--fg);
+}
+.gtrTlBlk.nxt.soon {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--fg);
+}
+.gtrTlProg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(124, 155, 255, .18), rgba(124, 155, 255, .04));
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+.gtrTlProg.soon { background: linear-gradient(90deg, rgba(124, 155, 255, .28), rgba(124, 155, 255, .09)); }
+.gtrTlIn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 24px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.gtrTlName { font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+.gtrTlBlk.cur .gtrTlName { color: var(--fg); }
+.gtrTlDiag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 22px;
+  flex: none;
+  opacity: .88;
+}
+.gtrTlBlk.cur .gtrTlDiag { opacity: 1; }
+.gtrTlBlk.past .gtrTlDiag { opacity: .45; }
+.gtrTlDiag svg { width: 100%; height: 100%; display: block; }
+.gtrTlBeats {
+  display: inline-block;
+  min-width: 24px;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.gtrTlBlk.cur .gtrTlBeats { color: var(--accent-fg); }
+.gtrTlSteps {
+  position: relative;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  width: 100%;
+  padding-top: 2px;
+  border-top: 1px solid var(--hairline);
+}
+.gtrTlBlk.cur .gtrTlSteps { border-top-color: var(--accent-line); }
+.gtrTlStep {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--muted);
+  opacity: .72;
+  padding: 1px 0;
+  transition: color .08s ease, opacity .08s ease;
+}
+.gtrTlSteps.hasGrp .gtrTlStep {
+  font-size: 9.5px;
+  letter-spacing: -.05em;
+}
+.gtrTlBlk.cur .gtrTlStep { opacity: .88; }
+.gtrTlStep.rest { color: var(--dim); opacity: .42; }
+.gtrTlStep.barSep::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--line2);
+}
+.gtrTlStep.done { color: var(--fg); opacity: 1; }
+.gtrTlStep.now {
+  color: var(--accent-fg);
+  opacity: 1;
+  text-shadow: 0 0 8px rgba(124, 155, 255, .75);
+  transform: scale(1.1);
+}
+.gtrTlSteps .gtrDynBar {
+  display: block;
+  width: 8px;
+  height: 3.5px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--muted);
+  transform-origin: center bottom;
+  transform: scaleY(0);
+  opacity: 0;
+  transition: opacity .12s ease, transform .12s ease, background-color .08s ease;
+}
+.gtrTlSteps.showDyn .gtrTlStep.dyn-hi .gtrDynBar { opacity: 1; transform: scaleY(1); background: var(--fg); }
+.gtrTlSteps.showDyn .gtrTlStep.dyn-md .gtrDynBar { opacity: 1; transform: scaleY(.62); background: var(--muted); }
+.gtrTlSteps.showDyn .gtrTlStep.dyn-lo .gtrDynBar { opacity: 1; transform: scaleY(.36); width: 7px; background: var(--dim); }
+.gtrTlSteps.showDyn .gtrTlStep.dyn-off .gtrDynBar { opacity: 0; transform: scaleY(0); }
+.gtrTlSteps.showDyn .gtrTlStep.now .gtrDynBar { background: var(--accent); box-shadow: 0 0 6px rgba(124, 155, 255, .8); }
+
+@container gtrhost (min-width: 430px) {
+  .gtrTlSteps { display: grid; }
+}
+@container gtrhost (max-width: 429px) {
+  .gtrTimeline { gap: 4px; padding: 0; }
+  .gtrTlBlk { height: 40px; min-height: 40px; min-width: 0; padding: 3px 2px; justify-content: center; gap: 0; }
+  .gtrTlIn { flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 0; width: 100%; }
+  .gtrTlQueueTag { position: absolute; top: 2px; left: auto; right: 2px; font-size: 8.5px; padding: 1px 3px; }
+  .gtrTlName { font-size: 12.5px; line-height: 1.15; letter-spacing: -.03em; max-width: 100%; overflow: visible; text-overflow: clip; }
+  .gtrTlDiag { display: none; }
+  .gtrTlBeats { font-size: 9.5px; line-height: 1.1; flex: none; min-width: 0; text-align: center; }
+}
+@container gtrhost (min-width: 430px) and (max-width: 540px) {
+  .gtrTimeline { gap: 4px; }
+  .gtrTlBlk { padding: 4px 5px; gap: 2px; }
+  .gtrTlIn { gap: 4px; min-height: 22px; }
+  .gtrTlName { font-size: 13px; }
+  .gtrTlDiag { width: 25px; height: 19px; }
+  .gtrTlBeats { font-size: 10px; min-width: 20px; }
+  .gtrTlStep { font-size: 10.5px; }
+}
+
+/* 4. 同步 KTV 和弦歌詞譜（和弦絕對浮在上方標記帶，絕不撐裂下方中文歌句字距！） */
+.gtrMainCol {
+  order: 3;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  gap: 4px;
+}
+.gtrSheet {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  contain: layout style;
+  padding: 4px 12px 42% 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+  box-sizing: border-box;
+}
+.gtrInterlude {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px dashed var(--line2);
+  font-size: 12px;
+  color: var(--muted);
+  box-sizing: border-box;
+}
+.gtrInterludeLbl { font-weight: 700; color: var(--fg); opacity: .78; margin-right: 3px; flex: none; white-space: nowrap; }
+.gtrInterlude .gtrChPill { position: static; height: 23px; min-height: 23px; font-size: 12px; padding: 0 7px; flex: none; }
+
+.gtrSecTag {
+  align-self: flex-start;
+  margin: 2px 0 0 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-line);
+  color: var(--accent-fg);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.gtrSecTag.strum {
+  background: rgba(232, 179, 73, .12);
+  border-color: rgba(232, 179, 73, .30);
+  color: var(--warn);
+}
+
+.gtrRow {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  row-gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 40px 7px 10px;
+  border-radius: 10px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  overflow-x: clip;
+  box-sizing: border-box;
+  transition: background .14s ease, border-color .14s ease, opacity .18s ease;
+}
+.gtrRow:hover { background: var(--surface); }
+.gtrRow.cur {
+  background: var(--accent-bg);
+  border-left-color: var(--accent);
+}
+.gtrRow.past { opacity: .38; }
+
+.gtrRowBeats {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 3;
+  gap: 4.5px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--pop-bg);
+  border: 1px solid var(--line2);
+  pointer-events: none;
+}
+.gtrRowBeats i { width: 6px; height: 6px; }
+.gtrRowBeats i.b1 { width: 7px; height: 7px; }
+.gtrRowBeats i.b1.on { background: var(--accent); box-shadow: 0 0 8px rgba(124, 155, 255, .75); }
+
+/* 歌詞單字容器：無和弦字不佔上方高度；有和弦字在上方預留和弦帶且絕不拉寬字元本身，確保整句中文緊密自然連續 */
+.gtrWord {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 4px;
+  min-width: 0;
+  margin-right: 0;
+  --ch-dx: 0px;
+}
+.gtrWord.hasCh {
+  padding-top: 50px;
+}
+.gtrTailWrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+  margin-left: 8px;
+  max-width: 100%;
+}
+.gtrTailCh { min-width: 44px; }
+.gtrTailDot {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dim);
+  line-height: 1.5;
+  padding-left: 4px;
+  user-select: none;
+}
+
+/* 上方和弦帶：durTag 與 chSlot 同步套用防撞平移 --ch-dx；切點線 ::before 永遠鎖死在精準目標字上方 */
+.gtrDurTag {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  transform: translateX(var(--ch-dx, 0px));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.gtrWord.hasCh.cur .gtrDurTag { color: var(--accent-fg); }
+
+.gtrWord.hasCh::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 40px;
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--line2);
+  pointer-events: none;
+}
+.gtrWord.hasCh.isCarry::before { background: var(--line); }
+.gtrWord.hasCh.cur::before {
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(124, 155, 255, .55);
+}
+.gtrWord.hasCh.soon::before { background: var(--accent-fg); }
+
+.gtrBeatTag {
+  position: absolute;
+  left: 8px;
+  top: 39px;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.gtrWord.hasCh.cur .gtrBeatTag { color: var(--accent-fg); }
+.gtrWord.hasCh.isCarry .gtrBeatTag { opacity: .72; }
+.gtrWord.hasCh.hideBeat .gtrBeatTag { display: none; }
+
+.gtrWord.hasCh .gtrTxt {
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+.gtrRow.cur .gtrWord.hasCh .gtrTxt {
+  text-decoration-color: var(--accent-line);
+}
+
+.gtrChSlot {
+  position: absolute;
+  left: 0;
+  top: 13px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  z-index: 2;
+  transform: translateX(var(--ch-dx, 0px));
+}
+.gtrWord.hasCh:hover .gtrChSlot,
+.gtrWord.hasCh.cur .gtrChSlot { z-index: 4; }
+
+.gtrChPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background: var(--panel2);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .10s ease, border-color .10s ease, box-shadow .12s ease, opacity .15s ease;
+}
+.gtrChPill.compact {
+  padding: 0 5px;
+  min-width: 22px;
+  font-size: 11.5px;
+}
+.gtrChPill:not(.cur) .gtrChNm { color: var(--fg); }
+.gtrChPill.carry {
+  border-style: dashed;
+  opacity: .78;
+}
+.gtrChPill.carry.cur {
+  border-style: solid;
+  opacity: 1;
+}
+.gtrChNm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.gtrChMini {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.gtrChMini svg,
+.gtrChMini img {
+  width: 32px;
+  height: 21px;
+  display: block;
+}
+.gtrChPill.hasMini:not(.noMini) {
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  align-items: stretch;
+  border-color: var(--line2);
+  background: var(--panel2);
+}
+.gtrChPill.hasMini:not(.noMini) .gtrChNm {
+  padding: 0 6px;
+  min-width: 22px;
+  font-size: 12px;
+}
+.gtrChPill.hasMini:not(.noMini) .gtrChMini {
+  display: inline-flex;
+  padding: 2px 3px;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  opacity: .84;
+}
+.gtrRow.cur .gtrChPill.hasMini:not(.noMini) { border-color: var(--accent-line); }
+.gtrRow.cur .gtrChPill.hasMini:not(.noMini) .gtrChMini { opacity: 1; }
+.gtrChPill:hover {
+  background: var(--surface-active);
+  color: var(--fg);
+  border-color: var(--accent-line);
+}
+.gtrChPill.cur {
+  background: var(--accent);
+  color: #090b10;
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(124, 155, 255, .32);
+}
+.gtrChPill.cur .gtrChNm { color: #090b10; }
+.gtrChPill.hasMini:not(.noMini).cur {
+  background: var(--panel2);
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(124, 155, 255, .28);
+}
+.gtrChPill.hasMini:not(.noMini).cur .gtrChNm {
+  background: var(--accent);
+  color: #090b10;
+}
+.gtrChPill.soon {
+  border-color: var(--accent-line);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+.gtrChPill.hasMini:not(.noMini).soon {
+  background: var(--panel2);
+  border-color: var(--accent-line);
+}
+.gtrChPill.hasMini:not(.noMini).soon .gtrChNm {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+.gtrChPill.edited { border-style: dashed; border-color: rgba(60, 201, 133, .62); }
+.gtrStrumPulse {
+  box-shadow: 0 0 14px rgba(124, 155, 255, .55) !important;
+  border-color: var(--accent) !important;
+}
+
+/* KTV 逐字變色（定高定字級、連續自然字距） */
+.gtrTxt {
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 1.44;
+  letter-spacing: .01em;
+  color: rgba(243, 244, 246, .68);
+  white-space: pre-wrap;
+}
+.gtrRow.cur .gtrTxt { color: rgba(243, 244, 246, .52); }
+.gtrRow.cur .gtrTxt.done { color: var(--accent); }
+.gtrRow.cur .gtrTxt.now {
+  color: transparent;
+  background-image: linear-gradient(90deg, var(--accent) var(--p, 0%), rgba(243, 244, 246, .46) var(--p, 0%));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.gtrOrigSub {
+  flex: 1 0 100%;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: .72;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.gtrRowLoop {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity .14s ease, background .14s ease, color .14s ease;
+}
+.gtrRow:hover .gtrRowLoop, .gtrRow.cur .gtrRowLoop, .gtrRowLoop.on { opacity: .92; }
+.gtrRowLoop:hover { opacity: 1; background: var(--accent-bg); color: var(--accent-fg); border-color: var(--accent-line); }
+.gtrRowLoop.on { opacity: 1; background: var(--accent); color: #090b10; border-color: var(--accent); }
+
+/* 單顆快查迷你氣泡 & 右鍵微調彈窗 */
+.gtrPeekPop {
+  position: fixed;
+  z-index: 2490;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--pop-bg);
+  border: 1px solid var(--accent-line);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .75);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: auto;
+  transform: translateZ(0);
+}
+.gtrPeekName { font-size: 15px; font-weight: 800; color: var(--fg); }
+.gtrPeekSvg { width: 84px; height: 92px; display: block; }
+
+/* 極簡 OLED 倍速微調小氣泡（點擊 #gtrRateVal 浮出，支援滑桿 0.50–1.50 ＋ 4 顆快跳鈕） */
+.gtrRatePop {
+  position: fixed;
+  z-index: 2510;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--pop-bg);
+  border: 1px solid var(--line2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .82);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  isolation: isolate;
+  transform: translateZ(0);
+}
+.gtrRatePopHd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.2;
+}
+.gtrRatePopLbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gtrRatePopRead {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gtrRatePopRead b {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.gtrRatePopBpm {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-fg);
+}
+.gtrRatePopBpm[hidden] { display: none !important; }
+.gtrRatePopRngWrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gtrRatePopEdge {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.gtrRatePopRng {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.gtrRatePopPresets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.gtrRatePreset {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 3px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.gtrRatePreset:hover {
+  background: var(--surface-hover);
+  border-color: var(--line2);
+  color: var(--fg);
+}
+.gtrRatePreset.on {
+  background: var(--accent-bg);
+  border-color: var(--accent-line);
+  color: var(--accent-fg);
+}
+
+.gtrEditPop {
+  position: fixed;
+  z-index: 2500;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--pop-bg);
+  border: 1px solid var(--line2);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .82);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  isolation: isolate;
+  transform: translateZ(0);
+}
+.gtrEditHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.gtrEditX {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.gtrEditX:hover { background: var(--surface-hover); color: var(--fg); }
+.gtrEditGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.gtrEditOpt {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 4px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gtrEditOpt:hover { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent-fg); }
+.gtrEditReset {
+  height: 28px;
+  min-height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(229, 100, 100, .30);
+  background: rgba(229, 100, 100, .09);
+  color: var(--bad);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gtrEditReset:hover { background: rgba(229, 100, 100, .18); }
+
+.gtrEmpty {
+  margin: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.gtrKeyChange {
+  margin: 8px 2px 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-line);
+  color: var(--accent-fg);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.gtrBackNowBtn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--pop-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .6);
+  cursor: pointer;
+  transition: background .14s ease, transform .12s ease;
+}
+.gtrBackNowBtn:hover { background: var(--panel2); transform: translateY(-1px); }
+.gtrBackNowBtn[hidden] { display: none !important; }
+
+@media (hover: none) and (pointer: coarse) {
+  .gtrRowLoop { opacity: .78; }
+}
+
+/* 響應式：手機 390px 0px 橫向溢出、32px 拇指友善加減鈕、單行橫滑柔和收邊、最大化譜面可視高度 */
+@media (max-width: 700px) {
+  #gtrHost { padding: 2px 4px 6px; gap: 4px; }
+  .gtrBar { padding: 4px 6px; gap: 3px; border-radius: 9px; }
+  .gtrBarRow {
+    gap: 5px;
+    height: 36px;
+    min-height: 36px;
+    padding-right: 6px;
+  }
+  .gtrCapoGrp { padding: 0 2px; }
+  .gtrCapoLbl { font-size: 11px; padding: 0 3px 0 4px; }
+  .gtrCapoBtn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    font-size: 16px;
+  }
+  .gtrRateVal { height: 32px; min-height: 32px; min-width: 38px; font-size: 12px; }
+  .gtrSegBtn { height: 28px; min-height: 28px; padding: 0 9px; font-size: 11.5px; }
+  .gtrPill { height: 32px; min-height: 32px; padding: 0 10px; font-size: 11.5px; }
+  .gtrVolWrap { height: 32px; }
+  .gtrKeyInfo { font-size: 11px; }
+  .gtrMetaR { display: none; }
+
+  /* 節奏帶在手機鎖定 2 列定高：上列單行橫滑防溢、下列 8 步滿寬平均分配 */
+  .gtrRhythmStrip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    height: 70px;
+    min-height: 70px;
+    max-height: 70px;
+    padding: 0 6px;
+  }
+  .gtrRhCtrls {
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    gap: 4px;
+    padding-right: 6px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .gtrRhDiv { display: none; }
+  .gtrRhythmStrip .gtrRhOpt { height: 28px; min-height: 28px; padding: 0 7px; font-size: 11.5px; }
+  .gtrRhythmStrip .gtrPatSel,
+  select.gtrPatSel {
+    flex: none;
+    height: 30px;
+    min-height: 30px;
+    min-width: 86px;
+    max-width: 138px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    line-height: 28px;
+  }
+  .gtrRhythmStrip .gtrStarBtn { width: 30px; height: 30px; min-width: 30px; min-height: 30px; font-size: 13px; }
+  .gtrRhythmStrip .gtrDynBtn { height: 30px; min-height: 30px; padding: 0 7px; font-size: 11.5px; }
+  .gtrRhythmStrip .gtrBeats { margin-left: auto; padding-left: 4px; gap: 4px; }
+  .gtrRhythmStrip .gtrRhPat { width: 100%; min-width: 0; height: 30px; min-height: 30px; }
+  .gtrRhythmStrip .gtrRhStep { font-size: 11.5px; height: 26px; }
+
+  .gtrSheet { padding: 4px 4px 40% 2px; gap: 5px; }
+  /* 前奏／間奏列於手機改單行定高橫滑，絕不爆寬或撐成多排佔高度 */
+  .gtrInterlude {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+  .gtrInterlude::-webkit-scrollbar { display: none; }
+
+  .gtrTxt { font-size: 16px; }
+  .gtrWord.hasCh { padding-top: 46px; }
+  .gtrDurTag { font-size: 9.5px; line-height: 11px; }
+  .gtrChSlot { top: 12px; height: 24px; }
+  .gtrWord.hasCh::before { top: 37px; height: 8px; }
+  .gtrBeatTag { top: 36px; font-size: 9px; line-height: 11px; }
+  .gtrChPill { height: 24px; min-height: 24px; font-size: 11.5px; padding: 0 6px; }
+  .gtrChPill.compact { padding: 0 4.5px; min-width: 20px; font-size: 11px; }
+  .gtrChPill.hasMini:not(.noMini) { height: 24px; min-height: 24px; padding: 0; }
+  .gtrChPill.hasMini:not(.noMini) .gtrChNm { padding: 0 5px; font-size: 11.5px; }
+  .gtrChPill.hasMini:not(.noMini) .gtrChMini svg,
+  .gtrChPill.hasMini:not(.noMini) .gtrChMini img { width: 28px; height: 19px; }
+  .gtrRow { padding: 5px 34px 6px 8px; }
+  .gtrRow.cur { transform: none; }
+  .gtrRowLoop { opacity: .78; width: 26px; height: 26px; min-width: 26px; min-height: 26px; right: 6px; }
+  #app.gtrSingOn #stripRow { min-height: 480px; }
+  #gtrSingBtn { min-height: 36px; height: 36px; padding: 0 10px; }
+}

@@ -1,207 +1,806 @@
 <!doctype html>
 <html lang="zh-Hant-TW">
 <head>
+<meta name="vr-portal" content="1">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="strict-origin"><!-- 只送「https://vocal-room.github.io」這個來源（不含路徑、不含 #）：練唱頁靠它確認權杖真的是入口頁交過來的 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com 'self'; base-uri 'none'; form-action 'none'">
-<title>Vocal Room — 正在連線</title>
-<style>
-:root{
-  --bg:#0a0a0d; --panel:#12131a; --line:rgba(255,255,255,.10);
-  --fg:#f2f4f8; --muted:#959cad; --accent:#6c8cff; --bad:#ff7466;
-  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
-  color-scheme:dark;
-}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{
-  background:radial-gradient(ellipse 65% 40% at 50% 0%,rgba(108,140,255,.14),transparent 72%),var(--bg);
-  color:var(--fg);font:15px/1.55 var(--font);
-  display:flex;align-items:center;justify-content:center;padding:20px;
-}
-.card{
-  width:min(400px,100%);padding:34px 26px 28px;border-radius:20px;
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
-  border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.55);
-  display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;
-}
-.kicker{font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:rgba(158,178,224,.72)}
-h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#bcc8e0);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.spin{
-  width:34px;height:34px;border-radius:50%;
-  border:2.5px solid rgba(108,140,255,.2);border-top-color:var(--accent);
-  animation:rot .85s linear infinite;margin:4px 0;
-}
-@keyframes rot{to{transform:rotate(360deg)}}
-.msg{margin:0;font-size:14px;color:var(--muted)}
-.acts{display:flex;gap:10px;width:100%;justify-content:center;margin-top:4px;flex-wrap:wrap}
-a.btn,button.btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  min-height:42px;padding:9px 20px;border-radius:999px;font:600 14px var(--font);
-  text-decoration:none;cursor:pointer;border:1px solid rgba(255,255,255,.14);
-  background:rgba(255,255,255,.05);color:var(--fg);transition:background .15s,border-color .15s;
-}
-a.btn.primary,button.btn.primary{
-  background:var(--accent);border-color:var(--accent);color:#0a0a0d;font-weight:700;
-}
-a.btn:hover,button.btn:hover{border-color:var(--accent);background:rgba(108,140,255,.16)}
-a.btn.primary:hover{background:#829eff}
-.meta{font-size:11.5px;color:rgba(149,156,173,.65);margin-top:4px;word-break:break-all}
-[hidden]{display:none !important}
-</style>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>VocalRoom</title>
+<script>
+// 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
+(function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
+</script>
+<link rel="stylesheet" href="/static/css/base.css?v=1de16b80">
+<link rel="stylesheet" href="/static/css/views.css?v=6edfbc66">
+<link rel="stylesheet" href="/static/css/modes.css?v=7343d4f0">
+<link rel="stylesheet" href="/static/css/chords.css?v=eee86c57">
+<link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
+<link rel="icon" href="/static/img/favicon.ico?v=fbe8b979" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/img/icon-192.png?v=23963734">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=22cad47e">
+<meta name="theme-color" content="#0b0d13">
 </head>
 <body>
-<main class="card">
-  <div class="kicker">VOCAL STUDIO</div>
-  <h1>練唱調音器</h1>
-  <div class="spin" id="spin" aria-hidden="true"></div>
-  <p class="msg" id="msg">正在取得最新伺服器位址…</p>
-  <div class="acts" id="acts" hidden>
-    <a class="btn primary" id="goBtn" href="#">立即進入</a>
-    <button class="btn" id="retryBtn" type="button">重新連線</button>
+<div id="app" data-state="empty" class="booting">
+  <!-- ======== desktop app sidebar nav ======== -->
+  <aside id="appNav" aria-label="主導覽">
+    <div class="anHead">
+      <button id="navBrandBtn" class="anBrand" type="button" title="回到首頁" aria-label="VocalRoom"><span class="brandTxt">VocalR</span><svg class="brandNoteOO" viewBox="0 0 22 22" fill="none" shape-rendering="geometricPrecision" aria-hidden="true"><defs><linearGradient id="vrNoteGradNav" x1="7" y1="3" x2="20" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#83a5ff"/><stop offset="55%" stop-color="#d2e2ff"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs><path d="M7.65 4.25 L19.45 1.85 C19.68 1.80 19.82 1.97 19.82 2.20 L19.82 3.82 C19.82 4.05 19.68 4.22 19.45 4.27 L7.65 6.67 C7.42 6.72 7.28 6.55 7.28 6.32 L7.28 4.70 C7.28 4.47 7.42 4.30 7.65 4.25 Z" fill="url(#vrNoteGradNav)"/><rect x="7.35" y="4.7" width="1.85" height="11.6" rx="0.92" fill="url(#vrNoteGradNav)"/><rect x="17.90" y="2.3" width="1.85" height="12.1" rx="0.92" fill="url(#vrNoteGradNav)"/><path fill-rule="evenodd" clip-rule="evenodd" d="M5.2 12.2a4.0 4.0 0 1 0 0 8.0 4.0 4.0 0 0 0 0-8.0Zm0 1.75a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z" fill="#f7faff"/><path fill-rule="evenodd" clip-rule="evenodd" d="M15.75 10.4a4.0 4.0 0 1 0 0 8.0 4.0 4.0 0 0 0 0-8.0Zm0 1.75a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z" fill="#f7faff"/></svg><span class="brandTxt">m</span></button>
+      <button id="navRangeBtn" class="anRangeChip" type="button" title="查看或測試你的舒適音域">測音域</button>
+    </div>
+    <nav class="anNav" aria-label="主要頁面">
+      <button id="navGoHome" class="anItem on" type="button" title="首頁"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg><span class="anLbl">首頁</span></button>
+      <button id="navGoStage" class="anItem" type="button" title="正在播放 / 練唱"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 7a5 5 0 0 1 5 5"/></svg><span class="anLbl">正在播放</span><span id="navLiveDot" class="anLiveDot" hidden></span></button>
+      <button id="navGoHist" class="anItem" type="button" title="練習紀錄"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8.5 10h2l1.5-3 2 6 1.5-3h1.5"/></svg><span class="anLbl">練習紀錄</span></button>
+      <button id="navGoExplore" class="anItem" type="button" title="探索新歌"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="anLbl">探索新歌</span></button>
+      <button id="navGoPlMgr" class="anItem" type="button" title="管理與匯入歌單"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="anLbl">管理歌單</span></button>
+    </nav>
+    <div class="anPlSec">
+      <div class="anSecHead"><span>我的歌單</span><button id="navPlAdd" class="anAddBtn" type="button" title="新增歌單分類" aria-label="新增歌單分類">＋</button></div>
+      <div id="appNavPlList" class="anPlList" role="list"></div>
+    </div>
+    <div class="anFoot">
+      <button id="navUserBtn" class="anUserBtn" type="button" title="切換帳號／管理"><span id="navUserAva" class="anAva">我</span><span id="navUserName" class="anUserName">我</span></button>
+      <div class="anFootActs">
+        <button id="navMicBtn" class="anFootIco" type="button" title="開關麥克風" aria-label="開關麥克風"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M12 19v3M8 22h8"/></svg></button>
+        <button id="navSetBtn" class="anFootIco" type="button" title="設定" aria-label="設定"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <button id="navMoreBtn" class="anFootIco" type="button" title="其他功能（AI 素材、對音、教學、回報）" aria-label="其他功能">⋯</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======== top bar ======== -->
+  <header id="top">
+    <button class="chip topIcoBtn" id="navBackBtn" hidden title="返回上一頁" aria-label="返回上一頁"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+    <button id="homeBtn" title="回首頁（歌單／重測）" aria-label="回首頁"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
+    <button id="brand" title="回到選歌畫面" aria-label="VocalRoom"><span class="brandTxt">VocalR</span><svg class="brandNoteOO" viewBox="0 0 22 22" fill="none" shape-rendering="geometricPrecision" aria-hidden="true"><defs><linearGradient id="vrNoteGrad" x1="7" y1="3" x2="20" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#83a5ff"/><stop offset="55%" stop-color="#d2e2ff"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs><path d="M7.65 4.25 L19.45 1.85 C19.68 1.80 19.82 1.97 19.82 2.20 L19.82 3.82 C19.82 4.05 19.68 4.22 19.45 4.27 L7.65 6.67 C7.42 6.72 7.28 6.55 7.28 6.32 L7.28 4.70 C7.28 4.47 7.42 4.30 7.65 4.25 Z" fill="url(#vrNoteGrad)"/><rect x="7.35" y="4.7" width="1.85" height="11.6" rx="0.92" fill="url(#vrNoteGrad)"/><rect x="17.90" y="2.3" width="1.85" height="12.1" rx="0.92" fill="url(#vrNoteGrad)"/><path fill-rule="evenodd" clip-rule="evenodd" d="M5.2 12.2a4.0 4.0 0 1 0 0 8.0 4.0 4.0 0 0 0 0-8.0Zm0 1.75a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z" fill="#f7faff"/><path fill-rule="evenodd" clip-rule="evenodd" d="M15.75 10.4a4.0 4.0 0 1 0 0 8.0 4.0 4.0 0 0 0 0-8.0Zm0 1.75a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z" fill="#f7faff"/></svg><span class="brandTxt">m</span></button>
+    <button class="chip" id="railBtn" hidden aria-expanded="false" aria-controls="lyDrawer" title="打開歌詞清單（點一句跳過去）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <span id="songTitle"></span>
+    <span id="favGrp" hidden><button class="chip" id="favBtn" hidden title="加入或取消我的歌單" aria-label="收藏到我的歌單"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.2-9.1C1.7 8.4 3.5 5 6.8 5c2 0 3.5 1 4.2 2.4.7-1.4 2.2-2.4 4.2-2.4 3.3 0 5.1 3.4 4 6.4-1.7 4.4-9.2 9.1-9.2 9.1z"/></svg></button><button id="favCatBtn" type="button" hidden aria-expanded="false" aria-controls="favCatPop" title="加入歌單分類" aria-label="加入歌單分類"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
+    <button class="chip" id="topAddPlBtn" type="button" hidden title="快速將目前歌曲加入自訂歌單分類" aria-label="快速加入歌單">＋ 歌單</button>
+    <button class="chip" id="kVer" hidden>換版本 ▾</button>
+    <button class="chip" id="fitChip" hidden title="這首歌適不適合你現在的音域"></button>
+    <span class="m-break" aria-hidden="true"></span>
+    <button class="chip" id="melChip" hidden></button>
+    <span class="chip" id="stepChip" hidden></span>
+    <span class="chip" id="recChip" hidden></span>
+    <div id="topRight">
+      <button class="chip topIcoBtn mHideTop" id="userChip" hidden title="切換帳號／管理" aria-label="切換帳號／管理"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></button>
+      <button class="chip topIcoBtn mHideTop" id="micChip" title="麥克風未開（點擊開啟）" aria-label="麥克風"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M12 19v3M8 22h8"/></svg></button>
+      <button class="chip topIcoBtn topTxtBtn" id="kPlTop" title="打開我的歌單" aria-label="打開我的歌單"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="tl">我的歌單</span></button>
+      <button class="chip topIcoBtn topTxtBtn" id="listenModeBtn" title="回到播放舞台（歌詞／練唱／吉他譜）" aria-label="播放舞台" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v3a3 3 0 0 0 3 3h1a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M21 14v3a3 3 0 0 1-3 3h-1a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1z"/><path d="M3 14a9 9 0 0 1 18 0"/></svg><span class="tl">聽歌</span></button>
+      <button class="chip topIcoBtn topTxtBtn" id="kSingTop" hidden title="練唱：跟著音高條唱，唱完老師挑句子" aria-label="練唱" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4M8 22h8"/></svg><span class="tl">練唱</span></button>
+      <button class="chip topIcoBtn topTxtBtn" id="kHist" title="練習紀錄（進步曲線）" aria-label="練習紀錄"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8.5 10h2l1.5-3 2 6 1.5-3h1.5"/></svg><span class="tl">紀錄</span></button>
+      <button class="chip topIcoBtn topTxtBtn mHideTop" id="kMvTop" title="AI 聲音訓練素材" aria-label="AI 素材"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg><span class="tl">AI 素材</span></button>
+      <button class="chip topIcoBtn topTxtBtn mHideTop" id="kTour" type="button" title="看操作教學" aria-label="看操作教學"><span class="tq" aria-hidden="true">？</span><span class="tl">教學</span></button>
+      <button class="chip topIcoBtn mHideTop" id="kReportTop" type="button" title="回報問題（歌詞、標準音或操作異常）" aria-label="回報問題"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg></button>
+      <button class="chip topIcoBtn topTxtBtn" id="kSettings" title="設定" aria-label="設定"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="tl">設定</span></button>
+      <button class="chip topIcoBtn" id="kMore" title="其他練習" aria-label="其他練習">⋯</button>
+    </div>
+  </header>
+
+  <!-- ======== left rail ======== -->
+  <aside id="rail">
+    <div id="ytBox"><div id="ytPlayer"></div><button id="ytTapGuard" type="button" aria-label="播放或暫停音樂" title="點擊播放／暫停（防止誤觸跳轉 YouTube）"></button><button id="lmMvZoomBtn" type="button" hidden title="放大或還原 MV 劇院畫面" aria-label="切換劇院大畫面" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><div id="ytCdCover" title="點擊播放／暫停"><span id="ytCdGlow" aria-hidden="true"></span><div id="ytCdStage"><div id="ytCdPeek" aria-hidden="true"><div class="lmVpSpin"><span class="lmVpGrooves"></span><span class="lmVpLabel"><span class="lmVpSpindle"></span></span></div></div><div id="ytCdDisc" aria-hidden="true"><img id="ytCdArt" alt="" hidden><span id="ytCdHole"></span></div></div></div></div>
+    <div id="ytCdMeta" class="songMeta" hidden></div>
+    <button id="ytCdToggle" type="button" hidden title="切換黑膠 CD 或 YouTube 影片">看影片</button>
+    <div id="railSide">
+      <div id="cdDeck" hidden>
+        <div id="cdDisc" aria-hidden="true">
+          <img id="cdArt" alt="" hidden>
+          <span id="cdHole"></span>
+        </div>
+        <div id="cdInfo">
+          <div id="cdBars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <span id="cdHint" class="small"></span>
+        </div>
+      </div>
+      <div id="railCtrl" hidden>
+        <div class="rcSeekRow"><span id="railCurTxt">0:00</span><input type="range" id="railSeek" min="0" max="100" step="0.5" value="0" aria-label="歌曲播放進度"><span id="railDurTxt">0:00</span></div>
+        <div class="rcBtns">
+          <button type="button" class="rcBtn recStart" id="rcRecStart" title="開始錄音練唱"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg></button>
+          <button type="button" class="rcBtn recStop" id="rcRecStop" title="結束錄音並儲存分析" hidden><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>結束並分析</span></button>
+          <button type="button" class="rcBtn recCancel" id="rcRecCancel" title="放棄這次錄音" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>放棄</span></button>
+          <button type="button" class="rcBtn sec" id="rcShuf" title="隨機播放"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+          <button type="button" class="rcBtn" id="rcPrev" title="上一首"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="2.4" height="14" rx="1"/><path d="M19 5.5v13L8.5 12z"/></svg></button>
+          <button type="button" class="rcBtn play" id="rcPlay" title="播放／暫停"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 8 5.2z"/></svg></button>
+          <button type="button" class="rcBtn" id="rcNext" title="下一首"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="17.1" y="5" width="2.4" height="14" rx="1"/><path d="M5 5.5v13L15.5 12z"/></svg></button>
+          <button type="button" class="rcBtn sec" id="rcRep" title="循環模式"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+          <button type="button" class="rcBtn fav" id="rcFav" title="加入我的收藏" aria-label="收藏到我的收藏" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.2-9.1C1.7 8.4 3.5 5 6.8 5c2 0 3.5 1 4.2 2.4.7-1.4 2.2-2.4 4.2-2.4 3.3 0 5.1 3.4 4 6.4-1.7 4.4-9.2 9.1-9.2 9.1z"/></svg></button>
+        </div>
+      </div>
+      <div id="volRow"><span class="small" id="volLbl"><span class="vl-full">音樂</span>音量</span><input type="range" id="kVol" min="0" max="100" value="80" aria-label="音樂音量"><span class="small" id="kVolTxt">80</span></div>
+      <button type="button" id="mobVidToggle" class="mobOnlyBtn" aria-expanded="true" title="收起或展開上方影片區（不影響音樂播放）">收起影片</button>
+      <div id="railMixBar" hidden>
+        <button type="button" class="rmBtn on" id="railMixVoc" title="一鍵開關原唱人聲（未拆音軌時會自動拆）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg>原唱</button>
+        <button type="button" class="rmBtn on" id="railMixInst" title="一鍵開關背景伴奏"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>伴奏</button>
+        <button type="button" class="rmBtn" id="railMixGuide" title="一鍵開關電鋼琴音名導唱"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v8M15 5v8M7 13v6M12 13v6M17 13v6"/></svg>導唱</button>
+        <button type="button" class="rmBtn" id="railMixAi" hidden title="用你的專屬 AI 聲音唱這首歌（點擊可隨時與原唱切換）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg><span>AI我唱</span></button>
+        <button type="button" class="rmBtn cfg" id="railMixCfg" title="微調各音軌音量" aria-label="微調各音軌音量"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+      </div>
+      <div id="railKeyBar" hidden title="唱不上去按 − 降 Key，太低按 + 升 Key（±12 半音）">
+        <span class="rkLbl">Key</span>
+        <button type="button" class="rkBtn" id="railKeyDn" title="降 1 個半音" aria-label="降 1 個半音">−</button>
+        <button type="button" class="rkVal" id="railKeyVal" title="點擊還原原調">原調 (0)</button>
+        <button type="button" class="rkBtn" id="railKeyUp" title="升 1 個半音" aria-label="升 1 個半音">+</button>
+        <span class="rkSep" aria-hidden="true"></span>
+        <button type="button" class="rkRomaji" id="railOctBtn" title="升降一個八度（伴奏保持原音質不變調，音階表與導唱移 ±12 半音）">8度：原</button>
+      </div>
+      <div id="railRateBar" hidden title="太快跟不上按 − 放慢，練熟按 + 回原速（音高不變）">
+        <span class="rkLbl">倍速</span>
+        <button type="button" class="rkBtn" id="railRateDn" title="放慢播放速度" aria-label="放慢播放速度">−</button>
+        <button type="button" class="rkVal" id="railRateVal" title="點擊還原原速 (1x)">原速 (1x)</button>
+        <button type="button" class="rkBtn" id="railRateUp" title="加快播放速度" aria-label="加快播放速度">+</button>
+        <span class="rkSep" aria-hidden="true"></span>
+        <button type="button" class="rkRomaji" id="railRomajiBtn" title="切換日文／台語羅馬拼音主位顯示（開啟後羅馬拼音取代歌詞在主位做 KTV 逐字變色）">日文拼音：關</button>
+      </div>
+      <div id="ytAltBox" hidden></div>
+    </div>
+    <div class="small" id="ladder"></div>
+    <div id="lyDrawer">
+      <div id="lyDrawHead"><b>歌詞</b><span class="small">點一句就跳過去</span><button id="lyClose">關閉</button></div>
+      <div id="lyLoopBar" hidden>
+        <span id="lyLoopInfo">已選 0 句</span>
+        <button type="button" id="lyLoopLock" title="固定只看這幾句並自動重複循環播放"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span>固定重複</span></button>
+        <button type="button" id="lyLoopClear" title="取消選取與重複" aria-label="取消選取與重複"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div id="lyView" aria-label="全部歌詞"></div>
+      <div id="progress" hidden>
+        <button type="button" id="progToggle" aria-expanded="false" title="點一下展開或收合歌詞地圖與練習進度">
+          <span>歌詞地圖與進度</span>
+          <span class="progHint" id="progHint">點開查看</span>
+          <span class="progChev" aria-hidden="true">▾</span>
+        </button>
+        <div id="progBody">
+          <div class="small">歌詞地圖（綠＝學會、黃＝明天再練、框＝唱過）</div>
+          <div id="songMap"></div>
+          <div id="trio"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======== main ======== -->
+  <main id="main">
+    <section id="emptyView">
+      <div class="homeHero">
+        <div id="searchSlot">
+          <div id="search" role="search">
+            <span aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+            <input id="kSong" type="text" placeholder="搜尋歌名…" aria-label="歌名或歌手" autocomplete="off" spellcheck="false">
+            <button id="kClear" type="button" hidden title="清除搜尋" aria-label="清除搜尋">✕</button>
+            <input id="kArtist" type="text" placeholder="歌手" aria-label="歌手" autocomplete="off" spellcheck="false" hidden style="display:none !important">
+            <div class="seg" role="group" aria-label="版本" hidden>
+              <button id="kModeOrig" class="on" aria-pressed="true">原唱</button>
+              <button id="kModeKara" aria-pressed="false">伴奏</button>
+            </div>
+            <button id="kGo" class="primary" title="搜尋（Enter）">搜尋</button>
+            <button id="searchClose" hidden title="收起搜尋" aria-label="收起搜尋">✕</button>
+          </div>
+        </div>
+        <p class="small" id="searchTip">打字即時顯示歌手與歌曲，點一下就能開唱</p>
+      </div>
+      <section id="homeHeroCard" class="homeHeroCard" hidden aria-label="繼續練唱">
+        <div id="hhGlow" class="hhGlow" aria-hidden="true"></div>
+        <div class="hhArtWrap"><div class="hhVinylPeek" aria-hidden="true"><span class="hhVpHole"></span></div><div class="hhCoverBox"><img id="hhArt" alt=""></div></div>
+        <div class="hhBody">
+          <div class="hhEyebrow"><span id="hhBadge" class="hhBadge">上次練習</span><span id="hhSubMeta" class="hhSubMeta"></span></div>
+          <h2 id="hhTitle" class="hhTitle"></h2>
+          <div id="hhStats" class="hhStats"></div>
+          <div class="hhActs"><button id="hhSingBtn" class="hhPrimary" type="button">▶ 繼續練唱</button><button id="hhListenBtn" class="hhSec" type="button">純聽歌</button><button id="hhHistBtn" class="hhGhost" type="button" hidden>看練習紀錄</button></div>
+        </div>
+      </section>
+      <section id="homeQuickRec" class="homeQuickRec" hidden aria-label="快速回到最近常聽">
+        <div class="hqrHead"><h3 class="hqrTitle">快速回到最近常聽</h3><button id="hqrAllBtn" class="hqrMore" type="button">查看全部</button></div>
+        <div id="homeQuickGrid" class="homeQuickGrid"></div>
+      </section>
+      <div class="homeBar">
+        <div id="homeTabsScroll" class="homeTabsScroll" role="tablist" aria-label="歌單與探索"></div>
+        <div class="homeActs">
+          <button id="contBtn" class="primary" hidden></button>
+          <button id="homeShufBtn" type="button" title="隨機播放當前列表並進入聽歌模式" aria-label="隨機聽歌">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+            <span>隨機聽歌</span>
+          </button>
+          <button id="homeViewToggle" type="button" title="切換封面牆／列表檢視" aria-label="切換顯示方式"></button>
+          <button id="homeRangeToggle" type="button" aria-expanded="false" aria-controls="homeMetaDrawer" title="查看音域與每週重測">
+            <span class="hrtDot" id="homeRangeDot" hidden></span>
+            <span id="homeRangeLbl">音域</span>
+            <span class="hrtChev" aria-hidden="true">▾</span>
+          </button>
+        </div>
+      </div>
+      <div id="homeMetaDrawer" class="homeMetaDrawer" hidden>
+        <div class="homeMetaBar">
+          <div id="homeRangeWrap"></div>
+          <button id="retestBtn" hidden></button>
+        </div>
+      </div>
+      <div id="homeLangBar" class="homeLangBar" role="tablist" aria-label="探索語種" hidden>
+        <button class="homeLangBtn on" type="button" data-elang="zh">華語</button>
+        <button class="homeLangBtn" type="button" data-elang="jp">日語</button>
+        <button class="homeLangBtn" type="button" data-elang="kr">韓語</button>
+        <button class="homeLangBtn" type="button" data-elang="en">西洋</button>
+        <button class="homeLangBtn" type="button" data-elang="ready">站內</button>
+        <span id="homeLangCount" class="homeLangCount"></span>
+      </div>
+      <div id="homeVinylGrid" class="vinylGrid"></div>
+      <button id="homeMoreBtn" class="homeMoreBtn" type="button" hidden>載入更多</button>
+      <!-- 相容既有腳本引用的隱藏容器 -->
+      <div class="homeDeck" hidden>
+        <div id="todayBox"><div id="todayRow"><button id="fullBtn" hidden></button></div><div id="todayMin" hidden></div></div>
+        <div class="homeDeckActs"><button id="plBtn" type="button" hidden></button></div>
+      </div>
+      <div id="recentHead" class="homeSecHead" hidden>最近播放</div>
+      <div id="recent" hidden></div>
+      <div id="chartsBox" hidden></div>
+    </section>
+
+    <section id="stripRow" hidden>
+      <div id="laneTop">
+        <div id="focusBar" hidden><span id="kFocus"></span></div>
+        <span class="laneChip" id="noRefChip" hidden>這首還沒有標準音</span>
+        <button id="topSpeakerBtn" type="button" aria-pressed="false" title="防錄伴奏開關：外放練唱建議開啟，戴耳機或 iPhone 音樂變小聲時可關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg><span class="sp-full">防錄伴奏：關</span><span class="sp-short">防伴奏：關</span></button>
+        <button id="autoOctBtn" class="chip" type="button" hidden title="切換自動八度與原唱真實八度"></button>
+        <button id="axisModeBtn" class="chip" type="button" title="切換左側鋼琴音階標示：Do Re Mi（唱名）或 C4／D#4（音名）">音名：Do</button>
+        <button id="romajiBtn" class="chip" type="button" title="切換日文／台語羅馬拼音顯示">日文拼音：關</button>
+        <button id="mixBtn" type="button" aria-expanded="false" aria-controls="mixPop" title="3 軌混音台：獨立開關原唱人聲、背景伴奏與音名導唱"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>混音</span></button>
+        <div id="topActSlot"></div>
+        <button class="chip icoToolBtn" id="klineChip" type="button" title="切換台股 K 棒模式（彩蛋皮膚）" aria-label="台股 K 棒模式"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg></button>
+        <button class="icoToolBtn" id="pipLyBtn" type="button" hidden aria-pressed="false" title="開啟黑膠懸浮歌詞小視窗" aria-label="懸浮歌詞"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="9" height="7" rx="1.5"/></svg></button>
+        <button class="icoToolBtn" id="dlBtn" type="button" hidden aria-pressed="false" title="開啟 Windows 原生透明置頂歌詞（左鍵拖曳、滾輪調大小、右鍵穿透）" aria-label="透明歌詞"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke-dasharray="3.5 2.5"/><path d="M7 10.5h10M8.5 14.5h7"/></svg></button>
+        <button class="icoToolBtn" id="dlUnlockBtn" type="button" hidden title="解鎖透明歌詞的滑鼠穿透" aria-label="解鎖穿透"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></svg></button>
+        <button class="chip icoToolBtn" id="legBtn" type="button" hidden aria-expanded="false" aria-controls="techLegend" title="實心條 vs 虛線框、線色與原唱加唱圖例說明" aria-label="圖例說明">？</button>
+        <span id="laneStartTip" class="small" hidden></span>
+      </div>
+      <div id="earTip" hidden role="note"></div>
+      <div id="laneWrap">
+        <button id="playMusicBtn" class="primary" hidden><svg class="ico fill mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 7 5.2z"/></svg>點這裡播音樂</button>
+        <canvas id="lane" aria-label="音高條：橫線是 Do Re Mi，格子是標準音（實心框會判斷、虛線框不判斷），彩色線是你的線，最下面一排是歌詞"></canvas>
+        <span class="laneChip" id="leakChip" hidden role="status"></span>
+        <span class="laneChip" id="laneScrubChip" hidden aria-live="off"></span>
+        <div id="melBuildCard" hidden role="status" aria-live="polite">
+          <span class="mbSpin" aria-hidden="true"></span>
+          <div class="mbTxt">
+            <div class="mbTitle">正在準備練唱用的音高線（藍條）…</div>
+            <div class="mbSub">約 1～2 分鐘，以後大家點開就秒出；現在也能先唱</div>
+          </div>
+          <button id="melBuildClose" type="button" title="暫時收起" aria-label="暫時收起">✕</button>
+        </div>
+        <div id="cueBig" aria-hidden="true"></div>
+        <div id="laneCue" aria-hidden="true"></div>
+        <div id="blindCover" hidden></div>
+      </div>
+        <div id="techLegend" hidden><span id="legLine"><span id="legBox"><b class="lgSolid">▭</b> 實心＝標準音(計分)　<b class="lgDash">┄</b> 虛線＝氣音/弱音(不扣分)　<b style="color:#d2b4ff">♪</b> 原唱加唱　</span><span id="legYou">你的線 <b style="color:#3ccf8a">綠</b>準 <b style="color:#f0b43c">黃</b>差一點 <b style="color:#ff7466">紅</b>差很多</span></span><div id="legMore" hidden><div><b>實線條 vs 虛線框差在哪？</b> 實心藍條＝原唱音高明確、會計分（唱完卡片同色）；灰色虛線框＝氣音、過渡或音高較模糊的字，僅供對照參考、<b>不判斷也不扣分</b>；<b style="color:#d2b4ff">紫虛線 ♪</b>＝歌詞沒寫但原唱有唱的重複／加唱音（不計分，可自由跟唱）。</div><div><b>滑鼠左右拖曳音高條</b>：可直接微調時間點，放開立刻從該處開唱！</div><div>你的線：黃也可能是開口滑上來；<b style="color:#c9d3e3">白</b>＝這裡不判斷；<b style="color:#f0b43c">▲▼</b>＝往這邊修。</div><div>需要研究原唱真實滑音與轉音走勢時，可在「設定」開啟 <b style="color:#c896ff">顯示原唱音高線（紫色細線）</b>。</div><div id="legTech"><b style="color:#c896ff">╱</b> 滑上去　<b style="color:#c896ff">╲</b> 收尾往下　<b style="color:#c896ff">〰</b> 顫音　<b style="color:#c896ff">⌇</b> 轉音　<b style="color:#c896ff">━</b> 長音（紫色＝原唱的唱法，不是你的錯；設定裡可以關掉符號）</div><div>最下面一排是歌詞：亮白加底線＝唱到這裡，唱過的字變綠／黃／紅＝你唱得怎樣。</div></div></div>
+    </section>
+    <section id="lyrics" hidden aria-live="polite">
+      <div id="readout" aria-live="polite">
+        <div id="kHint"></div>
+        <div id="rdMain"></div>
+        <div id="rdEdge"></div>
+        <div id="rdYou"></div>
+        <div id="rdTarget"></div>
+        <div id="rdDots"></div>
+        <span id="octChip" hidden></span>
+      </div>
+      <div id="lyStrip">
+        <div id="kPrevRow"><span class="lyLab">上一句</span><span id="kPrev"></span><span class="verdict" id="kVerdict" hidden></span></div>
+        <div id="kNextRow"><span class="lyLab">下一句</span><span id="kNext"></span><span class="relNote" id="kNextRel" hidden></span></div>
+      </div>
+      <div id="syncWarn" hidden></div>
+      <div id="kCur"></div>
+      <div id="kCurRomaji" hidden></div>
+      <div id="kCueRow" hidden><span id="cueMain"></span><span id="cueEdge"></span></div>
+      <div id="kBarWrap" hidden><i id="kBar"></i></div>
+      <div id="drillMsg" hidden></div>
+      <div id="songSeekRow" hidden>
+        <div id="seekPreview" hidden></div>
+        <div id="songSeekBar"><span id="songCurTxt">0:00</span><input type="range" id="songSeek" min="0" max="100" step="0.5" value="0" aria-label="歌曲播放進度"><span id="songDurTxt">0:00</span></div>
+        <div id="songJumpBar"><button id="seekPrev" type="button" title="跳回上一句（往前退 2 秒預備換氣）"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>上一句</button><button id="seekNext" type="button">下一句<svg class="ico ml" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button id="skipIntroBtn" type="button" hidden><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14"/><path d="M6 6l9 6-9 6V6z"/></svg>跳過前奏</button><button id="syncReopenBtn" type="button" title="開啟歌詞時間微調（支援 0.1 秒精細調整）">調對時</button></div>
+      </div>
+      <div id="mobLySlot" hidden></div>
+    </section>
+
+    <section id="listenStage" hidden aria-label="聽歌模式">
+      <div id="lmBgArt" aria-hidden="true"></div>
+      <div id="lmLeft">
+        <div id="lmVinylWrap">
+          <div id="lmGlow" aria-hidden="true"></div>
+          <div id="lmVinylPeek" aria-hidden="true">
+            <div class="lmVpSpin">
+              <span class="lmVpGrooves"></span>
+              <span class="lmVpLabel"><span class="lmVpSpindle"></span></span>
+            </div>
+          </div>
+          <div id="lmDisc" title="點擊播放／暫停">
+            <img id="lmArt" alt="" hidden>
+            <span id="lmHole" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div id="lmCoverSwitch" role="radiogroup" aria-label="切換封面樣式">
+          <button type="button" data-val="cover" aria-checked="false">封面</button>
+          <button type="button" data-val="sleeve" class="on" aria-checked="true">封套</button>
+          <button type="button" data-val="vinyl" aria-checked="false">黑膠</button>
+        </div>
+        <div id="lmMvSlot" hidden aria-hidden="true">
+          <div id="lmMvFrame"></div>
+        </div>
+        <div id="lmMeta">
+          <div id="lmMetaTxt">
+            <div id="lmSong">尚未選擇歌曲</div>
+            <div id="lmArtist"></div>
+          </div>
+          <button id="lmFavBtn" type="button" title="加入或取消我的歌單" aria-label="收藏到我的歌單" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.2-9.1C1.7 8.4 3.5 5 6.8 5c2 0 3.5 1 4.2 2.4.7-1.4 2.2-2.4 4.2-2.4 3.3 0 5.1 3.4 4 6.4-1.7 4.4-9.2 9.1-9.2 9.1z"/></svg></button>
+        </div>
+        <div id="lmSeekWrap">
+          <input type="range" id="lmSeek" min="0" max="100" step="0.5" value="0" aria-label="聽歌播放進度">
+          <div id="lmTimeRow"><span id="lmCurTxt">0:00</span><span id="lmDurTxt">--:--</span></div>
+        </div>
+        <div id="lmControls">
+          <button class="lmCtrlBtn" id="lmShuffleBtn" type="button" title="隨機播放" aria-label="隨機播放" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+          <button class="lmCtrlBtn" id="lmPrevBtn" type="button" title="上一首" aria-label="上一首"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M18 6l-9 6 9 6V6z"/></svg></button>
+          <button id="lmPlayBtn" type="button" title="播放或暫停" aria-label="播放"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 8 5.2z"/></svg></button>
+          <button class="lmCtrlBtn" id="lmNextBtn" type="button" title="下一首" aria-label="下一首"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14"/><path d="M6 6l9 6-9 6V6z"/></svg></button>
+          <button class="lmCtrlBtn" id="lmRepeatBtn" type="button" title="切換循環模式（列表連播／單曲循環／播完停止）" aria-label="循環模式"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span id="lmRepeatLbl">連播</span></button>
+        </div>
+        <div id="lmSubRow">
+          <label id="lmVolWrap" title="音樂音量（滑鼠移到此處滾輪上下可調）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="range" id="lmVol" min="0" max="100" value="80" aria-label="聽歌音量"></label>
+          <button type="button" id="lmAddPlBtn" title="快速將目前歌曲加入歌單分類">＋ 歌單</button>
+          <button type="button" id="lmTuneBtn" aria-expanded="false" title="展開或收合原唱／伴奏／導唱、Key、倍速與邊聽邊錄">混音 / 調音</button>
+          <button type="button" id="lmMvBtn" aria-pressed="false" title="顯示或隱藏 YouTube 影片視窗">MV</button>
+          <button id="lmRomajiBtn" type="button" title="切換日文／台語羅馬拼音顯示">日文拼音：關</button>
+        </div>
+        <div id="lmTuneDrawer" hidden>
+          <div id="lmMixBar" hidden>
+            <button type="button" class="rmBtn on" id="lmMixVoc" title="一鍵開關原唱人聲（未拆音軌時會自動拆）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg>原唱</button>
+            <button type="button" class="rmBtn on" id="lmMixInst" title="一鍵開關背景伴奏"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>伴奏</button>
+            <button type="button" class="rmBtn" id="lmMixGuide" title="一鍵開關電鋼琴音名導唱"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v8M15 5v8M7 13v6M12 13v6M17 13v6"/></svg>導唱</button>
+            <button type="button" class="rmBtn" id="lmMixAi" hidden title="用你的專屬 AI 聲音唱這首歌（點擊可隨時與原唱切換）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg><span>AI我唱</span></button>
+            <button type="button" class="rmBtn cfg" id="lmMixCfg" title="微調各音軌音量" aria-label="微調各音軌音量"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+          </div>
+          <div id="lmKeyBar" hidden title="唱不上去按 − 降 Key，太低按 + 升 Key（±12 半音）">
+            <span class="rkLbl">Key</span>
+            <button type="button" class="rkBtn" id="lmKeyDn" title="降 1 個半音" aria-label="降 1 個半音">−</button>
+            <button type="button" class="rkVal" id="lmKeyVal" title="點擊還原原調">原調 (0)</button>
+            <button type="button" class="rkBtn" id="lmKeyUp" title="升 1 個半音" aria-label="升 1 個半音">+</button>
+            <span class="rkSep" aria-hidden="true"></span>
+            <button type="button" class="rkRomaji" id="lmOctBtn" title="升降一個八度（伴奏保持原音質，音階表與導唱移 ±12 半音）">8度：原</button>
+          </div>
+          <div id="lmRateBar" hidden title="太快跟不上按 − 放慢，練熟按 + 回原速（音高不變）">
+            <span class="rkLbl">倍速</span>
+            <button type="button" class="rkBtn" id="lmRateDn" title="放慢播放速度" aria-label="放慢播放速度">−</button>
+            <button type="button" class="rkVal" id="lmRateVal" title="點擊還原原速 (1x)">原速 (1x)</button>
+            <button type="button" class="rkBtn" id="lmRateUp" title="加快播放速度" aria-label="加快播放速度">+</button>
+          </div>
+          <div id="lmRecRow">
+            <button id="lmRecStart" type="button"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4M8 22h8"/></svg>邊聽邊錄</button>
+            <button id="lmRecStop" type="button" class="primary" hidden>■ 結束並分析</button>
+            <button id="lmRecCancel" type="button" hidden>✕ 放棄</button>
+          </div>
+        </div>
+      </div>
+      <div id="lmRight">
+        <div id="lmTabs" role="tablist" aria-label="聽歌檢視切換">
+          <button class="lmTab on" id="lmTabLyrics" type="button" role="tab" aria-selected="true">歌詞</button>
+          <button class="lmTab" id="lmTabSing" type="button" role="tab" aria-selected="false">練唱</button>
+          <button class="lmTab" id="lmTabQueue" type="button" role="tab" aria-selected="false">待播歌單 <span id="lmQueueBadge">0</span></button>
+          <button class="lmTab" id="lmTabRecent" type="button" role="tab" aria-selected="false">最近播放 <span id="lmRecentBadge">0</span></button>
+          <button class="icoToolBtn" id="lmPipBtn" type="button" hidden aria-pressed="false" title="開啟黑膠懸浮歌詞小視窗" aria-label="懸浮歌詞"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="9" height="7" rx="1.5"/></svg></button>
+          <button class="icoToolBtn" id="lmDlBtn" type="button" hidden aria-pressed="false" title="開啟 Windows 原生透明置頂歌詞（左鍵拖曳、滾輪調大小、右鍵穿透）" aria-label="透明歌詞"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke-dasharray="3.5 2.5"/><path d="M7 10.5h10M8.5 14.5h7"/></svg></button>
+          <span id="lmSourceTag"></span>
+        </div>
+        <div id="listenLyrics" aria-label="大字歌詞"></div>
+        <div id="lmSingPanel" hidden aria-label="練唱音高與即時歌詞">
+          <div id="lmSingRecBar">
+            <button id="lmSingMicBtn" type="button" title="開啟或關閉麥克風（開著就能即時看到音高線）" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M12 19v3M8 22h8"/></svg><span>麥克風：關</span></button>
+            <button id="lmSingStart" type="button"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><span>開始錄音練唱</span></button>
+            <button id="lmSingFromStart" type="button" hidden title="從歌曲最開頭重錄整首">從頭錄</button>
+            <button id="lmSingDrillBtn" type="button" hidden title="針對目前這一句進入反覆單句練習">只練這句</button>
+            <button id="lmSingReviewBtn" type="button" hidden title="查看這首歌剛剛的錄音分析與評分">查看分析</button>
+            <button id="lmSingStop" type="button" class="primary" hidden>■ 結束並分析</button>
+            <button id="lmSingPause" type="button" hidden>⏸ 暫停</button>
+            <button id="lmSingCancel" type="button" hidden>✕ 放棄</button>
+            <button id="lmSingMelBtn" type="button" class="lmSingMeta" hidden title="查看標準音狀態或重新抓標準音"></button>
+            <button id="lmSingFitBtn" type="button" class="lmSingMeta" hidden title="這首歌的調性與音域適配度"></button>
+            <span id="lmSingRecChip" class="small" hidden></span>
+          </div>
+          <div id="lmSingHost"></div>
+        </div>
+        <div id="lmQueuePanel" hidden aria-label="待播歌單"></div>
+        <div id="lmRecentPanel" hidden aria-label="最近播放紀錄"></div>
+      </div>
+    </section>
+
+
+    <section id="review" hidden>
+      <div id="reviewTopBar" class="reviewTopBar">
+        <button id="reviewBackTop" type="button">← 回到這首歌</button>
+        <button id="reviewReportBtn" type="button"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg>回報不準</button>
+      </div>
+      <div class="card"><div id="takeRow"></div></div>
+      <div class="card teacher" id="teacherCard"></div>
+      <div id="capRow" class="caps"></div>
+      <div class="card" id="refCard" hidden></div>
+      <div class="card" id="numCard" hidden></div>
+      <div class="card" id="mvCard" hidden></div>
+      <div id="cards"></div>
+      <div id="moreBox" hidden></div>
+    </section>
+
+    <section id="mvListView" hidden style="grid-column:1/-1;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:4px 2px 24px;min-height:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0;font-size:20px;display:flex;align-items:center;gap:8px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>我的 AI 訓練素材</h2>
+          <div class="small" id="mvListSum" style="margin-top:3px">讀取中…</div>
+        </div>
+        <button id="mvListBack" type="button">← 返回</button>
+      </div>
+      <div class="card" id="mvTrainCard" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);border-radius:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+            <span>個人專屬 AI 聲音訓練</span>
+          </div>
+          <span class="small" id="mvTrainBadge" style="padding:2px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-weight:600">讀取中</span>
+        </div>
+        <div class="small" id="mvTrainStat" style="color:var(--fg)">正在確認素材累積量與訓練環境…</div>
+        <div id="mvTrainTrack" style="position:relative;height:7px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden">
+          <div id="mvTrainFill" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#4ea1ff,#3ccf8a);transition:width .35s ease"></div>
+          <div id="mvTrainMark" title="起步門檻 5 分鐘" style="position:absolute;top:0;bottom:0;left:33.3%;width:1.5px;background:rgba(255,255,255,.45)"></div>
+        </div>
+        <div class="small" id="mvTrainDetail" hidden style="line-height:1.55"></div>
+        <div id="mvModelList" hidden style="display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px solid var(--line)"></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button id="mvTrainBtn" type="button" class="primary" disabled style="min-height:40px;padding:0 16px;display:inline-flex;align-items:center;gap:7px;font-weight:700">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span id="mvTrainBtnTxt">檢查訓練環境中…</span>
+          </button>
+          <span class="small" id="mvTrainNote" style="flex:1 1 220px">累積滿 5 分鐘即可開始第一版訓練（建議 15 分鐘更像本人）。</span>
+        </div>
+      </div>
+      <div class="small">移出只會把訓練片段移到可復原的已刪除區，原本的練習錄音檔不會被刪。</div>
+      <div id="mvListBody" style="display:flex;flex-direction:column;gap:8px"></div>
+    </section>
+    <section id="histView" hidden>
+      <div class="histHead">
+        <div class="histTitleRow">
+          <button id="histBack" class="plHeadBtn">← 回到練歌</button>
+          <h2 class="histTitle"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8.5 10h2l1.5-3 2 6 1.5-3h1.5"/></svg>練習紀錄</h2>
+          <span class="small" id="histSubCount"></span>
+        </div>
+        <div class="row" style="gap:8px">
+          <input id="histSearch" class="histSearch" type="search" placeholder="篩選練過的歌…" aria-label="篩選練過的歌" autocomplete="off">
+          <select id="histSong" aria-label="選歌" hidden></select>
+        </div>
+      </div>
+      <div id="histCardsWrap"><div id="histCards" role="listbox" aria-label="已練習歌曲（依最新排序）"></div></div>
+      <section class="panel" id="histPanel"><div id="histVerdict" role="status"></div><details class="histHow"><summary>這張圖怎麼看</summary><div class="small">每個點是一次練習；藍線連起來的是可以互相比的練習（整首唱完的，或都唱了同一段的）。<b style="color:#3ccf8a">◆ 每週重測</b>有 2 次以上時只連重測。<b style="color:#93a1b8">灰點</b>＝外放（音樂從喇叭出來），數字不準所以不連。綠色那塊＝好的範圍。點一下（或滑鼠移上去）看那次的數字。</div></details><canvas id="histChart" aria-label="進步曲線"></canvas><div id="histTip" hidden></div></section>
+      <section class="panel" id="dmapPanel" hidden><h3>每句地圖</h3><div class="small" id="dmapTxt"></div><div id="dmapGrid"></div></section>
+      <section class="panel" id="histList"></section>
+    </section>
+    <section id="plView" hidden>
+      <div class="plTopHead">
+        <div class="row" style="gap:8px;min-width:0">
+          <button id="plBack" class="plHeadBtn plIcoBtn" title="回到練歌" aria-label="回到練歌">←</button>
+          <div class="hubSwitch" id="plHubSwitch" role="tablist" aria-label="切換聽歌與歌單庫">
+            <button id="plToListenBtn" type="button" role="tab" aria-selected="false" title="切換回聽歌舞台">聽歌</button>
+            <button id="plStayPlBtn" type="button" class="on" role="tab" aria-selected="true">歌單庫</button>
+          </div>
+          <h2 class="plMainTitle" hidden>我的歌單</h2>
+          <span class="small" id="plCount"></span>
+          <span id="plFiltNotice" class="plFiltNotice" hidden></span>
+        </div>
+        <div class="plTopActs">
+          <button id="plArtPageBtn" type="button" class="plHeadBtn artLink" hidden></button>
+          <button id="plFiltTog" type="button" class="plHeadBtn" aria-expanded="false" aria-controls="plFiltDrawer">篩選<span class="plFiltMeta" id="plFiltMeta"></span><span class="plChev" aria-hidden="true">▾</span></button>
+          <button id="plViewTog" type="button" class="plHeadBtn plIcoBtn" title="切換黑膠封面牆 / 極簡列表" aria-label="切換黑膠封面牆或列表"></button>
+          <button id="plSelBtn" type="button" class="plHeadBtn" aria-pressed="false" title="一次選好幾首整理">選取</button>
+          <button id="plToolsBtn" type="button" class="plHeadBtn accent" aria-expanded="false">＋ 匯入</button>
+        </div>
+      </div>
+      <div id="plToolsDrawer" hidden>
+        <section class="panel plToolCard">
+          <div class="plPathHead">
+            <span class="plPathBadge">方式 1</span>
+            <b>免設 API，直接貼歌單網址匯入</b>
+            <span class="small">公開或不公開歌單 · 3 秒完成、免 Google 設定</span>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:wrap"><input id="plUrl" type="url" inputmode="url" placeholder="貼上 YouTube / YT Music / Spotify 公開歌單連結（重貼即更新）" aria-label="歌單連結" autocomplete="off" style="flex:1 1 200px"><button id="plPasteImp" type="button" title="直接讀取剪貼簿的歌單網址並立刻匯入（免按 Ctrl+V）">貼上並匯入</button><button id="plImp" class="primary">匯入</button></div>
+          <div class="small" id="plImpWhy" hidden></div>
+          <div class="small" id="plMsg" role="status"></div>
+          <div id="plProg" style="margin-top:8px"><span id="plProgTxt" class="small"></span><div id="plBar"><i></i></div></div>
+          <div class="plToolActs"><button id="plStart"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 7 5.2z"/></svg>開始預備</button><button id="plStop" hidden><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>暫停</button><button id="plRetry" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>重試失敗</button><span class="plToolHint">背景建標準音（約 40–60 秒／首）</span></div>
+          <div id="ytOauthBox" hidden class="ytOauthCard"></div>
+        </section>
+      </div>
+      <div id="plCatWrap">
+        <div id="plCatBar" role="tablist" aria-label="歌單與自訂分類"></div>
+        <div id="plSearchRow">
+          <svg class="ico plSearchIco" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="plSearchInp" type="search" placeholder="搜尋這個歌單內的歌名或歌手…" aria-label="搜尋歌單內歌曲" autocomplete="off">
+          <button id="plSearchClr" type="button" hidden aria-label="清除歌單搜尋">✕</button>
+        </div>
+        <div id="plCatActions" hidden></div>
+        <div id="plCatForm" hidden>
+          <input id="plCatInp" type="text" maxlength="30" placeholder="輸入分類名稱…" aria-label="分類名稱" autocomplete="off">
+          <button id="plCatOk" type="button" class="primary">確定</button>
+          <button id="plCatCancel" type="button">取消</button>
+        </div>
+        <div id="plCatMgr" hidden></div>
+        <div id="plFiltDrawer" hidden>
+          <div id="plArtistBar" hidden aria-label="依歌手篩選"></div>
+          <div class="plSubFiltRow">
+            <div id="plFilt" role="group" aria-label="依語系與狀態篩選">
+              <button data-f="all">全部</button>
+              <button data-f="zh">中文</button>
+              <button data-f="ja">日文</button>
+              <button data-f="en">英文</button>
+              <button data-f="ko" hidden>韓文</button>
+              <span class="plFiltSep" aria-hidden="true"></span>
+              <button data-f="ok">已好</button>
+              <button data-f="fail">沒做成</button>
+            </div>
+            <button id="plAlbumSortBtn" type="button" class="plMiniPill" aria-pressed="false" title="依專輯名稱分組排序（篩選歌手如周杰倫時超好用）">依專輯排序</button>
+            <div id="plDiffBar" role="group" aria-label="依難易度篩選"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row" hidden><select id="plSel" aria-label="選歌單" hidden></select></div>
+      <div id="plList"></div>
+      <div id="plSelBar" hidden role="toolbar" aria-label="多選動作"></div>
+      <div id="plSelPop" hidden></div>
+    </section>
+    <section id="other" hidden>
+      <div class="row"><button id="backToSong">← 回到練歌</button><b id="otherTitle"></b></div>
+      <section class="panel" id="testPanel" hidden>
+        <h3 style="margin:0 0 6px">1 分鐘測驗：5 個音，聽一個唱一個</h3>
+        <p class="small">每個音會先播一次，你有 6 秒可以對上它（綠色區 ±50 音分，穩住 1.5 秒算過）。第一天做一次，第七天再做一次。</p>
+        <div class="row"><button id="testStart">開始測驗</button><b id="testResult" aria-live="polite"></b></div>
+        <p class="small" id="testHistory"></p>
+      </section>
+      <section class="panel live">
+        <div>
+          <div class="bigline"><span class="bignote" id="noteName">–</span><span class="solf" id="solfName"></span></div>
+          <div class="small" id="centsTxt">還沒開始</div>
+          <div class="row" style="margin-top:4px"><span class="small">音量</span><div class="prog" style="max-width:180px"><i id="lvl" style="background:var(--accent)"></i></div></div>
+          <div class="hint" id="hint" aria-live="polite"></div>
+          <div class="small" id="edgeTxt" aria-live="polite"></div>
+        </div>
+        <div>
+          <div class="meter" aria-hidden="true"><div class="zone" id="zone"></div><div class="mid"></div><div class="needle" id="needle"></div><span class="lbl" style="left:6px">偏低</span><span class="lbl" style="right:6px">偏高</span></div>
+          <div class="target" id="targetRow">
+            <span>目標音：<b id="targetName">–</b> <span id="targetSolf" class="solf" style="font-size:18px"></span></span>
+            <button id="playTarget">再聽一次</button><button id="skipTarget">換下一個</button>
+            <div class="prog" title="穩住的進度"><i id="holdBar"></i></div>
+          </div>
+          <p class="small" id="tolNow"></p>
+        </div>
+      </section>
+      <section class="panel"><canvas id="trace" width="1800" height="480" aria-label="最近 10 秒的音高"></canvas></section>
+      <section class="panel controls" id="matchControls">
+        <label>對音練習的範圍<select id="preset"><option value="w1">第一週暖身：B3–D#4（基礎音階）</option><option value="w2">第二週進階：A#3–F#4</option><option value="song">進階音域：F#3–F#4</option><option value="custom">自己設定</option></select></label>
+        <label>最低音<select id="lowSel"></select></label>
+        <label>最高音<select id="highSel"></select></label>
+        <label>出題方式<select id="orderSel"><option value="scale">照順序 Do Re Mi Re Do</option><option value="random">隨機</option></select></label>
+        <label>要穩住多久<select id="holdSel"><option value="2" selected>2 秒</option><option value="3">3 秒</option><option value="4">4 拍（約 3.6 秒）</option></select></label>
+        <label>參考音音量<select id="volSel"><option value="0.08">小</option><option value="0.16" selected>中</option><option value="0.28">大</option></select></label>
+      </section>
+      <section class="panel stats">
+        <div><span>今天對到的音</span><b id="stHits">0</b></div><div><span>平均花幾秒對到</span><b id="stTime">–</b></div>
+        <div><span>開口直接在音上</span><b id="stOn">–</b></div><div><span>收尾沒有往下掉</span><b id="stOff">–</b></div><div><span>本次練習</span><b id="stMin">0 分</b></div>
+      </section>
+    </section>
+
+    <nav id="transport" hidden></nav>
+  </main>
+
+  <!-- ======== floating ======== -->
+  <div id="pop" class="float" hidden></div>
+  <div id="favCatPop" class="float" hidden role="dialog" aria-label="加入歌單分類"></div>
+  <div id="mixPop" class="float" hidden role="dialog" aria-label="3 軌混音台"></div>
+  <div id="artistModal" hidden role="dialog" aria-modal="true" aria-label="歌手熱門歌與專輯"></div>
+  <div id="sug" class="float" hidden role="listbox" aria-label="建議的歌"></div>
+  <div id="menu" class="float" hidden>
+    <div class="menuNav" role="group" aria-label="右上角圖示的文字選單"><button type="button" data-go="kHist">練習紀錄（進步曲線）</button><button type="button" data-go="kPlTop">我的歌單</button><button type="button" data-go="micChip">麥克風開／關</button><button type="button" data-go="kMvTop">AI 聲音素材</button><button type="button" data-go="listenModeBtn">聽歌模式</button><button type="button" data-go="kSettings">設定</button><button type="button" data-go="kTour">操作教學</button><button type="button" data-go="userChip">切換使用者</button></div>
+    <button id="mSolo">● 清唱錄音（不放歌）</button>
+    <button id="mPaste"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>自己貼歌詞</button>
+    <button id="mMatch"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>對音練習</button>
+    <button id="mTest"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg>1 分鐘測驗</button>
+    <button type="button" id="mReport"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg>回報標準音／歌詞不準</button>
+    <button id="mKline" type="button">台股 K 棒（彩蛋）：關</button>
   </div>
-  <div class="meta" id="meta" hidden></div>
-</main>
-<script>
-(function(){
-  const REPO = 'vocal-room/vocal-room.github.io';
-  const SAFE_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i;
-  const $ = id => document.getElementById(id);
+  <aside id="drawer" class="float" hidden>
+    <div class="row" style="justify-content:space-between"><b>設定</b><button id="drawerClose">關閉</button></div>
+    <fieldset><legend>耳機與聲音</legend>
+      <label title="你的線總是比格子晚一點時選大一點">聲音延遲補償<select id="latSel"><option value="auto">自動（建議）</option><option value="0.12">有線耳機</option><option value="0.3">藍牙耳機</option><option value="0.05">幾乎無延遲</option></select></label>
+      <label class="row" title="預設關閉；開啟可壓低外放伴奏，但 iPhone 會切通話模式使音樂變小聲，戴耳機請保持關閉"><input type="checkbox" id="optSpeaker"> <span>防錄伴奏（外放時開，戴耳機請關閉）</span></label>
+      <label class="row" title="把麥克風聲音即時送回耳機；藍牙會有 0.15–0.3 秒延遲，外放時偵測到漏音會自動關閉"><input type="checkbox" id="optMonitor"> <span>耳機監聽（僅建議有線耳機）</span></label>
+      <div class="monRow"><span class="small">監聽音量</span><input type="range" id="monVol" min="0" max="100" value="60" aria-label="耳機裡自己的音量"><span class="small" id="monVolTxt">60</span></div>
+      <div class="monRow" title="調整網站錄音時的麥克風收音增益（50%–200%，內建防爆音限制器）"><span class="small">麥克風音量</span><input type="range" id="micGainVol" min="50" max="200" step="5" value="100" aria-label="麥克風收音音量"><span class="small" id="micGainTxt">100%</span></div>
+      <p class="small" id="monNote" hidden></p>
+      <label class="row" title="分析錄音前先分離人聲與伴奏，音樂外放也能判得準，每次多約 10 秒"><input type="checkbox" id="optSep" checked> <span>分析前分離人聲（外放也判得準）</span></label>
+    </fieldset>
+    <fieldset><legend>外觀與排版</legend>
+      <div class="prefRow"><span>主題色調</span><div class="prefSeg" id="prefThemeSeg" role="radiogroup" aria-label="主題色調"><button type="button" data-val="oled" class="on">純黑</button><button type="button" data-val="midnight">深藍</button><button type="button" data-val="warm">暖黑</button></div></div>
+      <div class="prefRow"><span>清單密度</span><div class="prefSeg" id="prefDensitySeg" role="radiogroup" aria-label="清單密度"><button type="button" data-val="comfy" class="on">舒展</button><button type="button" data-val="compact">精實</button></div></div>
+      <div class="prefRow"><span>歌詞字體</span><div class="prefSeg" id="prefLySizeSeg" role="radiogroup" aria-label="歌詞字體"><button type="button" data-val="md" class="on">標準</button><button type="button" data-val="lg">偏大</button><button type="button" data-val="xl">特大</button></div></div>
+      <div class="prefRow"><span>封面樣式</span><div class="prefSeg" id="prefCoverSeg" role="radiogroup" aria-label="封面樣式"><button type="button" data-val="cover">專輯封面</button><button type="button" data-val="sleeve" class="on">黑膠封套</button><button type="button" data-val="vinyl">黑膠唱片</button></div></div>
+    </fieldset>
+    <fieldset><legend>畫面</legend>
+      <label title="有標準音時，偏差多少音分內算唱準">音準寬鬆度<select id="tolSel"><option value="50" selected>寬鬆：半個半音內</option><option value="30">普通：1/3 半音內</option><option value="20">嚴格：1/5 半音內</option></select></label>
+      <label class="row"><input type="checkbox" id="optWords" checked> <span>格子上顯示歌詞</span></label>
+      <label class="row" title="畫出原唱連續音高曲線，供研究細部走勢"><input type="checkbox" id="optPurple"> <span>顯示原唱音高線（紫色細線）</span></label>
+      <label class="row" title="在字上方標記滑音、顫音、轉音等原唱唱法參考符號"><input type="checkbox" id="optTech"> <span>顯示原唱技巧符號（╱ ╲ 〰 ⌇ ━）</span></label>
+      <label class="row" title="單句過關後加碼一輪蓋住音高條的盲唱，唱完才揭曉，不影響過關"><input type="checkbox" id="optBlind"> <span>單句過關後加碼盲唱</span></label>
+      <label class="row" title="單句練習每輪開口前先彈出這句第一個音"><input type="checkbox" id="optStartTone" checked> <span>單句練習前先播起始音</span></label>
+      <p class="small">歌詞對時：<span id="kOffset">沒有調過</span></p>
+      <div id="kSync" hidden><span class="small" id="kSyncTxt">歌詞對不上？</span><button id="kSyncLate" title="快捷鍵 [">歌詞太快</button><button id="kSyncEarly" title="快捷鍵 ]">歌詞太慢</button><button id="kSyncReset" title="恢復原本對時"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>還原</button></div>
+    </fieldset>
+    <fieldset><legend>進階</legend>
+      <label>調（Do 的音高）<select id="keySel"></select></label>
+      <label class="row"><input type="checkbox" id="optCents"> <span>顯示音分（100 音分＝1 半音）</span></label>
+      <label class="row" title="自動下載原唱失敗時，不啟用唱時錄分頁聲音補抓標準音"><input type="checkbox" id="optNoCap"> <span>停用唱時錄音補抓標準音</span></label>
+    </fieldset>
+    <fieldset><legend>我的東西</legend>
+      <button id="plOpen2"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>我的歌單</button>
+      <button id="drawerYtBtn" type="button" class="drawerYtRow"><span class="drawerYtLeft"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>連結 YouTube 帳號 / 匯入歌單</span><span id="drawerYtStatus" class="drawerYtStatus">前往設定</span></button>
+      <a class="btnlink" href="錄AI素材.html"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4M8 22h8"/></svg>我的聲音（AI 素材）</a>
+      <details id="adminDet" hidden><summary><b><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2 20 3"/><path d="m17 6 2 2"/><path d="m14.5 8.5 2 2"/></svg>管理</b> <span class="small">邀請碼、使用者清單</span></summary><div id="adminBox"></div></details>
+      <details id="reportsDet" hidden><summary><b><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>問題回報紀錄</b></summary><div id="reportsBox"></div></details>
+      <details id="trashDet"><summary><b><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/></svg>已刪除的檔案</b> <span class="small">保留 3 天（錄音不自動刪）</span></summary><div id="trashBox"></div></details>
+      <details class="drawerExtra"><summary class="small" style="cursor:pointer">歌曲資訊與快捷鍵</summary>
+        <p class="small" id="kKeyInfo"></p>
+        <p class="small" id="kMelInfo"></p>
+        <p class="small">快捷鍵：空白 播停 · Esc 返回 · [ ] 歌詞對時 · ←→ 上下句 · L/M 原唱/我唱</p>
+      </details>
+    </fieldset>
+  </aside>
+  <div id="melPanel" class="float" hidden role="dialog" aria-label="這首的標準音">
+    <b>這首的標準音</b>
+    <p id="melPanelTxt"></p>
+    <div class="row"><button id="melRecap"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>重新抓標準音（約 1 分鐘）</button><button id="melQuick" hidden>改用「聽一遍」的方式抓</button><button id="melReport" type="button"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg>回報不準</button><button id="melClose">關閉</button></div>
+  </div>
+  <div id="reportBox" class="float" hidden role="dialog" aria-label="問題回報">
+    <b><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg>問題回報</b>
+    <p class="small" id="reportSongTxt"></p>
+    <div class="repOpts" role="radiogroup" aria-label="問題類型">
+      <label class="repOpt"><input type="radio" name="repKind" value="lyrics" checked> <span>歌詞錯了或時間對不上</span></label>
+      <label class="repOpt"><input type="radio" name="repKind" value="melody"> <span>標準音不準</span></label>
+      <label class="repOpt"><input type="radio" name="repKind" value="bug"> <span>畫面、按鈕或播放異常</span></label>
+      <label class="repOpt"><input type="radio" name="repKind" value="other"> <span>其他建議</span></label>
+    </div>
+    <input id="reportNote" type="text" maxlength="200" placeholder="簡單說一下哪裡怪怪的（會自動附上目前歌曲與頁面）" aria-label="簡短說明">
+    <div class="row"><button id="reportSend" class="primary" type="button">送出回報</button><button id="reportCancel" type="button">取消</button></div>
+  </div>
+  <div id="editor" class="float" hidden>
+    <b>自己貼歌詞</b>
+    <p class="small">一行一句。作詞作曲、時間標記和網站的字會自動刪掉。沒有時間軸的歌詞，唱完停一下會換句。</p>
+    <textarea id="lyText"></textarea>
+    <div class="row"><button id="lyClip">從剪貼簿貼上</button><button class="primary" id="lySave">存起來</button><button id="lyCancel">取消</button></div>
+  </div>
+  <div id="rangeModal" hidden role="dialog" aria-modal="true" aria-label="30 秒測我的音域">
+    <div class="rmCard">
+      <div class="rmHead">
+        <span class="rmTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>30 秒測我的音域</span>
+        <button id="rangeClose" class="rmClose" type="button" title="關閉" aria-label="關閉">✕</button>
+      </div>
+      <div class="rmSteps" aria-label="測驗步驟">
+        <span id="rmStep1" class="rmStepChip on">1. 最低舒適音</span>
+        <span id="rmStep2" class="rmStepChip">2. 高音上限</span>
+        <span id="rmStep3" class="rmStepChip">3. 完成</span>
+      </div>
+      <div id="rmMicWarn" class="rmMicWarn" hidden>
+        <span id="rmMicWarnTxt">尚未開啟麥克風，請允許麥克風權限以偵測你的聲音。</span>
+        <button id="rmMicRetry" type="button">開啟麥克風</button>
+      </div>
+      <div id="rmActivePane">
+        <div id="rmGuide" class="rmGuide"></div>
+        <div id="rmLockedRow" class="rmLockedRow" hidden>
+          <span id="rmLockedTxt"></span>
+          <button id="rmBackStepBtn" type="button" style="min-height:28px;padding:2px 10px;font-size:12px;border-radius:999px">重測低音</button>
+        </div>
+        <div class="rmMeterCard" style="margin-top:10px">
+          <div id="rmRingWrap" class="rmRingWrap">
+            <svg class="rmRingSvg" viewBox="0 0 112 112" aria-hidden="true">
+              <circle class="rmRingBg" cx="56" cy="56" r="50"></circle>
+              <circle id="rmRingFg" class="rmRingFg" cx="56" cy="56" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+            </svg>
+            <span id="rmNote" class="rmNoteVal">–</span>
+          </div>
+          <div id="rmHoldTxt" class="rmHoldTxt">偵測中…發出聲音後穩住約 1 秒</div>
+          <div class="rmPitchTrack" aria-hidden="true">
+            <div id="rmPitchZone" class="rmPitchZone"></div>
+            <div id="rmPitchDot" class="rmPitchDot"></div>
+          </div>
+          <div class="rmScaleLbls" aria-hidden="true"><span>D2</span><span>C3</span><span>C4</span><span>C5</span><span>E6</span></div>
+        </div>
+        <div class="rmActs" style="margin-top:12px">
+          <button id="rmConfirmBtn" type="button" class="primary" disabled>確認這個低音</button>
+          <button id="rmRetryBtn" type="button">重測</button>
+        </div>
+      </div>
+      <div id="rmDonePane" hidden>
+        <div class="rmDoneCard">
+          <div style="font-size:13.5px;color:var(--muted)">你的流行歌舒適音域</div>
+          <div id="rmDoneRange" class="rmDoneRange">–</div>
+          <div id="rmDoneSub" class="rmDoneSub">已自動扣除 2 半音緩衝，幫你標出全站好唱／適中／偏難的歌</div>
+        </div>
+        <div class="rmActs" style="margin-top:12px">
+          <button id="rmDoneClose" type="button" class="primary">開始挑歌</button>
+          <button id="rmDoneAgain" type="button">重新測試</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="miniQueuePop" hidden role="dialog" aria-label="迷你待播歌單">
+    <div class="mqHead">
+      <div class="mqTabs" role="tablist">
+        <button type="button" class="mqTab on" data-mqt="queue" role="tab" aria-selected="true">待播</button>
+        <select id="mqPlSel" class="mqPlSel" aria-label="切換歌單分類" title="切換我的收藏或任意歌單分類"></select>
+        <button type="button" class="mqTab" data-mqt="recent" role="tab" aria-selected="false">最近</button>
+      </div>
+      <div class="mqHeadR">
+        <span id="mqCount"></span>
+        <button type="button" class="mqClose" id="mqCloseBtn" title="收起迷你歌單" aria-label="收起迷你歌單"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+    </div>
+    <div class="mqSearchBar">
+      <svg class="ico mqSearchIco" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="mqSearchInp" type="search" autocomplete="off" spellcheck="false" placeholder="搜尋任何歌或歌手，點擊即播或按 ＋ 插播…" aria-label="在迷你歌單搜尋歌曲">
+      <button type="button" id="mqSearchClr" class="mqSearchClr" hidden title="清除搜尋" aria-label="清除搜尋">✕</button>
+    </div>
+    <div class="mqBody" id="mqBody"></div>
+  </div>
+  <aside id="miniDock" hidden aria-label="迷你播放控制列">
+    <div id="miniProgBar" title="點擊或拖曳跳轉播放進度"><div id="miniProgFill"></div><span id="miniProgDot" aria-hidden="true"></span></div>
+    <div id="miniCtrl">
+      <button type="button" class="miniBtn" id="miniPrev" title="上一首" aria-label="上一首"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="2.4" height="14" rx="1"/><path d="M19 5.5v13L8.5 12z"/></svg></button>
+      <button type="button" class="miniBtn play" id="miniPlay" title="播放" aria-label="播放"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 8 5.2z"/></svg></button>
+      <button type="button" class="miniBtn" id="miniNext" title="下一首" aria-label="下一首"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="17.1" y="5" width="2.4" height="14" rx="1"/><path d="M5 5.5v13L15.5 12z"/></svg></button>
+      <button type="button" class="miniBtn miniRecBtn" id="miniRec" title="開始錄音（停留在目前畫面；再按一次結束並分析）" aria-label="開始錄音"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/></svg></button>
+      <button type="button" class="miniBtn" id="miniFav" title="收藏到我的收藏" aria-label="收藏"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.7-9.2-9.1C1.7 8.4 3.5 5 6.8 5c2 0 3.5 1 4.2 2.4.7-1.4 2.2-2.4 4.2-2.4 3.3 0 5.1 3.4 4 6.4-1.7 4.4-9.2 9.1-9.2 9.1z"/></svg></button>
+      <span id="miniTime" aria-label="播放時間"></span>
+    </div>
+    <div id="miniMid">
+      <button type="button" id="miniInfo" title="點一下向上滑出迷你歌單快速切歌">
+        <span id="miniDisc" aria-hidden="true"><img id="miniArt" alt="" hidden><span id="miniDiscHole"></span></span>
+        <span id="miniMeta">
+          <span id="miniSong">尚未播放</span>
+          <span id="miniSub"></span>
+        </span>
+      </button>
+      <button type="button" id="miniLyric" hidden title="點擊展開聽歌模式看完整歌詞" aria-label="目前歌詞">
+        <span id="miniLyCur"></span>
+        <span id="miniLyNext"></span>
+      </button>
+    </div>
+    <div id="miniRight">
+      <label id="miniVolWrap" title="音樂音量（滾輪上下可調）"><svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><input type="range" id="miniVol" min="0" max="100" value="80" aria-label="迷你播放器音量"></label>
+      <button type="button" class="miniBtn sec" id="miniRep" title="切換循環模式" aria-label="循環模式"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span class="miniRepOne" aria-hidden="true">1</span></button>
+      <button type="button" class="miniBtn sec" id="miniShuf" title="隨機播放" aria-label="隨機播放" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+      <button type="button" class="miniIcoBtn" id="miniQueueBtn" aria-expanded="false" aria-controls="miniQueuePop" title="展開／收起迷你待播歌單" aria-label="迷你歌單"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h12M4 16h8"/><path d="M18 14v5M15.5 16.5 18 14l2.5 2.5"/></svg></button>
+      <button type="button" class="miniIcoBtn miniTxtBtn" id="miniPinBtn" hidden aria-pressed="false" title="釘選：把迷你播放器固定在桌面最上層" aria-label="釘選到桌面"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span class="miTxt">釘選</span></button>
+      <button type="button" class="miniIcoBtn miniTxtBtn" id="miniPipBtn" hidden aria-pressed="false" title="懸浮歌詞：瀏覽器小視窗顯示歌詞" aria-label="懸浮歌詞"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="9" height="7" rx="1.5"/></svg><span class="miTxt">懸浮歌詞</span></button>
+      <button type="button" class="miniIcoBtn miniTxtBtn" id="miniDlBtn" hidden aria-pressed="false" title="透明歌詞：桌面透明字幕（Windows）" aria-label="透明歌詞"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" stroke-dasharray="3.5 2.5"/><path d="M7 10.5h10M8.5 14.5h7"/></svg><span class="miTxt">透明歌詞</span></button>
+      <button type="button" class="miniBtn miniTxtBtn" id="miniExpand" title="展開聽歌模式（黑膠＋大字歌詞）" aria-label="展開聽歌模式"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span class="miTxt">聽歌模式</span></button>
+    </div>
+  </aside>
+  <div id="toast" hidden role="status"></div>
+  <div id="micErr" hidden role="alert"></div>
+</div>
 
-  // ---------- 記住這台裝置（換網址免重新登入，2026-12-04）----------
-  // 練唱頁登入時勾「記住這台裝置」→ 小幫手發一張裝置權杖 → 練唱頁跳回這裡（網址 # 後面，不會送到任何伺服器）交給這頁存在
-  // 這個網站自己的 localStorage。之後不管通道網址怎麼換，這頁轉過去時把權杖放在 # 後面交給新網址的練唱頁，
-  // 練唱頁拿它換一張新的登入（權杖每用一次就換新，新的再跳回來這裡存）。
-  // 防偽：每次轉過去都帶一個一次性的 vr_n（只有這頁和那個分頁知道）；跳回來時 vr_n 對得上才收（擋別人用連結塞權杖給你）。
-  const K_TOK = 'vr-dev', K_PEND = 'vr-pend';
-  const TOK_RE = /^[A-Za-z0-9_-]{12,32}\.[A-Za-z0-9_-]{40,128}$/;
-  const N_RE = /^[A-Za-z0-9_-]{20,64}$/;
-  const PEND_MAX = 8, PEND_TTL = 12 * 3600 * 1000;
-  const store = {
-    get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
-    set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
-    del(k){ try { localStorage.removeItem(k); } catch(e){} },
-  };
-  function pendList(){
-    let a = [];
-    try { a = JSON.parse(store.get(K_PEND) || '[]'); } catch(e){}
-    const now = Date.now();
-    return (Array.isArray(a) ? a : []).filter(x => x && N_RE.test(String(x.n || '')) && now - (+x.t || 0) < PEND_TTL);
-  }
-  function newNonce(){
-    const b = new Uint8Array(18); crypto.getRandomValues(b);
-    const n = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const a = pendList(); a.push({n, t: Date.now()});
-    store.set(K_PEND, JSON.stringify(a.slice(-PEND_MAX)));
-    return n;
-  }
-  function takeNonce(n){             // 對得上 → 用掉（一次性）
-    if (!N_RE.test(String(n || ''))) return false;
-    const a = pendList(), i = a.findIndex(x => x.n === n);
-    if (i < 0) return false;
-    a.splice(i, 1); store.set(K_PEND, JSON.stringify(a));
-    return true;
-  }
-  function cleanNext(s){             // 回練唱頁要回到哪（只收「/」開頭的路徑；一律接在最新的通道網址後面，不會被帶去別的網站）
-    s = String(s || '');
-    return (s.length <= 400 && /^\/(?![\/\\])[^\s\\#]*$/.test(s)) ? s : '';
-  }
-  let next = '';
-  (function incoming(){            // 練唱頁跳回來：存新權杖／忘記權杖
-    const h = location.hash || '';
-    if (!/(^#|&)vr_n=/.test(h)) return;
-    const p = new URLSearchParams(h.slice(1));
-    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
-    if (!takeNonce(p.get('vr_n'))) return;          // 不是這頁發出去的 → 什麼都不做
-    const tok = p.get('vr_save');
-    if (tok && TOK_RE.test(tok)) store.set(K_TOK, tok);
-    else if (p.get('vr_forget') === '1') store.del(K_TOK);
-    next = cleanNext(p.get('vr_next'));
-  })();
-  function handoff(){              // 轉去練唱頁時放在 # 後面的東西
-    const q = new URLSearchParams();
-    q.set('vr_n', newNonce());
-    const tok = store.get(K_TOK);
-    if (tok && TOK_RE.test(tok)) q.set('vr_dev', tok);
-    return '#' + q.toString();
-  }
-
-  function parseUrlObj(obj){
-    if (!obj || typeof obj !== 'object') return null;
-    const raw = String(obj.url || '').trim().replace(/\/+$/, '');
-    if (!SAFE_RE.test(raw)) return null;
-    return { url: raw, updated: String(obj.updated || '') };
-  }
-
-  async function fetchLatest(){
-    // 1) GitHub Contents API：無 CDN 快取，伺服器推新網址後 1 秒內即時生效
-    try {
-      const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/url.json', {
-        cache: 'no-store',
-        headers: { 'Accept': 'application/vnd.github+json' }
-      });
-      if (r.ok){
-        const j = await r.json();
-        if (j && j.content){
-          const txt = atob(String(j.content).replace(/\s+/g, ''));
-          const hit = parseUrlObj(JSON.parse(txt));
-          if (hit) return hit;
-        }
-      }
-    } catch(e){}
-    // 2) 備援：raw.githubusercontent.com
-    try {
-      const r = await fetch('https://raw.githubusercontent.com/' + REPO + '/main/url.json?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok){
-        const hit = parseUrlObj(await r.json());
-        if (hit) return hit;
-      }
-    } catch(e){}
-    // 3) 最後備援：同源 url.json
-    try {
-      const r = await fetch('./url.json?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok){
-        const hit = parseUrlObj(await r.json());
-        if (hit) return hit;
-      }
-    } catch(e){}
-    return null;
-  }
-
-  async function run(){
-    $('spin').hidden = false;
-    $('acts').hidden = true;
-    $('msg').textContent = '正在取得最新伺服器位址…';
-    const info = await fetchLatest();
-    if (!info){
-      $('spin').hidden = true;
-      $('msg').textContent = '目前找不到有效的連線位址，請確認伺服器電腦已開機並開啟通道。';
-      $('goBtn').hidden = true;
-      $('acts').hidden = false;
-      return;
-    }
-    const base = info.url + (next || ('/' + (location.search || '')));
-    const target = base + handoff();
-    $('goBtn').href = base;                         // 按鈕不放權杖（長按複製連結也不會帶出去）
-    $('goBtn').onclick = e => { e.preventDefault(); location.replace(info.url + (next || ('/' + (location.search || ''))) + handoff()); };
-    $('goBtn').hidden = false;
-    if (info.updated){
-      $('meta').textContent = '上次同步：' + info.updated;
-      $('meta').hidden = false;
-    }
-    $('msg').textContent = '連線就緒，正在前往練唱頁…';
-    setTimeout(() => {
-      $('spin').hidden = true;
-      $('acts').hidden = false;
-    }, 1500);
-    location.replace(target);
-  }
-
-  $('retryBtn').onclick = () => run();
-  run();
-})();
-</script>
+<!-- ======== 多使用者（P3）：登入、選人、改暱稱密碼 ======== -->
+<div id="uGate" hidden role="dialog" aria-modal="true" aria-label="使用者"><div id="uBox"></div></div>
+<div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
+<script src="/static/js/01-auth-icons.js?v=67f3e48d"></script>
+<script src="/static/js/02-pitch-core.js?v=5dec6af8"></script>
+<script src="/static/js/03-player-lyrics.js?v=8cdf1712"></script>
+<script src="/static/js/04-take-review.js?v=3377f01c"></script>
+<script src="/static/js/05-melody-mix.js?v=7b7cd031"></script>
+<script src="/static/js/06-home-records.js?v=25e8c48b"></script>
+<script src="/static/js/07-teaching-boot.js?v=b25c3fe5"></script>
+<script src="/static/js/08-modes-bridge.js?v=b8c7c5e2"></script>
+<script src="/static/js/09-tour.js?v=f21f356a"></script>
+<script src="/static/js/10-guitar-chords.js?v=c933e290"></script>
 </body>
 </html>
