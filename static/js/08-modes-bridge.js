@@ -498,7 +498,7 @@ function syncPipLyrics(){
   if (ui.state === 'drill' && ktv.drill) show = ktv.drill.k;
   else if (ktv.hold != null) show = ktv.hold;
   else if (T && T.length && !ktv.solo && lt != null){
-    for (let j = 0; j < T.length; j++){ if (T[j] - 0.6 <= lt) show = j; else break; }
+    show = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(lt) : ktv.i;
   } else show = ktv.i;
 
   const songLabel = ktv.song ? (ktv.artist ? ktv.song + ' — ' + ktv.artist : ktv.song) : '尚未選擇歌曲';
@@ -1193,7 +1193,7 @@ function syncDesktopLyrics(force){
   if (ui.state === 'drill' && ktv.drill) show = ktv.drill.k;
   else if (ktv.hold != null) show = ktv.hold;
   else if (T && T.length && !ktv.solo && lt != null){
-    for (let j = 0; j < T.length; j++){ if (T[j] - 0.6 <= lt) show = j; else break; }
+    show = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(lt) : ktv.i;
   } else show = ktv.i;
   const song = ktv.song ? (ktv.artist ? ktv.song + ' — ' + ktv.artist : ktv.song) : '';
   const cur = !ktv.song && !L.length ? '等待網頁播放歌曲…' : !L.length ? '找不到歌詞' : show < 0 ? '前奏中，準備進唱…' : String(L[show] || '');
@@ -3766,9 +3766,7 @@ function tickListenMode(t, lt){
   const ltLy = (typeof ltNow === 'function' ? ltNow({ micLag: false, visualLead: true }) : null)
     ?? (lt != null ? (lt + 0.09) : null);
   if (ktv.times && ltLy != null){
-    const T = ktv.times;
-    let ns = -1;
-    for (let j = 0; j < T.length; j++){ if (T[j] - 0.6 <= ltLy) ns = j; else break; }
+    let ns = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(ltLy) : -1;
     const pin = ktv.pin;
     if (pin){
       if (!pin.settled) pin.settled = now;
@@ -4219,8 +4217,7 @@ function syncMiniDockLyric(cur){
       if (ui.state === 'drill' && ktv.drill) idx = ktv.drill.k;
       else if (ktv.hold != null) idx = ktv.hold;
       else {
-        const T = ktv.times;
-        for (let j = 0; j < T.length; j++){ if (T[j] - 0.6 <= tLy) idx = j; else break; }
+        idx = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(tLy) : -1;
       }
     } else if (ktv.lines.length){
       idx = ktv.i >= 0 ? ktv.i : 0;

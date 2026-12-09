@@ -2096,11 +2096,27 @@ function ktvTick(){
   }
   lyListFill(show, ltLy);
 }
-// 目前該亮哪一句（練唱頁與歌單頁左欄共用）：時間到前 0.6 秒換句；點句跳轉後 pin 住、單句試聽後 hold 住
+// 單一換句規則（聽歌／練唱／底列／子母小窗／桌面歌詞共用）：
+// 絕不在上一句最後一個字還沒唱完時就提早切走；兩句間有空檔時僅在開唱前 0.16 秒柔順切入（取代舊版硬扣 0.6 秒提早切字）。
+function lyActiveLineAt(lt){
+  const T = ktv.times;
+  if (!T || !T.length || lt == null) return -1;
+  let show = -1;
+  for (let j = 0; j < T.length; j++){
+    let sw = T[j] - 0.16;
+    if (j > 0){
+      const pe = lineEnd(j - 1);
+      if (isFinite(pe)) sw = Math.max(sw, Math.min(pe, T[j]));
+    }
+    if (sw <= lt) show = j;
+    else break;
+  }
+  return show;
+}
+// 目前該亮哪一句（練唱頁與歌單頁左欄共用）：點句跳轉後 pin 住、單句試聽後 hold 住
 function lyShowAt(lt, nowMs){
   const T = ktv.times; if (!T) return ktv.i;
-  let show = -1;
-  for (let j=0;j<T.length;j++){ if (T[j] - 0.6 <= lt) show = j; else break; }
+  let show = lyActiveLineAt(lt);
   const pin = ktv.pin;
   if (pin){ if (!pin.settled) pin.settled = nowMs; show = Math.max(show, pin.k); if (nowMs - pin.settled > 2200) ktv.pin = null; }
   if (ktv.hold != null) show = ktv.hold;   // after a one-line preview, stay on that line (released when playback really starts again)
