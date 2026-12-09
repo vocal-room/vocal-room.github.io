@@ -1,0 +1,823 @@
+/* =====================================================================
+ * VocalRoom 歌姬桌寵 — 零位移浮動看板娘／隨機亂入／爬 Logo＆黑膠 CD／5 人同台
+ * 嚴格隔離：所有節點皆直接掛載於 document.body（position: fixed），對 #app 0px 零影響
+ * ===================================================================== */
+
+/* ---------- 主看板娘容器（右下角預設，自動閃避 #miniDock） ---------- */
+#mcRoot{
+  --mc-accent:#b8a4ff;
+  --mc-glow:rgba(184,164,255,.32);
+  --mc-beat-ms:600ms;
+  --mc-h:132px;
+  position:fixed;
+  right:18px;
+  bottom:18px;
+  z-index:60;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
+  transition:bottom .24s cubic-bezier(.22,1,.36,1),opacity .22s ease;
+  font-family:var(--font);
+}
+#mcRoot[hidden]{display:none !important}
+body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
+#mcRoot.mc-dragging{transition:none !important}
+#mcRoot.mc-dragging .mcStage{cursor:grabbing;transform:scale(1.04) translateY(-4px)}
+
+/* 舞台區（單人或 5 人同台） */
+.mcStage{
+  position:relative;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  gap:2px;
+  pointer-events:auto;
+  cursor:grab;
+  transition:transform .18s ease;
+}
+
+/* 單一歌姬卡片 */
+.mcUnit{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  height:var(--mc-h);
+  min-width:calc(var(--mc-h) * .72);
+  pointer-events:auto;
+  transform-origin:50% 94%;
+  will-change:transform;
+}
+.mcAura{
+  position:absolute;
+  bottom:4px;
+  left:50%;
+  width:68%;
+  height:20px;
+  transform:translateX(-50%);
+  border-radius:999px;
+  background:radial-gradient(ellipse at center,var(--mc-glow) 0%,transparent 72%);
+  filter:blur(6px);
+  opacity:.72;
+  pointer-events:none;
+  transition:opacity .25s ease,transform .25s ease;
+}
+.mcSprite{
+  display:block;
+  height:var(--mc-h);
+  width:auto;
+  max-width:calc(var(--mc-h) * 1.05);
+  object-fit:contain;
+  pointer-events:none;
+  -webkit-user-drag:none;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.58));
+  transform-origin:50% 95%;
+  transition:opacity .18s ease,filter .22s ease;
+}
+.mcSprite.mc-swap{animation:mcSwapPop .28s cubic-bezier(.22,1,.36,1)}
+.mcFallback{
+  display:none;
+  align-items:center;
+  justify-content:center;
+  width:64px;
+  height:64px;
+  border-radius:999px;
+  background:var(--pop-bg);
+  border:1px solid var(--mc-accent);
+  color:var(--fg);
+  font-size:15px;
+  font-weight:700;
+  box-shadow:var(--shadow-sm);
+}
+.mcUnit.mc-img-err .mcSprite{display:none}
+.mcUnit.mc-img-err .mcFallback{display:flex}
+
+/* 臉紅光暈（摸頭／互動時） */
+.mcBlush{
+  position:absolute;
+  inset:18% 12% 28% 12%;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(255,142,188,.34) 0%,transparent 68%);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .22s ease;
+}
+.mcUnit.mc-blush .mcBlush{opacity:1}
+
+/* 表情貼紙角標（happy / shock / sleep） */
+.mcRx{
+  position:absolute;
+  top:-10px;
+  right:-10px;
+  width:42px;
+  height:42px;
+  border-radius:999px;
+  background:var(--pop-bg);
+  border:1px solid var(--line2);
+  box-shadow:var(--shadow-sm);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  pointer-events:none;
+  opacity:0;
+  transform:scale(.5) translateY(6px);
+  transition:opacity .18s ease,transform .22s cubic-bezier(.22,1,.36,1);
+  z-index:4;
+}
+.mcRx.show{opacity:1;transform:scale(1) translateY(0)}
+.mcRx img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:50% 24%;
+  display:block;
+}
+.mcRxTxt{
+  font-size:13px;
+  font-weight:700;
+  color:var(--mc-accent);
+  letter-spacing:.02em;
+}
+
+/* 語音小氣泡（主看板娘） */
+.mcBubble{
+  position:absolute;
+  bottom:calc(100% + 6px);
+  right:4px;
+  max-width:176px;
+  padding:5px 10px;
+  border-radius:11px 11px 3px 11px;
+  background:var(--pop-bg);
+  border:1px solid var(--line2);
+  backdrop-filter:var(--blur-subtle);
+  -webkit-backdrop-filter:var(--blur-subtle);
+  color:var(--fg);
+  font-size:12px;
+  line-height:1.35;
+  white-space:nowrap;
+  box-shadow:var(--shadow-sm);
+  pointer-events:none;
+  opacity:0;
+  transform:translateY(6px) scale(.94);
+  transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);
+  z-index:6;
+}
+.mcBubble.show{opacity:1;transform:translateY(0) scale(1)}
+
+/* 懸停小控制膠囊（齒輪＋縮小，低存在感不搶戲） */
+.mcBar{
+  position:absolute;
+  top:-6px;
+  left:-6px;
+  display:flex;
+  align-items:center;
+  gap:4px;
+  opacity:0;
+  transform:translateY(4px);
+  transition:opacity .16s ease,transform .16s ease;
+  pointer-events:none;
+  z-index:7;
+}
+#mcRoot:hover .mcBar,
+#mcRoot:focus-within .mcBar,
+#mcRoot.mc-pop-open .mcBar,
+#mcRoot.mc-touch-bar .mcBar{
+  opacity:1;
+  transform:translateY(0);
+  pointer-events:auto;
+}
+.mcToolBtn{
+  width:24px;
+  height:24px;
+  padding:0;
+  border-radius:999px;
+  border:1px solid var(--line2);
+  background:var(--pop-bg);
+  color:var(--muted);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  box-shadow:var(--shadow-sm);
+  backdrop-filter:var(--blur-subtle);
+  -webkit-backdrop-filter:var(--blur-subtle);
+  transition:color .14s ease,border-color .14s ease,background .14s ease;
+}
+.mcToolBtn:hover{color:var(--fg);border-color:var(--mc-accent);background:var(--panel2)}
+.mcToolBtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 飄浮音符／愛心／星光粒子（純 GPU transform + opacity） */
+.mcFxLayer{
+  position:absolute;
+  inset:-24px -16px 0 -16px;
+  pointer-events:none;
+  overflow:visible;
+  z-index:5;
+}
+.mcPt{
+  position:absolute;
+  left:50%;
+  bottom:58%;
+  font-size:13px;
+  line-height:1;
+  color:var(--mc-accent);
+  text-shadow:0 0 8px var(--mc-glow);
+  pointer-events:none;
+  will-change:transform,opacity;
+  animation:mcFloatUp 1.35s cubic-bezier(.2,.7,.3,1) forwards;
+}
+.mcPt.heart{color:#ff8fb8;text-shadow:0 0 8px rgba(255,143,184,.55)}
+.mcPt.star{color:#ffe08a;text-shadow:0 0 10px rgba(255,224,138,.6)}
+.mcPt.zzz{color:var(--muted);font-size:11px;font-weight:700;animation-duration:2.1s}
+
+/* ---------- 節奏律動與狀態動畫（零 JS RAF、純 CSS 合成層） ---------- */
+#mcRoot.mc-idle .mcUnit{
+  animation:mcBreathe 3.4s ease-in-out infinite;
+}
+#mcRoot.mc-play .mcUnit{
+  animation:mcBeatBounce var(--mc-beat-ms) cubic-bezier(.32,.04,.24,1) infinite;
+}
+#mcRoot.mc-play.mc-high .mcUnit{
+  animation:mcHighJump calc(var(--mc-beat-ms) * .85) cubic-bezier(.28,.04,.22,1) infinite;
+}
+#mcRoot.mc-play.mc-high .mcAura{
+  opacity:1;
+  transform:translateX(-50%) scale(1.22);
+}
+#mcRoot.mc-sleep .mcUnit{
+  animation:mcSleepBreathe 4.6s ease-in-out infinite;
+}
+#mcRoot.mc-sleep .mcSprite{
+  filter:drop-shadow(0 5px 10px rgba(0,0,0,.5)) brightness(.92);
+}
+.mcUnit.mc-pet{
+  animation:mcPetBounce .46s cubic-bezier(.22,1,.36,1) !important;
+}
+
+/* ---------- 5 人迷你演唱會模式 ---------- */
+#mcRoot.mc-squad{
+  --mc-h:104px;
+  max-width:calc(100vw - 24px);
+}
+#mcRoot.mc-squad .mcStage{
+  gap:0;
+  padding:4px 8px 2px;
+  border-radius:16px;
+  background:radial-gradient(ellipse at 50% 100%,rgba(124,155,255,.14) 0%,transparent 72%);
+}
+#mcRoot.mc-squad .mcUnit{
+  min-width:58px;
+  margin:0 -6px;
+}
+#mcRoot.mc-squad .mcUnit[data-slot="0"],
+#mcRoot.mc-squad .mcUnit[data-slot="4"]{
+  height:84px;
+  z-index:1;
+}
+#mcRoot.mc-squad .mcUnit[data-slot="0"] .mcSprite,
+#mcRoot.mc-squad .mcUnit[data-slot="4"] .mcSprite{height:84px}
+#mcRoot.mc-squad .mcUnit[data-slot="1"],
+#mcRoot.mc-squad .mcUnit[data-slot="3"]{
+  height:94px;
+  z-index:2;
+}
+#mcRoot.mc-squad .mcUnit[data-slot="1"] .mcSprite,
+#mcRoot.mc-squad .mcUnit[data-slot="3"] .mcSprite{height:94px}
+#mcRoot.mc-squad .mcUnit[data-slot="2"]{
+  height:110px;
+  z-index:3;
+}
+#mcRoot.mc-squad .mcUnit[data-slot="2"] .mcSprite{height:110px}
+#mcRoot.mc-squad.mc-play .mcUnit[data-slot="0"]{animation-delay:0ms}
+#mcRoot.mc-squad.mc-play .mcUnit[data-slot="1"]{animation-delay:110ms}
+#mcRoot.mc-squad.mc-play .mcUnit[data-slot="2"]{animation-delay:220ms}
+#mcRoot.mc-squad.mc-play .mcUnit[data-slot="3"]{animation-delay:330ms}
+#mcRoot.mc-squad.mc-play .mcUnit[data-slot="4"]{animation-delay:440ms}
+#mcRoot.mc-squad .mcUnit:hover{z-index:5}
+
+/* ---------- 縮小收起迷你頭像鈕 ---------- */
+#mcMiniFab{
+  --mc-accent:#b8a4ff;
+  position:fixed;
+  right:16px;
+  bottom:16px;
+  z-index:60;
+  width:40px;
+  height:40px;
+  padding:0;
+  border-radius:999px;
+  border:1px solid var(--line2);
+  background:var(--pop-bg);
+  box-shadow:var(--shadow-md);
+  backdrop-filter:var(--blur-subtle);
+  -webkit-backdrop-filter:var(--blur-subtle);
+  overflow:hidden;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transition:bottom .24s cubic-bezier(.22,1,.36,1),border-color .16s ease,transform .16s ease;
+}
+#mcMiniFab[hidden]{display:none !important}
+body.hasMiniDock #mcMiniFab{bottom:86px}
+#mcMiniFab:hover{border-color:var(--mc-accent);transform:scale(1.08)}
+#mcMiniFab img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;pointer-events:none}
+#mcMiniFab .mcFabDot{
+  position:absolute;
+  right:2px;
+  bottom:2px;
+  width:8px;
+  height:8px;
+  border-radius:999px;
+  background:var(--mc-accent);
+  border:1.5px solid var(--bg);
+}
+
+/* ---------- 隨機夥伴偷偷亂入（#mcCameo） ---------- */
+#mcCameo{
+  --mc-accent:#7ca8ff;
+  --mc-glow:rgba(124,168,255,.35);
+  position:fixed;
+  z-index:64;
+  display:flex;
+  align-items:flex-end;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+  opacity:0;
+  transition:transform .52s cubic-bezier(.22,1,.36,1),opacity .32s ease;
+}
+#mcCameo[hidden]{display:none !important}
+#mcCameo .mcCameoBody{
+  position:relative;
+  pointer-events:auto;
+  cursor:pointer;
+  transform-origin:50% 90%;
+}
+#mcCameo .mcCameoImg{
+  display:block;
+  height:96px;
+  width:auto;
+  object-fit:contain;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));
+  pointer-events:none;
+  -webkit-user-drag:none;
+}
+#mcCameo .mcCameoBub{
+  position:absolute;
+  bottom:calc(100% + 4px);
+  left:50%;
+  transform:translateX(-50%);
+  padding:4px 9px;
+  border-radius:10px;
+  background:var(--pop-bg);
+  border:1px solid var(--line2);
+  backdrop-filter:var(--blur-subtle);
+  -webkit-backdrop-filter:var(--blur-subtle);
+  color:var(--fg);
+  font-size:11.5px;
+  line-height:1.3;
+  white-space:nowrap;
+  box-shadow:var(--shadow-sm);
+  pointer-events:none;
+}
+#mcCameo.mc-left-peek{
+  left:-6px;
+  top:50%;
+  transform:translate3d(-110%,-50%,0) rotate(14deg);
+}
+#mcCameo.mc-left-peek.show{
+  opacity:1;
+  transform:translate3d(0,-50%,0) rotate(14deg);
+}
+#mcCameo.mc-left-peek .mcCameoBub{
+  left:76%;
+  transform:rotate(-14deg);
+}
+#mcCameo.mc-tr-peek{
+  right:-12px;
+  top:64px;
+  transform:translate3d(110%,0,0) rotate(-14deg);
+}
+#mcCameo.mc-tr-peek.show{
+  opacity:1;
+  transform:translate3d(0,0,0) rotate(-14deg);
+}
+#mcCameo.mc-tr-peek .mcCameoBub{
+  left:auto;
+  right:62%;
+  transform:rotate(14deg);
+}
+#mcCameo.mc-buddy-slide{
+  transform:translate3d(32px,14px,0) scale(.86);
+}
+#mcCameo.mc-buddy-slide.show{
+  opacity:1;
+  transform:translate3d(0,0,0) scale(1);
+}
+#mcCameo.mc-blush .mcCameoBody{animation:mcPetBounce .42s cubic-bezier(.22,1,.36,1)}
+#mcCameo.mc-blush .mcCameoImg{filter:drop-shadow(0 0 12px rgba(255,142,188,.55))}
+
+/* ---------- 爬上 Logo / 黑膠 CD 坐著搖擺彩蛋（#mcLogoPerch） ---------- */
+#mcLogoPerch{
+  --mc-accent:#7ca8ff;
+  --mc-glow:rgba(124,168,255,.35);
+  --mc-beat-ms:600ms;
+  position:fixed;
+  z-index:62;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+  will-change:transform,opacity;
+}
+#mcLogoPerch[hidden]{display:none !important}
+#mcLogoPerch .mcPerchWrap{
+  position:relative;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  pointer-events:auto;
+  cursor:pointer;
+  transform-origin:50% 92%;
+  will-change:transform,opacity;
+}
+#mcLogoPerch .mcPerchImg{
+  display:block;
+  height:60px;
+  width:auto;
+  object-fit:contain;
+  pointer-events:none;
+  -webkit-user-drag:none;
+  filter:drop-shadow(0 5px 10px rgba(0,0,0,.62));
+}
+#mcLogoPerch.mc-perch-cd .mcPerchImg{
+  height:70px;
+}
+#mcLogoPerch .mcPerchBub{
+  position:absolute;
+  top:2px;
+  left:calc(100% + 4px);
+  padding:4px 8px;
+  border-radius:10px 10px 10px 3px;
+  background:var(--pop-bg);
+  border:1px solid var(--line2);
+  backdrop-filter:var(--blur-subtle);
+  -webkit-backdrop-filter:var(--blur-subtle);
+  color:var(--fg);
+  font-size:11px;
+  line-height:1.3;
+  white-space:nowrap;
+  box-shadow:var(--shadow-sm);
+  pointer-events:none;
+  opacity:0;
+  transform:translateX(-4px) scale(.94);
+  transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);
+}
+#mcLogoPerch .mcPerchBub.show{
+  opacity:1;
+  transform:translateX(0) scale(1);
+}
+#mcLogoPerch.mc-perch-cd .mcPerchBub{
+  top:-24px;
+  left:50%;
+  transform:translate(-50%,4px) scale(.94);
+  border-radius:10px;
+}
+#mcLogoPerch.mc-perch-cd .mcPerchBub.show{
+  transform:translate(-50%,0) scale(1);
+}
+#mcLogoPerch.mc-climbing-logo .mcPerchWrap{
+  animation:mcClimbUp 1.15s cubic-bezier(.24,.8,.28,1) forwards;
+}
+#mcLogoPerch.mc-climbing-cd .mcPerchWrap{
+  animation:mcClimbSide 1.25s cubic-bezier(.24,.8,.28,1) forwards;
+}
+#mcLogoPerch.mc-swaying .mcPerchWrap{
+  animation:mcPerchSway 2.6s ease-in-out infinite;
+}
+#mcLogoPerch.mc-swaying.mc-perch-playing .mcPerchWrap{
+  animation:mcPerchSwayBeat calc(var(--mc-beat-ms) * 2) ease-in-out infinite;
+}
+#mcLogoPerch.mc-perch-pet .mcPerchWrap{
+  animation:mcPetBounce .44s cubic-bezier(.22,1,.36,1) !important;
+}
+#mcLogoPerch.mc-perch-pet .mcPerchImg{
+  filter:drop-shadow(0 0 12px rgba(255,142,188,.6));
+}
+#mcLogoPerch.mc-hopping-off .mcPerchWrap{
+  animation:mcHopOff .42s cubic-bezier(.32,0,.67,0) forwards !important;
+}
+
+/* ---------- 質感極簡黑控制彈窗（#mcPop） ---------- */
+#mcPop{
+  --mc-accent:#b8a4ff;
+  position:fixed;
+  z-index:118;
+  width:274px;
+  max-width:calc(100vw - 20px);
+  max-height:calc(100dvh - 36px);
+  overflow-y:auto;
+  scrollbar-gutter:stable;
+  padding:12px;
+  border-radius:14px;
+  background:var(--pop-bg);
+  border:1px solid var(--line2);
+  backdrop-filter:var(--blur-panel);
+  -webkit-backdrop-filter:var(--blur-panel);
+  box-shadow:var(--shadow-lg);
+  color:var(--fg);
+  font-size:12.5px;
+  line-height:1.4;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+#mcPop[hidden]{display:none !important}
+.mcPopHead{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--line);
+}
+.mcPopTitleWrap{min-width:0;display:flex;flex-direction:column;gap:1px}
+.mcPopTitle{font-size:13.5px;font-weight:700;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcPopSub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcPopClose{
+  width:24px;
+  height:24px;
+  padding:0;
+  border-radius:7px;
+  border:1px solid transparent;
+  background:transparent;
+  color:var(--muted);
+  font-size:13px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+}
+.mcPopClose:hover{color:var(--fg);background:var(--surface-hover);border-color:transparent}
+
+.mcSec{display:flex;flex-direction:column;gap:6px}
+.mcSecHead{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  font-size:11.5px;
+  color:var(--muted);
+}
+
+/* 輪班／5 人同台 兩顆切換鈕（遵循零抖動紅線：.on 不改字重與邊框寬度） */
+.mcModeRow{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mcPill{
+  padding:5px 8px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--muted);
+  font-size:12px;
+  font-weight:500;
+  line-height:1.25;
+  text-align:center;
+  cursor:pointer;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  transition:background .14s ease,color .14s ease,border-color .14s ease;
+}
+.mcPill:hover{background:var(--surface-hover);color:var(--fg);border-color:var(--line2)}
+.mcPill.on{
+  background:var(--accent-bg);
+  color:var(--accent-fg);
+  border-color:var(--accent-line);
+}
+
+/* 5 位成員頭像列 */
+.mcRoster{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:5px;
+}
+.mcMemBtn{
+  padding:4px 2px 5px;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  cursor:pointer;
+  position:relative;
+  transition:background .14s ease,border-color .14s ease;
+}
+.mcMemBtn:hover{background:var(--surface-hover);border-color:var(--line2)}
+.mcMemBtn.on{
+  background:var(--accent-bg);
+  border-color:var(--accent-line);
+}
+.mcMemAva{
+  width:34px;
+  height:34px;
+  border-radius:999px;
+  overflow:hidden;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:11px;
+  color:var(--muted);
+}
+.mcMemAva img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
+.mcMemName{font-size:11px;color:var(--muted);line-height:1.1;font-weight:500}
+.mcMemBtn.on .mcMemName{color:var(--fg)}
+.mcDutyDot{
+  position:absolute;
+  top:3px;
+  right:3px;
+  width:6px;
+  height:6px;
+  border-radius:999px;
+  background:var(--good);
+  box-shadow:0 0 6px rgba(60,201,133,.6);
+}
+
+/* 髮型／服裝選擇膠囊 */
+.mcLookGrid{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.mcLookBtn{
+  padding:4px 8px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--muted);
+  font-size:11.5px;
+  font-weight:500;
+  cursor:pointer;
+  transition:background .14s ease,color .14s ease,border-color .14s ease;
+}
+.mcLookBtn:hover{background:var(--surface-hover);color:var(--fg);border-color:var(--line2)}
+.mcLookBtn.on{
+  background:var(--accent-bg);
+  color:var(--accent-fg);
+  border-color:var(--accent-line);
+}
+
+/* 互動彩蛋區 */
+.mcToggleRow{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:4px 2px;
+  cursor:pointer;
+  color:var(--fg);
+  font-size:12px;
+}
+.mcToggleRow input{accent-color:var(--accent);cursor:pointer;margin:0}
+.mcActRow{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+
+/* 底部收合／重置列 */
+.mcFootRow{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  padding-top:8px;
+  border-top:1px solid var(--line);
+}
+.mcFootRow button{
+  flex:1 1 0;
+  padding:5px 6px;
+  border-radius:8px;
+  font-size:11.5px;
+  color:var(--muted);
+  background:var(--surface);
+  border:1px solid var(--line);
+}
+.mcFootRow button:hover{color:var(--fg);background:var(--surface-hover);border-color:var(--line2)}
+
+/* ---------- Keyframes（全 GPU transform / opacity） ---------- */
+@keyframes mcBreathe{
+  0%,100%{transform:translate3d(0,0,0) scale(1,1)}
+  50%{transform:translate3d(0,-3px,0) scale(.99,1.015)}
+}
+@keyframes mcSleepBreathe{
+  0%,100%{transform:translate3d(0,1px,0) scale(1.01,.985)}
+  50%{transform:translate3d(0,-1px,0) scale(.99,1.01)}
+}
+@keyframes mcBeatBounce{
+  0%,100%{transform:translate3d(0,0,0) scale(1,1) rotate(0deg)}
+  28%{transform:translate3d(0,-8px,0) scale(.96,1.045) rotate(-1.8deg)}
+  56%{transform:translate3d(0,1px,0) scale(1.04,.955) rotate(.8deg)}
+  80%{transform:translate3d(0,-4px,0) scale(.985,1.02) rotate(1.4deg)}
+}
+@keyframes mcHighJump{
+  0%,100%{transform:translate3d(0,0,0) scale(1,1) rotate(0deg)}
+  34%{transform:translate3d(0,-16px,0) scale(.94,1.07) rotate(-3deg)}
+  62%{transform:translate3d(0,2px,0) scale(1.07,.92) rotate(2deg)}
+  82%{transform:translate3d(0,-6px,0) scale(.98,1.03) rotate(-1deg)}
+}
+@keyframes mcPetBounce{
+  0%{transform:translate3d(0,0,0) scale(1,1)}
+  25%{transform:translate3d(0,-12px,0) scale(.92,1.09) rotate(-3deg)}
+  55%{transform:translate3d(0,2px,0) scale(1.09,.9) rotate(2deg)}
+  78%{transform:translate3d(0,-5px,0) scale(.97,1.04) rotate(-1deg)}
+  100%{transform:translate3d(0,0,0) scale(1,1)}
+}
+@keyframes mcSwapPop{
+  0%{opacity:.55;transform:scale(.92) translateY(4px)}
+  65%{opacity:1;transform:scale(1.04) translateY(-2px)}
+  100%{opacity:1;transform:scale(1) translateY(0)}
+}
+@keyframes mcFloatUp{
+  0%{opacity:0;transform:translate3d(var(--mc-dx,0px),6px,0) scale(.65)}
+  18%{opacity:1;transform:translate3d(var(--mc-dx,0px),-8px,0) scale(1.05)}
+  100%{opacity:0;transform:translate3d(calc(var(--mc-dx,0px) * 1.6),-46px,0) scale(.85)}
+}
+/* 爬上 Logo：左右扭身向上爬 → 小跳翻上 → 軟彈落地 */
+@keyframes mcClimbUp{
+  0%{opacity:0;transform:translate3d(0,48px,0) rotate(-10deg) scale(.86,.94)}
+  18%{opacity:1;transform:translate3d(-5px,34px,0) rotate(11deg) scale(.94,1.06)}
+  38%{opacity:1;transform:translate3d(5px,20px,0) rotate(-11deg) scale(1.04,.94)}
+  58%{opacity:1;transform:translate3d(-4px,7px,0) rotate(9deg) scale(.95,1.06)}
+  76%{opacity:1;transform:translate3d(0,-11px,0) rotate(-3deg) scale(.93,1.08)}
+  90%{opacity:1;transform:translate3d(0,2px,0) rotate(2deg) scale(1.10,.88)}
+  100%{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1,1)}
+}
+/* 爬上黑膠 CD / 專輯封面側邊：抱著側緣左右爬上去 → 跳上頂緣坐好 */
+@keyframes mcClimbSide{
+  0%{opacity:0;transform:translate3d(36px,72px,0) rotate(-14deg) scale(.84,.94)}
+  18%{opacity:1;transform:translate3d(34px,52px,0) rotate(11deg) scale(.95,1.05)}
+  36%{opacity:1;transform:translate3d(30px,34px,0) rotate(-11deg) scale(1.04,.94)}
+  54%{opacity:1;transform:translate3d(24px,15px,0) rotate(10deg) scale(.94,1.06)}
+  70%{opacity:1;transform:translate3d(12px,-2px,0) rotate(-8deg) scale(.95,1.07)}
+  82%{opacity:1;transform:translate3d(2px,-15px,0) rotate(4deg) scale(.93,1.09)}
+  92%{opacity:1;transform:translate3d(0,3px,0) rotate(-2deg) scale(1.10,.88)}
+  100%{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1,1)}
+}
+/* 坐穩搖擺（待機與跟拍 BPM 兩種節奏） */
+@keyframes mcPerchSway{
+  0%,100%{transform:translate3d(0,0,0) rotate(-3deg)}
+  50%{transform:translate3d(0,-2px,0) rotate(3deg)}
+}
+@keyframes mcPerchSwayBeat{
+  0%,100%{transform:translate3d(0,0,0) rotate(-4.5deg) scale(1,1)}
+  25%{transform:translate3d(0,-4px,0) rotate(0deg) scale(.98,1.03)}
+  50%{transform:translate3d(0,0,0) rotate(4.5deg) scale(1.02,.98)}
+  75%{transform:translate3d(0,-4px,0) rotate(0deg) scale(.98,1.03)}
+}
+/* 俏皮跳下退場 */
+@keyframes mcHopOff{
+  0%{opacity:1;transform:translate3d(0,0,0) scale(1,1)}
+  32%{opacity:1;transform:translate3d(6px,-14px,0) rotate(8deg) scale(.94,1.08)}
+  100%{opacity:0;transform:translate3d(20px,42px,0) rotate(22deg) scale(.84,.9)}
+}
+
+/* ---------- 行動裝置響應式（不擋歌詞與播放列） ---------- */
+@media (max-width:700px){
+  #mcRoot{
+    --mc-h:98px;
+    right:10px;
+    bottom:14px;
+  }
+  body.hasMiniDock #mcRoot:not(.mc-custom-pos){bottom:88px}
+  #mcRoot.mc-squad{--mc-h:72px}
+  #mcRoot.mc-squad .mcUnit{min-width:44px;margin:0 -7px}
+  #mcRoot.mc-squad .mcUnit[data-slot="0"],
+  #mcRoot.mc-squad .mcUnit[data-slot="4"]{height:60px}
+  #mcRoot.mc-squad .mcUnit[data-slot="0"] .mcSprite,
+  #mcRoot.mc-squad .mcUnit[data-slot="4"] .mcSprite{height:60px}
+  #mcRoot.mc-squad .mcUnit[data-slot="1"],
+  #mcRoot.mc-squad .mcUnit[data-slot="3"]{height:68px}
+  #mcRoot.mc-squad .mcUnit[data-slot="1"] .mcSprite,
+  #mcRoot.mc-squad .mcUnit[data-slot="3"] .mcSprite{height:68px}
+  #mcRoot.mc-squad .mcUnit[data-slot="2"]{height:78px}
+  #mcRoot.mc-squad .mcUnit[data-slot="2"] .mcSprite{height:78px}
+  #mcCameo .mcCameoImg{height:78px}
+  #mcLogoPerch .mcPerchImg{height:50px}
+  #mcLogoPerch.mc-perch-cd .mcPerchImg{height:58px}
+  .mcBubble{font-size:11px;padding:4px 8px;max-width:148px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  #mcRoot.mc-idle .mcUnit,
+  #mcRoot.mc-play .mcUnit,
+  #mcRoot.mc-play.mc-high .mcUnit,
+  #mcRoot.mc-sleep .mcUnit,
+  #mcLogoPerch.mc-swaying .mcPerchWrap{
+    animation:none !important;
+  }
+}
