@@ -1,0 +1,60 @@
+# VocalRoom 3D VRM Mascot Runtime & Sample Models — Attribution & Licenses
+
+All files in `static/vendor/vrm/` are self-hosted locally so VocalRoom runs 100% offline
+and on GitHub Pages (`https://vocal-room.github.io/`) under strict `script-src 'self'` CSP
+with zero external CDN dependencies.
+
+---
+
+## 1. JavaScript ES Module Runtime (MIT License)
+
+### Three.js v0.186.0
+- Files:
+  - `three.core.min.js` (415,816 B, sha256: `f3556fb8c9aff8fc`)
+  - `three.module.min.js` (392,839 B, sha256: `f815490fbe3cd5f9`)
+  - `GLTFLoader.js` (117,572 B, sha256: `5c239160dd949593`)
+  - `BufferGeometryUtils.js` (37,728 B, sha256: `03b30772eae1a934`)
+  - `SkeletonUtils.js` (11,551 B, sha256: `d5fc069c345d2eb9`)
+- Upstream: https://github.com/mrdoob/three.js (npm `three@0.186.0` via jsDelivr)
+- Copyright: (c) 2010-2026 three.js authors
+- License: MIT License (https://github.com/mrdoob/three.js/blob/dev/LICENSE)
+- Local modification: Bare/relative module import specifiers rewritten to `./three.module.min.js`,
+  `./three.core.min.js`, `./BufferGeometryUtils.js`, and `./SkeletonUtils.js` so native browser
+  ES Modules work without an importmap or external network requests.
+
+### @pixiv/three-vrm v3.6.1
+- File:
+  - `three-vrm.module.min.js` (165,078 B, sha256: `efaf11aa4adb52e8`)
+- Upstream: https://github.com/pixiv/three-vrm (npm `@pixiv/three-vrm@3.6.1` via jsDelivr)
+- Copyright: (c) 2019-2026 pixiv Inc.
+- License: MIT License (https://github.com/pixiv/three-vrm/blob/release/LICENSE)
+- Local modification: Bare `'three'` import specifiers rewritten to `'./three.module.min.js'`.
+
+---
+
+## 2. Bundled 3D Anime `.vrm` Sample Models
+
+### 2.1 `VRM1_Constraint_Twist_Sample.vrm` (Default Model — VRM 1.0)
+- File size: 10,776,032 B (10.28 MB), sha256: `12c2b97e95e70078`
+- Upstream: https://github.com/vrm-c/vrm-specification/tree/master/samples/VRM1_Constraint_Twist_Sample
+  (also distributed in `pixiv/three-vrm/packages/three-vrm/examples/models/`)
+- Author / Copyright: (c) 2022 pixiv Inc.
+- License: VRM Public License 1.0 (https://vrm.dev/licenses/1.0/)
+- Verified embedded `VRMC_vrm.meta` permissions:
+  - `avatarPermission`: `"everyone"`
+  - `commercialUsage`: `"corporation"`
+  - `allowRedistribution`: `true`
+  - `modification`: `"allowModificationRedistribution"`
+  - `creditNotation`: `"unnecessary"` (credited here regardless)
+
+### 2.2 `Victoria_Rubin.vrm` (Optional Idol Model — VRM 0.x, CC0 Public Domain)
+- File size: 15,479,480 B (14.76 MB), sha256: `b1372131bdbf233f`
+- Character: Victoria Rubin (`AvatarSample_G`, official VRoid Studio legacy/beta sample model by pixiv Inc.)
+- Upstream mirror: https://github.com/madjin/vrm-samples/blob/master/vroid/beta/Victoria_Rubin.vrm
+- Official VRoid FAQ confirmation: https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use-
+- License: CC0 1.0 Universal (Public Domain Dedication — https://creativecommons.org/publicdomain/zero/1.0/)
+- Verified embedded `VRM.meta` permissions:
+  - `title`: `"Victoria Rubin"`
+  - `licenseName`: `"CC0"`
+  - `allowedUserName`: `"Everyone"`
+  - `commercialUssageName`: `"Allow"`
