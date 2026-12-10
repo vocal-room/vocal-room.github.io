@@ -845,7 +845,7 @@ function lyricClockTime(rawT, opts){
   if (t == null || !isFinite(t)) return null;
   const off = (typeof ktv !== 'undefined' && ktv && isFinite(ktv.offset)) ? ktv.offset : 0;
   const lag = (opts && opts.micLag && typeof ui !== 'undefined' && ui && isFinite(ui.lat)) ? ui.lat : 0;
-  const lead = (opts && opts.visualLead && !opts.micLag) ? 0.09 : 0;
+  const lead = 0;
   return t - off - lag + lead;
 }
 function isStemClockActive(){
@@ -860,8 +860,8 @@ function resetSmoothClock(t, nowMs){
   const v = t == null ? null : t;
   const r = (ktv.rate && isFinite(ktv.rate)) ? ktv.rate : 1;
   const playing = !!(ktv.playing && !ktv.paused);
-  // 透過 YouTube IFrame 播放起播／跳轉時直接帶入 +0.12s 傳輸補償，消除起播後 1.2~1.8 秒追趕延遲
-  const initT = (playing && !isStemClockActive() && isNum(v) && v > 0.05) ? (v + 0.12) : v;
+  // 透過 YouTube IFrame 播放起播／跳轉時僅帶入 +0.03s 保守傳輸補償，確保歌詞頁與音高條 0ms 基準精準對齊
+  const initT = (playing && !isStemClockActive() && isNum(v) && v > 0.05) ? (v + 0.03) : v;
   ktv.rawYtT = v;
   ktv._lastYtRawT = v;
   ktv._lastYtPerf = now;
@@ -880,9 +880,9 @@ function syncSmoothClock(t, nowMs){
     resetSmoothClock(t, now);
     return ktv.lt;
   }
-  // 僅透過 YouTube IFrame 播放時補償約 120ms 回報／IPC＋音訊輸出滯後；本機分軌 <audio>（對齊 activePlayTime 判準）維持零補償，開頭靜止 (t <= 0.05) 不憑空跳
+  // 僅透過 YouTube IFrame 播放時保守補償 30ms IPC 滯後（不再超前 +120ms 導致歌詞頁搶快）；本機分軌 <audio> 維持零補償
   const isStemPlaying = isStemClockActive();
-  const targetT = (!isStemPlaying && isNum(t) && t > 0.05) ? (t + 0.12) : t;
+  const targetT = (!isStemPlaying && isNum(t) && t > 0.05) ? (t + 0.03) : t;
   const targetRate = (ktv.rate && isFinite(ktv.rate)) ? ktv.rate : 1;
   const nonUnit = Math.abs(targetRate - 1) > 0.02;
   let effRate = (nonUnit && isNum(ktv._estRate) && Math.abs(ktv._estRate - targetRate) > 0.15) ? ktv._estRate : targetRate;

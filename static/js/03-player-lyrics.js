@@ -2088,7 +2088,7 @@ function ktvTick(){
         }
         sp.className = cls; if (g) sp.dataset.g = g; else delete sp.dataset.g;
       }
-      else if (ltLy >= wStart){ sp.className = 'w now'; delete sp.dataset.g; sp.style.setProperty('--p', Math.min(100, Math.max(14, Math.round((ltLy - wStart) / wDur * 100))) + '%'); }
+      else if (ltLy >= wStart){ sp.className = 'w now'; delete sp.dataset.g; sp.style.setProperty('--p', Math.min(100, Math.max(4, Math.round((ltLy - wStart) / wDur * 100))) + '%'); }
       else { sp.className = 'w'; delete sp.dataset.g; }
     });
   } else if (!ktv.words){
@@ -2097,13 +2097,13 @@ function ktvTick(){
   lyListFill(show, ltLy);
 }
 // 單一換句規則（聽歌／練唱／底列／子母小窗／桌面歌詞共用）：
-// 絕不在上一句最後一個字還沒唱完時就提早切走；兩句間有空檔時僅在開唱前 0.16 秒柔順切入（取代舊版硬扣 0.6 秒提早切字）。
+// 絕不在上一句最後一個字還沒唱完時就提早切走；兩句間有空檔時僅在開唱前 0.06 秒柔順切入（與音聲實時 0ms 同步）。
 function lyActiveLineAt(lt){
   const T = ktv.times;
   if (!T || !T.length || lt == null) return -1;
   let show = -1;
   for (let j = 0; j < T.length; j++){
-    let sw = T[j] - 0.16;
+    let sw = T[j] - 0.06;
     if (j > 0){
       const pe = lineEnd(j - 1);
       if (isFinite(pe)) sw = Math.max(sw, Math.min(pe, T[j]));
@@ -2135,7 +2135,7 @@ function lyListFill(show, ltLy){
       const lsp = lsps[k]; if (!lsp) return;
       const wStart = w[0], wDur = Math.max(0.05, w[1]), wEnd = wStart + w[1];
       if (ltLy >= wEnd){ if (lsp.className !== 'lyw done') lsp.className = 'lyw done'; }
-      else if (ltLy >= wStart){ lsp.className = 'lyw now'; lsp.style.setProperty('--p', Math.min(100, Math.max(14, Math.round((ltLy - wStart) / wDur * 100))) + '%'); }
+      else if (ltLy >= wStart){ lsp.className = 'lyw now'; lsp.style.setProperty('--p', Math.min(100, Math.max(4, Math.round((ltLy - wStart) / wDur * 100))) + '%'); }
       else if (lsp.className !== 'lyw') lsp.className = 'lyw';
     });
     return;

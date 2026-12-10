@@ -622,7 +622,7 @@ function syncPipLyrics(){
         if (sp.style.getPropertyValue('--p')) sp.style.removeProperty('--p');
       } else if (lt >= w[0]){
         if (sp.className !== 'w now') sp.className = 'w now';
-        const pct = Math.max(14, Math.min(100, (lt - w[0]) / Math.max(0.05, w[1]) * 100));
+        const pct = Math.max(4, Math.min(100, (lt - w[0]) / Math.max(0.05, w[1]) * 100));
         sp.style.setProperty('--p', pct.toFixed(1) + '%');
       } else {
         if (sp.className !== 'w') sp.className = 'w';
@@ -3763,8 +3763,7 @@ function tickListenMode(t, lt){
   // 只要 #listenLyrics 正在畫面上可見（含桌機左右雙欄同時看歌詞與右側歌單），就必須持續更新換句與逐字進度！
   const lmLyBox = $('listenLyrics');
   if (!lmLyBox || lmLyBox.hidden) return;
-  const ltLy = (typeof ltNow === 'function' ? ltNow({ micLag: false, visualLead: true }) : null)
-    ?? (lt != null ? (lt + 0.09) : null);
+  const ltLy = (typeof ltNow === 'function' ? ltNow({ micLag: false, visualLead: false }) : null) ?? lt;
   if (ktv.times && ltLy != null){
     let ns = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(ltLy) : -1;
     const pin = ktv.pin;
@@ -3786,7 +3785,7 @@ function tickListenMode(t, lt){
         sp.style.removeProperty('--p');
       } else if (ltLy >= wStart){
         if (sp.className !== 'w now') sp.className = 'w now';
-        sp.style.setProperty('--p', Math.min(100, Math.max(14, Math.round((ltLy - wStart) / wDur * 100))) + '%');
+        sp.style.setProperty('--p', Math.min(100, Math.max(4, Math.round((ltLy - wStart) / wDur * 100))) + '%');
       } else {
         if (sp.className !== 'w') sp.className = 'w';
         sp.style.removeProperty('--p');
@@ -3809,8 +3808,7 @@ window.addEventListener('sing:lyrics-rebuilt', ev => {
       : ((typeof ltNow === 'function' ? ltNow({ micLag: false, visualLead: true }) : null)
         ?? (ktv.lt != null ? ktv.lt : ((typeof curT === 'number' && isFinite(curT)) ? (curT - (ktv.offset || 0)) : null)));
     if (ktv.times && ktv.times.length && !ktv.solo && curLt != null){
-      let ns = -1;
-      for (let j = 0; j < ktv.times.length; j++){ if (ktv.times[j] - 0.6 <= curLt) ns = j; else break; }
+      let ns = (typeof lyActiveLineAt === 'function') ? lyActiveLineAt(curLt) : -1;
       if (ktv.pin && ns < ktv.pin.k) ns = ktv.pin.k;
       ktv.i = ns;
     }
@@ -4268,7 +4266,7 @@ function syncMiniDockLyric(cur){
           sp.style.removeProperty('--p');
         } else if (tLy >= t0){
           if (sp.className !== 'mlw now') sp.className = 'mlw now';
-          sp.style.setProperty('--p', Math.max(14, Math.min(100, Math.round((tLy - t0) / wDur * 100))) + '%');
+          sp.style.setProperty('--p', Math.max(4, Math.min(100, Math.round((tLy - t0) / wDur * 100))) + '%');
         } else {
           if (sp.className !== 'mlw') sp.className = 'mlw';
           sp.style.removeProperty('--p');

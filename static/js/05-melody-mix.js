@@ -895,9 +895,10 @@ function drawLaneKline(now){
   const yC = m => y(Math.max(lo, Math.min(hi, m)));
   const padL = (small ? 50 : 66) * dpr, font = _getLaneFont();
   const d = ui.state === 'drill' ? ktv.drill : null;
-  const micLagOnK = !!(st.analyser && st.started);
-  let lt = ltNow({ micLag: micLagOnK });
-  let ltLy = ltNow({ micLag: false, visualLead: true });
+  // 音高條、標準音與播放頭一律跟著「耳朵聽到的音樂」0ms 走；你的麥克風聲音會晚 ui.lat 才收到，所以只把你的線條／圓點往左移 ui.lat 對齊音樂時間（評分本身不變）
+  const meLagK = (st.analyser && st.started && isFinite(ui.lat)) ? ui.lat : 0;
+  let lt = ltNow({ micLag: false });
+  let ltLy = lt;
   if (ui.state === 'ready' && !ktv.playing && (lt == null || lt < 0.25) && ktv.times && ktv.times.length){
     lt = ktv.times[Math.max(0, ktv.i)] - 0.6;
     ltLy = lt;
@@ -1025,7 +1026,7 @@ function drawLaneKline(now){
   const barW = Math.max(7*dpr, Math.min(22*dpr, (BUCKET_MS / 1000) * pps * 0.72));
   for (let i = 0; i < myCandles.length; i++){
     const cd = myCandles[i];
-    const cx = d ? x(((cd.lt0 || 0) + (cd.lt1 || 0)) / 2) : (xNow - (now - (cd.t0 + cd.t1) / 2) / 1000 * pps);
+    const cx = d ? x(((cd.lt0 || 0) + (cd.lt1 || 0)) / 2) : (xNow - ((now - (cd.t0 + cd.t1) / 2) / 1000 + meLagK) * pps);
     if (cx + barW < padL || cx - barW > W) continue;
     const prev = i > 0 ? myCandles[i - 1] : null;
     const openM = (prev && ((d ? (cd.lt0 - prev.lt1 < 0.35) : (cd.t0 - prev.t1 < 350)))) ? prev.c : cd.o;
@@ -1184,11 +1185,12 @@ function drawLaneKline(now){
     const last = ktv.pts[ktv.pts.length - 1];
     if (last && last.m != null && now - last.t < 150){
       const yy = yC(last.m);
-      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(xNow, yy, 5.5*dpr, 0, Math.PI*2); g.fill();
+      const xMeK = d ? (lt != null ? x(lt - meLagK) : xNow) : xNow - meLagK * pps;
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(xMeK, yy, 5.5*dpr, 0, Math.PI*2); g.fill();
       g.strokeStyle = '#f5c542'; g.lineWidth = 2*dpr; g.stroke();
       if (last.m > hi + 0.5 || last.m < lo - 0.5){
         g.strokeStyle = '#f5c542'; g.lineWidth = 2*dpr;
-        g.beginPath(); g.arc(xNow + 15*dpr, Math.max(topPad + 8*dpr, Math.min(volTop - 8*dpr, yy)), 6*dpr, 0, Math.PI*2); g.stroke();
+        g.beginPath(); g.arc(xMeK + 15*dpr, Math.max(topPad + 8*dpr, Math.min(volTop - 8*dpr, yy)), 6*dpr, 0, Math.PI*2); g.stroke();
       }
     }
   }
@@ -1443,10 +1445,11 @@ function drawLane(now){
   g.fillStyle = th.bg;
   g.fillRect(0, 0, W, H);
   const d0 = ui.state === 'drill' ? ktv.drill : null;
-  // 統一時間基準：開麥唱歌／練句時套用 ui.lat 讓音高點對齊標準音；未開麥純看譜／聽歌時 0ms 零延遲同步歌詞；底部跑道歌詞另用不扣 ui.lat 並帶視覺前導的 ltLy
-  const micLagOn = !!(st.analyser && st.started);
-  let lt = ltNow({ micLag: micLagOn });
-  let ltLy = ltNow({ micLag: false, visualLead: true });
+  // 統一時間基準：音高條、標準音、播放頭與底部歌詞一律 0ms 跟著耳朵聽到的音樂（與歌詞頁同一個時鐘）；
+  // 麥克風收音會晚 ui.lat，只把「你唱的線條／圓點」往左移 ui.lat 對齊音樂時間（評分仍用 lt − ui.lat，完全不變）
+  const meLag = (st.analyser && st.started && isFinite(ui.lat)) ? ui.lat : 0;
+  let lt = ltNow({ micLag: false });
+  let ltLy = lt;
   if (ui.laneScrub && isFinite(ui.laneScrub.curT)){
     lt = typeof lyricClockTime === 'function' ? lyricClockTime(ui.laneScrub.curT) : (ui.laneScrub.curT - ktv.offset);
     ltLy = lt;
@@ -2045,7 +2048,7 @@ function drawLane(now){
         });
         if (nowW){
           // 唱到這個音節：底部 KTV 逐字進度亮白掃線
-          const frac = Math.max(0.15, Math.min(1, (ltLy - w[0]) / Math.max(0.06, w[1])));
+          const frac = Math.max(0.04, Math.min(1, (ltLy - w[0]) / Math.max(0.06, w[1])));
           g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(rxw, yb + 2*dpr, tw, 3*dpr);
           g.fillStyle = '#ffffff'; g.fillRect(rxw, yb + 2*dpr, tw * frac, 3*dpr);
         }
@@ -2406,8 +2409,9 @@ function drawLane(now){
     drawSmoothRuns(d.ghostPts, p => x(p.lt), (a, b) => b.lt - a.lt, 0.16, 2*dpr, true);
     drawSmoothRuns(d.curPts, p => x(p.lt), (a, b) => b.lt - a.lt, 0.16, 3.4*dpr, false);
   } else {
-    drawSmoothRuns(ktv.pts, p => xNow - (now - p.t)/1000 * pps, (a, b) => b.t - a.t, 160, 3.4*dpr, false);
+    drawSmoothRuns(ktv.pts, p => xNow - ((now - p.t)/1000 + meLag) * pps, (a, b) => b.t - a.t, 160, 3.4*dpr, false);
   }
+  const xMe = d ? (lt != null ? x(lt - meLag) : xNow) : xNow - meLag * pps;
   if (last && last.m != null && now - last.t < 150){
     const effOct = last.fold || 0;
     const outDir = last.m > vHi + 0.35 ? 1 : (last.m < vLo - 0.35 ? -1 : 0);
@@ -2417,7 +2421,7 @@ function drawLane(now){
     const drawBadge = (tag, borderCol, txtCol) => {
       g.save(); g.font = '700 '+(11.5*dpr)+'px '+font; g.textBaseline = 'middle'; g.textAlign = 'left';
       const tw = g.measureText(tag).width + 10*dpr, thH = 18*dpr;
-      const tx = Math.max(padL + 4*dpr, Math.min(W - tw - 6*dpr, xNow + 13*dpr));
+      const tx = Math.max(padL + 4*dpr, Math.min(W - tw - 6*dpr, xMe + 13*dpr));
       const ty = Math.max(clipTop + thH/2 + 4*dpr, Math.min(clipBot - thH/2 - 4*dpr, yy));
       g.fillStyle = th.panel; g.strokeStyle = borderCol; g.lineWidth = 1.2*dpr;
       if (g.roundRect){ g.beginPath(); g.roundRect(tx, ty - thH/2, tw, thH, 9*dpr); g.fill(); g.stroke(); }
@@ -2433,17 +2437,17 @@ function drawLane(now){
       g.save();
       g.fillStyle = dotCol;
       g.globalAlpha = triFade * 0.22;
-      g.beginPath(); g.arc(xNow, yy, triR * 1.9, 0, Math.PI*2); g.fill();
+      g.beginPath(); g.arc(xMe, yy, triR * 1.9, 0, Math.PI*2); g.fill();
       g.globalAlpha = triFade;
       g.beginPath();
       if (outDir > 0){
-        g.moveTo(xNow, yy - triR);
-        g.lineTo(xNow - triR * 0.95, yy + triR * 0.72);
-        g.lineTo(xNow + triR * 0.95, yy + triR * 0.72);
+        g.moveTo(xMe, yy - triR);
+        g.lineTo(xMe - triR * 0.95, yy + triR * 0.72);
+        g.lineTo(xMe + triR * 0.95, yy + triR * 0.72);
       } else {
-        g.moveTo(xNow, yy + triR);
-        g.lineTo(xNow - triR * 0.95, yy - triR * 0.72);
-        g.lineTo(xNow + triR * 0.95, yy - triR * 0.72);
+        g.moveTo(xMe, yy + triR);
+        g.lineTo(xMe - triR * 0.95, yy - triR * 0.72);
+        g.lineTo(xMe + triR * 0.95, yy - triR * 0.72);
       }
       g.closePath();
       g.fill();
@@ -2454,22 +2458,22 @@ function drawLane(now){
       const haloR = (9.5 + breath * 8.5) * dpr;
       g.save();
       g.fillStyle = dotCol; g.globalAlpha = 0.16 + breath * 0.22;
-      g.beginPath(); g.arc(xNow, yy, haloR, 0, Math.PI*2); g.fill();
+      g.beginPath(); g.arc(xMe, yy, haloR, 0, Math.PI*2); g.fill();
       g.restore();
       if (effOct !== 0){
         g.save();
         g.strokeStyle = dotCol; g.lineWidth = 2.5*dpr; g.fillStyle = 'rgba(14,16,21,.85)';
-        g.beginPath(); g.arc(xNow, yy, 7*dpr, 0, Math.PI*2); g.fill(); g.stroke();
+        g.beginPath(); g.arc(xMe, yy, 7*dpr, 0, Math.PI*2); g.fill(); g.stroke();
         g.restore();
         drawBadge((effOct < 0 ? '−' : '+') + (Math.abs(effOct) * 8) + '度', 'rgba(125,156,255,.65)', '#dce6ff');
       } else {
-        g.fillStyle = dotCol; g.beginPath(); g.arc(xNow, yy, 7.2*dpr, 0, Math.PI*2); g.fill();
+        g.fillStyle = dotCol; g.beginPath(); g.arc(xMe, yy, 7.2*dpr, 0, Math.PI*2); g.fill();
       }
     }
     g.font = '700 '+(14*dpr)+'px '+font; g.textBaseline = 'middle'; g.textAlign = 'left';
     const glyphY = v => Math.max(clipTop + 9*dpr, Math.min(clipBot - 9*dpr, v));
     if (last.tgt != null && ui.offSince && now - ui.offSince > 300){   // off target for a while: an arrow toward the target
-      const up = last.tgt > last.m; g.fillStyle = '#f0b43c'; g.fillText(up ? '▲' : '▼', xNow - 6*dpr, glyphY(yy + (up ? -18 : 18)*dpr));
+      const up = last.tgt > last.m; g.fillStyle = '#f0b43c'; g.fillText(up ? '▲' : '▼', xMe - 6*dpr, glyphY(yy + (up ? -18 : 18)*dpr));
     }
   }
 }
