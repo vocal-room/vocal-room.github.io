@@ -494,12 +494,7 @@ function syncPipLyrics(){
   const ltUni = (typeof ltNow === 'function') ? ltNow({ micLag: false, visualLead: true }) : null;
   const lt = (ltUni != null && isFinite(ltUni)) ? ltUni : ((typeof t === 'number' && isFinite(t)) ? (t - off) : (ktv.lt != null ? ktv.lt : null));
   const L = ktv.lines || [], T = ktv.times;
-  let show = -1;
-  if (ui.state === 'drill' && ktv.drill) show = ktv.drill.k;
-  else if (ktv.hold != null) show = ktv.hold;
-  else if (T && T.length && !ktv.solo && lt != null){
-    show = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(lt) : ktv.i;
-  } else show = ktv.i;
+  const show = lyCurLine(lt);
 
   const songLabel = ktv.song ? (ktv.artist ? ktv.song + ' — ' + ktv.artist : ktv.song) : '尚未選擇歌曲';
   if (pipDom.song.textContent !== songLabel){
@@ -607,23 +602,37 @@ function syncPipLyrics(){
           pipDom.cur.appendChild(sp);
           return sp;
         });
+      } else if (T && T.length && !ktv.solo && lineTxt){
+        // 沒逐字時間：拆成小段（英文以單字、其餘以字元），整句從句首到句尾線性掃過
+        const toks = String(lineTxt).match(/[A-Za-z0-9'’-]+\s*|\s+|./gu) || [String(lineTxt)];
+        const tot = toks.reduce((a, s) => a + s.length, 0) || 1;
+        let acc = 0;
+        pipDom.spans = toks.map(tk => {
+          const sp = pipDom.doc.createElement('span');
+          sp.className = 'w';
+          sp.textContent = tk;
+          sp.dataset.t = tk;
+          sp._a = acc / tot; acc += tk.length; sp._b = acc / tot;
+          pipDom.cur.appendChild(sp);
+          return sp;
+        });
       } else {
         pipDom.cur.textContent = lineTxt;
       }
     }
   }
 
-  if (hasWords && pipDom.spans && lt != null){
-    const ws = ktv.words[show];
-    for (let i = 0; i < ws.length; i++){
-      const w = ws[i], sp = pipDom.spans[i]; if (!sp) continue;
-      if (lt >= w[0] + w[1]){
+  if (pipDom.spans && show >= 0 && lt != null){
+    const lf = hasWords ? 0 : lyLineFrac(show, lt);
+    for (let i = 0; i < pipDom.spans.length; i++){
+      const sp = pipDom.spans[i]; if (!sp) continue;
+      const f = hasWords ? lyWordFrac(show, i, lt) : lyTokFrac(lf, sp._a, sp._b);
+      if (f >= 1){
         if (sp.className !== 'w done') sp.className = 'w done';
         if (sp.style.getPropertyValue('--p')) sp.style.removeProperty('--p');
-      } else if (lt >= w[0]){
+      } else if (f > 0){
         if (sp.className !== 'w now') sp.className = 'w now';
-        const pct = Math.max(4, Math.min(100, (lt - w[0]) / Math.max(0.05, w[1]) * 100));
-        sp.style.setProperty('--p', pct.toFixed(1) + '%');
+        sp.style.setProperty('--p', lyPctStr(f));
       } else {
         if (sp.className !== 'w') sp.className = 'w';
         if (sp.style.getPropertyValue('--p')) sp.style.removeProperty('--p');
@@ -1189,12 +1198,7 @@ function syncDesktopLyrics(force){
     lt = (typeof raw === 'number' && isFinite(raw)) ? (raw - off) : (ktv.lt != null ? ktv.lt : null);
   }
   const L = ktv.lines || [], T = ktv.times;
-  let show = -1;
-  if (ui.state === 'drill' && ktv.drill) show = ktv.drill.k;
-  else if (ktv.hold != null) show = ktv.hold;
-  else if (T && T.length && !ktv.solo && lt != null){
-    show = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(lt) : ktv.i;
-  } else show = ktv.i;
+  const show = lyCurLine(lt);
   const song = ktv.song ? (ktv.artist ? ktv.song + ' — ' + ktv.artist : ktv.song) : '';
   const cur = !ktv.song && !L.length ? '等待網頁播放歌曲…' : !L.length ? '找不到歌詞' : show < 0 ? '前奏中，準備進唱…' : String(L[show] || '');
   const nk = show < 0 ? (L.length ? 0 : -1) : (show + 1 < L.length ? show + 1 : -1);
@@ -1204,7 +1208,9 @@ function syncDesktopLyrics(force){
   const shuffle = !!ui.listenShuffle;
   const hasWords = !!(show >= 0 && ktv.words && ktv.words[show] && ktv.words[show].length);
   const micWarn = !!(rec && ktv.micSilentWarn);
-  const words = hasWords ? ktv.words[show].map(w => [Math.round((+w[0] || 0) * 1000) / 1000, Math.round((+w[1] || 0.1) * 1000) / 1000, String(w[2] || '')]) : [];
+  const words = hasWords ? ktv.words[show].map(w => [Math.round((+w[0] || 0) * 1000) / 1000, Math.round((+w[1] || 0.1) * 1000) / 1000, String(w[2] || '')])
+    // 沒逐字時間的句子：送一個涵蓋「真正唱完長度」（句首 → lySingEnd，不含後面間奏）的字，桌面歌詞照同一公式整句線性掃色
+    : ((show >= 0 && T && T[show] != null && !ktv.solo && cur) ? [[Math.round(T[show] * 1000) / 1000, Math.round(Math.max(0.1, lySingEnd(show) - T[show]) * 1000) / 1000, cur]] : []);
   const sig = [song, show, cur, next, rec ? 1 : 0, playing ? 1 : 0, shuffle ? 1 : 0, micWarn ? 1 : 0, words.length].join('\u0001');
   const nowMs = performance.now();
   const jumped = (lt != null && dlLastLt != null && Math.abs((lt - dlLastLt) - (playing ? (nowMs - dlLastSyncMs) / 1000 : 0)) > 0.15);
@@ -3446,6 +3452,13 @@ function renderListenLyrics(){
         return sp;
       });
       lmWordSpans[k] = spans;
+    } else if (ktv.times && ktv.times[k] != null && !ktv.solo){
+      // 沒逐字時間：整句包成一個 .w，由 lyWordFrac 整句從句首到句尾線性掃色
+      const sp = document.createElement('span');
+      sp.className = 'w';
+      sp.textContent = rmMain ? romajiLineText(k) : txt;
+      row.appendChild(sp);
+      lmWordSpans[k] = [sp];
     } else {
       row.appendChild(document.createTextNode(rmMain ? romajiLineText(k) : txt));
       lmWordSpans[k] = null;
@@ -3765,27 +3778,21 @@ function tickListenMode(t, lt){
   if (!lmLyBox || lmLyBox.hidden) return;
   const ltLy = (typeof ltNow === 'function' ? ltNow({ micLag: false, visualLead: false }) : null) ?? lt;
   if (ktv.times && ltLy != null){
-    let ns = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(ltLy) : -1;
-    const pin = ktv.pin;
-    if (pin){
-      if (!pin.settled) pin.settled = now;
-      if (ns < pin.k) ns = pin.k;
-      if (now - pin.settled > 1800) ktv.pin = null;
-    }
+    const ns = lyShowAt(ltLy, now);
     if (ns !== ktv.i || ns !== lmCurIdx){ ktv.i = ns; syncListenLyricsCur(); }
   }
   const show = ktv.i;
-  if (show >= 0 && lmWordSpans[show] && ktv.words && ktv.words[show] && ltLy != null){
-    const ws = ktv.words[show], spans = lmWordSpans[show];
-    for (let i = 0; i < ws.length; i++){
-      const w = ws[i], sp = spans[i]; if (!sp) continue;
-      const wStart = w[0], wDur = Math.max(0.05, w[1]), wEnd = wStart + w[1];
-      if (ltLy >= wEnd){
+  if (show >= 0 && lmWordSpans[show] && ltLy != null){
+    const spans = lmWordSpans[show];
+    for (let i = 0; i < spans.length; i++){
+      const sp = spans[i]; if (!sp) continue;
+      const f = lyWordFrac(show, i, ltLy);
+      if (f >= 1){
         if (sp.className !== 'w done') sp.className = 'w done';
         sp.style.removeProperty('--p');
-      } else if (ltLy >= wStart){
+      } else if (f > 0){
         if (sp.className !== 'w now') sp.className = 'w now';
-        sp.style.setProperty('--p', Math.min(100, Math.max(4, Math.round((ltLy - wStart) / wDur * 100))) + '%');
+        sp.style.setProperty('--p', lyPctStr(f));
       } else {
         if (sp.className !== 'w') sp.className = 'w';
         sp.style.removeProperty('--p');
@@ -4212,11 +4219,7 @@ function syncMiniDockLyric(cur){
         ?? ((((typeof activePlayTime === 'function' ? activePlayTime() : ytTime()) || 0) - (ktv.offset || 0))));
     let idx = -1;
     if (ktv.times && ktv.times.length && !ktv.solo){
-      if (ui.state === 'drill' && ktv.drill) idx = ktv.drill.k;
-      else if (ktv.hold != null) idx = ktv.hold;
-      else {
-        idx = typeof lyActiveLineAt === 'function' ? lyActiveLineAt(tLy) : -1;
-      }
+      idx = lyCurLine(tLy);
     } else if (ktv.lines.length){
       idx = ktv.i >= 0 ? ktv.i : 0;
     }
@@ -4248,6 +4251,15 @@ function syncMiniDockLyric(cur){
         }
         _miniLyWordSpans = spans;
         _miniLyWordArr = ws;
+      } else if (idx >= 0 && ktv.times && ktv.times[idx] != null && !ktv.solo){
+        // 沒逐字時間：整句包成一個 .mlw，由 lyWordFrac 整句線性掃色
+        cEl.classList.remove('plainLive');
+        const sp = document.createElement('span');
+        sp.className = 'mlw';
+        sp.textContent = curTxt;
+        cEl.appendChild(sp);
+        _miniLyWordSpans = [sp];
+        _miniLyWordArr = idx;
       } else {
         cEl.classList.add('plainLive');
         cEl.textContent = curTxt;
@@ -4255,18 +4267,18 @@ function syncMiniDockLyric(cur){
         _miniLyWordArr = null;
       }
     }
-    // KTV 逐字變色與底線進度動態（與聽歌模式同步）
-    if (_miniLyWordSpans && _miniLyWordArr){
-      for (let j = 0; j < _miniLyWordArr.length; j++){
-        const w = _miniLyWordArr[j], sp = _miniLyWordSpans[j];
-        if (!w || !sp) continue;
-        const t0 = w[0], wDur = Math.max(0.05, w[1] || 0.25), wEnd = t0 + (w[1] || 0.25);
-        if (tLy >= wEnd){
+    // KTV 逐字掃色（與所有歌詞面同一個 lyWordFrac）
+    if (_miniLyWordSpans && _miniLyWordArr != null && idx >= 0){
+      for (let j = 0; j < _miniLyWordSpans.length; j++){
+        const sp = _miniLyWordSpans[j];
+        if (!sp) continue;
+        const f = lyWordFrac(idx, j, tLy);
+        if (f >= 1){
           if (sp.className !== 'mlw done') sp.className = 'mlw done';
           sp.style.removeProperty('--p');
-        } else if (tLy >= t0){
+        } else if (f > 0){
           if (sp.className !== 'mlw now') sp.className = 'mlw now';
-          sp.style.setProperty('--p', Math.max(4, Math.min(100, Math.round((tLy - t0) / wDur * 100))) + '%');
+          sp.style.setProperty('--p', lyPctStr(f));
         } else {
           if (sp.className !== 'mlw') sp.className = 'mlw';
           sp.style.removeProperty('--p');

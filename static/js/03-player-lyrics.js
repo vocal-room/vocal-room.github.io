@@ -2050,9 +2050,9 @@ function ktvTick(){
   } else {
     let u = -1; for (let j=0;j<T.length;j++){ if (T[j] > lt){ u = j; break; } }
     if (u >= 0){
-      const gap = u > 0 ? T[u] - lineEnd(u-1) : T[u], left = T[u] - lt;
-      const inGap = u === 0 || lt > lineEnd(u-1) + 0.5;
-      if (gap >= 4 && left <= 3) hint = '●'.repeat(Math.max(1, Math.ceil(left)));
+      const gap = u > 0 ? T[u] - lySingEnd(u-1) : T[u], left = T[u] - lt;
+      const inGap = u === 0 || lt > lySingEnd(u-1) + 0.5;
+      if (gap >= (typeof KTV_COUNTIN_GAP !== 'undefined' ? KTV_COUNTIN_GAP : 3) && left <= 3) hint = '●'.repeat(Math.max(1, Math.ceil(left)));
       else if (ktv.playing && inGap && gap >= 8 && left > 3) hint = (u === 0 ? '前奏 ' : '間奏 ') + Math.round(left) + ' 秒…';
     }
   }
@@ -2073,8 +2073,8 @@ function ktvTick(){
     const ws = ktv.wstats[show] || [], marks = ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started), ref = ktv.stats[show] && ktv.stats[show].ref;
     ktv.words[show].forEach((w, k) => {
       const sp = ktv.spans[k]; if (!sp) return;
-      const wStart = w[0], wDur = Math.max(0.05, w[1]), wEnd = wStart + w[1];
-      if (ltLy >= wEnd){
+      const f = lyWordFrac(show, k, ltLy);
+      if (f >= 1){
         let cls = 'w done', g = '';
         if (marks){
           const s = ws[k]; let mk = 'mk-none';
@@ -2088,8 +2088,10 @@ function ktvTick(){
         }
         sp.className = cls; if (g) sp.dataset.g = g; else delete sp.dataset.g;
       }
-      else if (ltLy >= wStart){ sp.className = 'w now'; delete sp.dataset.g; sp.style.setProperty('--p', Math.min(100, Math.max(4, Math.round((ltLy - wStart) / wDur * 100))) + '%'); }
-      else { sp.className = 'w'; delete sp.dataset.g; }
+      else {
+        if (f > 0){ sp.className = 'w now'; delete sp.dataset.g; sp.style.setProperty('--p', lyPctStr(f)); }
+        else { sp.className = 'w'; delete sp.dataset.g; }
+      }
     });
   } else if (!ktv.words){
     $('kBar').style.width = lyLinePct(show, ltLy) + '%';
@@ -2122,10 +2124,62 @@ function lyShowAt(lt, nowMs){
   if (ktv.hold != null) show = ktv.hold;   // after a one-line preview, stay on that line (released when playback really starts again)
   return show;
 }
-function lyLinePct(k, lt){
-  const T = ktv.times, s0 = T[k], nx = k+1 < T.length ? T[k+1] : s0+6;
-  return Math.max(0, Math.min(100, (lt - s0) / Math.max(0.3, nx - s0) * 100));
+// ===== KTV 逐字掃色：全站唯一時間公式（練唱大字、歌詞頁、左欄、子母小窗、迷你列、桌面歌詞、吉他譜、音高條底列共用） =====
+// 第 k 句第 wi 個字在歌詞時間 lt 唱到幾成（0＝還沒唱、1＝唱完；字內依 [開始, 開始+長度] 線性掃過）。
+// 沒有逐字時間的句子：整句從句首到 lineEnd(k) 線性掃過（wi 不論多少都回傳整句進度）。
+function lyWordFrac(k, wi, lt){
+  const T = ktv.times;
+  if (!T || k == null || k < 0 || k >= T.length || lt == null || !isFinite(lt)) return 0;
+  const ws = ktv.words && ktv.words[k];
+  if (ws && ws.length){
+    const w = ws[wi]; if (!w) return 0;
+    const s = +w[0] || 0, d = +w[1] || 0;
+    if (lt <= s) return 0;
+    return d > 0 ? Math.min(1, (lt - s) / d) : 1;
+  }
+  return lyLineFrac(k, lt);
 }
+// 第 k 句「真正唱完」的時間：有逐字時間就是最後一個字結束；沒有逐字時間時依字數×拍速估算唱完長度，
+// 絕不把句後 10–20 秒間奏一起掃進去（與吉他譜舊版 maxSingDur 同一公式，所有歌詞畫面共用）
+function lySingEnd(k){
+  const T = ktv.times;
+  if (!T || k == null || k < 0 || k >= T.length) return 0;
+  const e = lineEnd(k);
+  if (ktv.words && ktv.words[k] && ktv.words[k].length) return e;
+  const toks = String((ktv.lines && ktv.lines[k]) || '').match(/[A-Za-z0-9'’-]+|\s+|./gu) || [];
+  let wSum = 0;
+  for (const tk of toks) wSum += /\s/.test(tk) ? 0.15 : Math.min(3, Math.max(1, tk.length * 0.6));
+  const bpm = (isFinite(ktv.sheetBpm) && ktv.sheetBpm > 30 && ktv.sheetBpmVid && ktv.sheetBpmVid === ktv.videoId) ? ktv.sheetBpm : 92;
+  const perTok = Math.min(0.95, Math.max(0.42, (60 / bpm) * 0.90));
+  return Math.min(e, T[k] + Math.max(2.6, Math.max(1, wSum) * perTok + 1.4));
+}
+function lyLineFrac(k, lt){
+  const T = ktv.times;
+  if (!T || k == null || k < 0 || k >= T.length || lt == null || !isFinite(lt)) return 0;
+  const s0 = T[k], e = lySingEnd(k);
+  if (lt <= s0) return 0;
+  return e > s0 ? Math.min(1, (lt - s0) / (e - s0)) : 1;
+}
+// 沒逐字時間的句子拆成小段顯示時：整句進度 lf 換算成第 [a, b)（佔整句 0..1 的比例區間）這一段唱到幾成
+function lyTokFrac(lf, a, b){ return b > a ? Math.max(0, Math.min(1, (lf - a) / (b - a))) : (lf >= b ? 1 : 0); }
+function lyPctStr(f){ return (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; }
+// 不改狀態的「現在亮哪一句」（音高條底列／子母小窗／迷你列／桌面歌詞共用；與 lyShowAt 同規則但不推進 pin 計時）
+function lyCurLine(lt){
+  if (ui.state === 'drill' && ktv.drill) return ktv.drill.k;
+  if (ktv.hold != null) return ktv.hold;
+  if (!ktv.times || !ktv.times.length || ktv.solo || lt == null) return ktv.i;
+  let s = lyActiveLineAt(lt);
+  const pin = ktv.pin;
+  if (pin){
+    // 與 lyShowAt 同一個 2.2 秒期限：只有吉他譜／子母小窗／迷你列在畫時也會自己解除，絕不卡在點過的那句
+    const nowMs = performance.now();
+    if (!pin.settled && !ktv.seeking) pin.settled = nowMs;   // 跳轉還沒落地前不開始計時（與 lyShowAt 一致）
+    if (pin.settled && nowMs - pin.settled > 2200) ktv.pin = null;
+    else if (s < pin.k) s = pin.k;
+  }
+  return s;
+}
+function lyLinePct(k, lt){ return lyLineFrac(k, lt) * 100; }
 // 左欄歌詞清單當前句：有逐字時間就逐字填色（.lyw），只有逐句時間就整句掃色（.lySweep --lp）
 function lyListFill(show, ltLy){
   if (document.hidden || show < 0 || !ktv.times || ltLy == null) return;
@@ -2133,15 +2187,15 @@ function lyListFill(show, ltLy){
   if (lsps && ws){
     ws.forEach((w, k) => {
       const lsp = lsps[k]; if (!lsp) return;
-      const wStart = w[0], wDur = Math.max(0.05, w[1]), wEnd = wStart + w[1];
-      if (ltLy >= wEnd){ if (lsp.className !== 'lyw done') lsp.className = 'lyw done'; }
-      else if (ltLy >= wStart){ lsp.className = 'lyw now'; lsp.style.setProperty('--p', Math.min(100, Math.max(4, Math.round((ltLy - wStart) / wDur * 100))) + '%'); }
+      const f = lyWordFrac(show, k, ltLy);
+      if (f >= 1){ if (lsp.className !== 'lyw done') lsp.className = 'lyw done'; }
+      else if (f > 0){ if (lsp.className !== 'lyw now') lsp.className = 'lyw now'; lsp.style.setProperty('--p', lyPctStr(f)); }
       else if (lsp.className !== 'lyw') lsp.className = 'lyw';
     });
     return;
   }
   const curRow = $('lyView') ? $('lyView').children[show] : null;
-  if (curRow && curRow.classList.contains('lySweep')) curRow.style.setProperty('--lp', Math.round(lyLinePct(show, ltLy)) + '%');
+  if (curRow && curRow.classList.contains('lySweep')) curRow.style.setProperty('--lp', lyPctStr(lyLineFrac(show, ltLy)));
 }
 // 歌單／紀錄等頁：電腦版左欄（封面＋歌名＋歌詞）有沒有真的在畫面上（手機與直式平板會把 #rail 移到畫面外）
 function railLyricsVisible(){

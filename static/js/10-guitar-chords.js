@@ -684,9 +684,11 @@ function guitarStrumChord(midis, opts) {
     const pk = ((playKeyPc % 12) + 12) % 12;
     const useFlat = FLAT_KEYS.has(pk);
     const tbl = useFlat ? FLAT_NAMES : SHARP_NAMES;
-    // 實戰樂理拼法：流行樂的大三／屬七借用和弦寫 Bb / Eb（C 調 bVI 寫 Ab 而非 G#，如 Ab → Bb7 → C），僅小三和弦保留 A#m / D#m / G#m
+    // 依調號與級數拼寫：調內和弦一律照調號（B 調的 III 寫 D#7、F# 調的 III 寫 A#，絕不寫成 Eb7／Bb）；
+    // 只有調外借用的 bII／bIII／bVI／bVII 大三／屬七寫降記號（C 調 Ab → Bb7 → C、G 調 Bb），小三和弦維持調號拼法
     const isMajLike = !qual || qual === '7' || qual === 'maj7' || qual === 'sus4';
-    const rootNm = (isMajLike && (r === 10 || r === 3 || (r === 8 && pk === 0))) ? FLAT_NAMES[r] : tbl[r];
+    const deg = (r - pk + 12) % 12;
+    const rootNm = (isMajLike && (deg === 1 || deg === 3 || deg === 8 || deg === 10)) ? FLAT_NAMES[r] : tbl[r];
     let out = rootNm + (qual || '');
     if (bassPc != null && isFinite(bassPc)) {
       const b = ((bassPc % 12) + 12) % 12;
@@ -3232,6 +3234,8 @@ function guitarStrumChord(midis, opts) {
       if (introIdxs.length && firstT > 1.5) appendInterlude('前奏', introIdxs);
 
       const bpmForSheet = Number(gSt.data.bpm) || 92;
+      ktv.sheetBpm = bpmForSheet;   // 讓全站共用的 lySingEnd 用同一個拍速估算無逐字時間句子的唱完長度
+      ktv.sheetBpmVid = gSt.vid;
       const cleanBeatsForSheet = getCleanBeats(gSt.data, bpmForSheet);
       const barPhaseForSheet = getSongBarPhase(gSt.data, cleanBeatsForSheet, bpmForSheet);
       const edgePad = Math.min(0.28, (60 / bpmForSheet) * 0.45);
@@ -3410,7 +3414,7 @@ function guitarStrumChord(midis, opts) {
             txt.textContent = (rmOn && !rmSub && typeof romajiWordText === 'function') ? romajiWordText(k, wi, rawTxt, true) : rawTxt;
             const wtStart = w[0] + off;
             cell.dataset.wt = String(wtStart.toFixed(2));
-            wordEls.push({ el: txt, t0: wtStart, d: Math.max(0.05, Number(w[1]) || 0.25) });
+            wordEls.push({ el: txt, t0: wtStart, d: Math.max(0.05, Number(w[1]) || 0.25), line: k, wi });
             cell.appendChild(txt);
             row.appendChild(cell);
           });
@@ -3426,10 +3430,11 @@ function guitarStrumChord(midis, opts) {
           // 防止句後接 10–20 秒間奏時把最後幾個字硬拉進間奏尾端
           const maxSingDur = Math.max(2.6, wSum * Math.min(0.95, Math.max(0.42, (60 / bpmForSheet) * 0.90)) + 1.4);
           const lineDur = Math.min(rawLineDur, maxSingDur);
-          const tokStarts = [];
+          const tokStarts = [], tokA = [];
           let acc = 0;
           for (let ti = 0; ti < toks.length; ti++) {
             tokStarts.push(lineT0 + (acc / wSum) * lineDur);
+            tokA.push(acc / wSum);
             acc += weights[ti];
           }
           const slotMap = new Map();
@@ -3483,7 +3488,7 @@ function guitarStrumChord(midis, opts) {
             txt.textContent = tk;
             const td = Math.max(0.06, (weights[ti] / wSum) * lineDur);
             cell.dataset.wt = String(tokStarts[ti].toFixed(2));
-            wordEls.push({ el: txt, t0: tokStarts[ti], d: td });
+            wordEls.push({ el: txt, t0: tokStarts[ti], d: td, line: k, tok: [tokA[ti], tokA[ti] + weights[ti] / wSum] });
             cell.appendChild(txt);
             row.appendChild(cell);
           });
@@ -4546,6 +4551,8 @@ function guitarStrumChord(midis, opts) {
 
     // 同步歌詞列、KTV 逐字變色與和弦膠囊高亮（每幀嚴格只允許 1 句為 .cur，避免相鄰兩句同時亮起或捲動裁切）
     let activeRow = null;
+    // KTV 逐字掃色與換句：跟所有歌詞面同一個時鐘 ltNow({micLag:false}) 與同一個 lyWordFrac
+    const ltLy = (typeof ltNow === 'function' && typeof lyWordFrac === 'function') ? ltNow({ micLag: false }) : null;
     const jh = (gSt.jumpHint && performance.now() < gSt.jumpHint.until) ? gSt.jumpHint.line : -1;
     let curNodeIdx = -1;
     if (jh >= 0) {
@@ -4560,6 +4567,15 @@ function guitarStrumChord(midis, opts) {
       if (curNodeIdx < 0) {
         for (let i = 0; i < gSt.sheetNodes.length; i++) {
           if (t >= gSt.sheetNodes[i].t0 - 0.12) curNodeIdx = i; else break;
+        }
+      }
+      // 歌詞句一律跟所有歌詞面同一個換句規則（lyCurLine）；只有落在純和弦間奏框時才保留間奏框高亮
+      if (ltLy != null && typeof lyCurLine === 'function' && !(curNodeIdx >= 0 && gSt.sheetNodes[curNodeIdx].isInterlude)) {
+        const kLy = lyCurLine(ltLy);
+        if (kLy >= 0) {
+          for (let i = 0; i < gSt.sheetNodes.length; i++) {
+            if (!gSt.sheetNodes[i].isInterlude && gSt.sheetNodes[i].line === kLy) { curNodeIdx = i; break; }
+          }
         }
       }
     }
@@ -4580,13 +4596,14 @@ function guitarStrumChord(midis, opts) {
           nd.wasCur = true;
           for (let j = 0; j < nd.words.length; j++) {
             const w = nd.words[j];
-            if (t >= w.t0 + w.d) {
+            const f = ltLy == null ? Math.max(0, Math.min(1, (t - w.t0) / w.d))
+              : (w.tok ? lyTokFrac(lyLineFrac(w.line, ltLy), w.tok[0], w.tok[1]) : lyWordFrac(w.line, w.wi, ltLy));
+            if (f >= 1) {
               if (w.el.className !== 'gtrTxt done') w.el.className = 'gtrTxt done';
               if (w.el._hadP) { w.el.style.removeProperty('--p'); w.el._hadP = false; }
-            } else if (t >= w.t0) {
+            } else if (f > 0) {
               if (w.el.className !== 'gtrTxt now') w.el.className = 'gtrTxt now';
-              const pct = Math.max(0, Math.min(100, Math.round(((t - w.t0) / w.d) * 100)));
-              w.el.style.setProperty('--p', pct + '%');
+              w.el.style.setProperty('--p', lyPctStr(f));
               w.el._hadP = true;
             } else {
               if (w.el.className !== 'gtrTxt') w.el.className = 'gtrTxt';

@@ -10,9 +10,9 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=1de16b80">
+<link rel="stylesheet" href="/static/css/base.css?v=95b7268c">
 <link rel="stylesheet" href="/static/css/views.css?v=6edfbc66">
-<link rel="stylesheet" href="/static/css/modes.css?v=ae395e8d">
+<link rel="stylesheet" href="/static/css/modes.css?v=7c23d386">
 <link rel="stylesheet" href="/static/css/chords.css?v=eee86c57">
 <link rel="stylesheet" href="/static/css/mascot.css?v=e75f3736">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -797,14 +797,14 @@
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=67f3e48d"></script>
 <script src="/static/js/02-pitch-core.js?v=7ede3bb8"></script>
-<script src="/static/js/03-player-lyrics.js?v=ec069be8"></script>
+<script src="/static/js/03-player-lyrics.js?v=fd96acd3"></script>
 <script src="/static/js/04-take-review.js?v=3377f01c"></script>
-<script src="/static/js/05-melody-mix.js?v=8a06f588"></script>
+<script src="/static/js/05-melody-mix.js?v=209a223e"></script>
 <script src="/static/js/06-home-records.js?v=25e8c48b"></script>
 <script src="/static/js/07-teaching-boot.js?v=b25c3fe5"></script>
-<script src="/static/js/08-modes-bridge.js?v=1ddd2343"></script>
+<script src="/static/js/08-modes-bridge.js?v=0417595e"></script>
 <script src="/static/js/09-tour.js?v=f21f356a"></script>
-<script src="/static/js/10-guitar-chords.js?v=c933e290"></script>
+<script src="/static/js/10-guitar-chords.js?v=7c5fac57"></script>
 <script src="/static/js/11-mascot.js?v=6cbcc54e"></script>
 </body>
 </html>

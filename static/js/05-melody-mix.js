@@ -871,6 +871,140 @@ function toggleKlineMode(want){
   toast(ui.klineMode ? '已開啟台股 K 棒模式（點頂列「K棒」隨時切回原版）' : '已切回原版音高條', 2600, 'now');
   return ui.klineMode;
 }
+// ===== 音高條底部 KTV 歌詞列（drawLane／drawLaneKline 共用，單一來源） =====
+// 歌詞固定不捲動（音高條照常捲）：目前這句靜止排在左邊，字形依 lyWordFrac 由左至右掃色，
+// 跟歌詞頁／左欄／子母小窗／迷你列／吉他譜同一個時鐘 ltNow({micLag:false})、同一條換句規則 lyCurLine；
+// 同列右側淡淡預告下一句；空檔 ≥ KTV_COUNTIN_GAP 秒後的句子開唱前 3 秒在句首前出現 ●●● → ●● → ● 倒數點。
+const KTV_COUNTIN_GAP = 3;   // 使用者需求：長空檔（約 3 秒以上）後才出 KTV 倒數點
+function _ktvBandTxt(k, wi, origTxt, hasWords, rmOn, rmSub){
+  if (!rmOn) return [origTxt, ''];
+  const rt = hasWords ? romajiWordText(k, wi, origTxt, false) : romajiLineText(k);
+  return rmSub ? [origTxt, rt] : [rt || origTxt, origTxt];
+}
+function drawLaneKtvBand(g, o){
+  const T = ktv.times; if (!T || !T.length || !ktv.lines) return;
+  const { W, H, padL, lyBand, dpr, font, small, fs, origFs, yb, ltLy, rmOn, rmSub, marks, MK, col } = o;
+  const bandTop = H - lyBand;
+  g.save(); g.globalAlpha = col.bgAlpha; g.fillStyle = col.bg; g.fillRect(padL, bandTop, W - padL, lyBand); g.restore();
+  g.textBaseline = 'bottom';
+  const hits = ui.laneWordHits;
+  const drill = ui.state === 'drill' && ktv.drill;
+  let k = typeof lyCurLine === 'function' ? lyCurLine(ltLy) : ktv.i;
+  if (k == null || k < 0) k = 0;   // 前奏：第一句先靜靜排好（未唱顏色）等倒數
+  // 暫停／剛載入預覽：直接顯示使用者選的那一句（不讓預覽時間 T[i]-0.6 退回上一句）
+  const previewOnly = !ktv.playing && !drill && ktv.i != null && ktv.i >= 0 && ktv.i < T.length;
+  if (previewOnly) k = ktv.i;
+  // KTV 提前預讀：這句最後一個字唱完就把下一句移到主位置（全尺寸、未唱顏色＋倒數點），讓你間奏中就看得到要唱的詞；
+  // 其他畫面的「亮哪一句」規則不變，掃色仍由 lyWordFrac 在開唱那一刻才開始；鎖定循環區段時不預讀（播放會跳回）
+  const loopLocked = !!(ktv.lyLoop && ktv.lyLoop.locked);
+  if (!drill && !previewOnly && !loopLocked && ktv.hold == null && k + 1 < T.length && ltLy != null && ltLy >= T[k] && ltLy >= lySingEnd(k)) k = k + 1;
+  if (k >= T.length) return;
+  const dotR = Math.max(2.5*dpr, fs * 0.12), dotGap = dotR * 1.1, dotsW = 6 * dotR + 2 * dotGap;
+  const gapBefore = q => q > 0 ? T[q] - lySingEnd(q - 1) : T[q];
+  const countIn = q => {
+    if (q < 0 || q >= T.length || ltLy == null || gapBefore(q) < KTV_COUNTIN_GAP) return 0;
+    const left = T[q] - ltLy;
+    return (left > 0 && left <= 3) ? Math.max(1, Math.min(3, Math.ceil(left))) : 0;
+  };
+  const drawDots = (n, xr, cy) => {   // 右緣貼著句首，由右往左排
+    g.fillStyle = col.dots;
+    for (let i = 0; i < n; i++){ g.beginPath(); g.arc(xr - dotR - i * (2*dotR + dotGap), cy, dotR, 0, Math.PI*2); g.fill(); }
+  };
+  const x0 = Math.round(padL + dotsW + 14*dpr), xMax = W - 10*dpr;   // 句首左邊整首固定留倒數點位置：換句、倒數出現消失都 0 位移
+  // ---- 目前這句：靜態排版 ----
+  const hasWords = !!(ktv.words && ktv.words[k] && ktv.words[k].length);
+  const rawWs = hasWords ? ktv.words[k] : [[T[k], lineEnd(k) - T[k], String(ktv.lines[k] || '')]];
+  const items = [];
+  rawWs.forEach((w, wi) => {
+    const origTxt = String(w[2] == null ? '' : w[2]).trim(); if (!origTxt) return;
+    const [mainTxt, subTxt] = _ktvBandTxt(k, wi, origTxt, hasWords, rmOn, rmSub);
+    if (mainTxt) items.push({ w, wi, mainTxt, subTxt, origTxt, rx: 0, tw: 0 });
+  });
+  const romajiMain = rmOn && !rmSub;
+  const gapFor = (prev, cur, fsz) => {
+    if (!prev || /^[,.;:!?'"’)\-]$/.test(cur)) return 0;
+    if (/[A-Za-z0-9'’]$/.test(prev) && /^[A-Za-z0-9]/.test(cur)) return Math.max(5*dpr, fsz * 0.28);
+    return romajiMain ? 5*dpr : 1*dpr;
+  };
+  const layout = fsz => {
+    const f = '700 ' + fsz + 'px ' + font;
+    let x = 0, prev = '';
+    for (const it of items){ x += gapFor(prev, it.mainTxt, fsz); it.rx = x; it.tw = _laneMeasure(g, f, it.mainTxt); x += it.tw; prev = it.mainTxt; }
+    return x;
+  };
+  const avail = Math.max(40*dpr, xMax - x0);
+  let lineFs = fs, totW = layout(fs);
+  if (totW > avail){
+    lineFs = Math.max(Math.round((small ? 11 : 14) * dpr), Math.floor(fs * avail / totW));
+    totW = layout(lineFs);
+  }
+  const fr = items.map(it => lyWordFrac(k, hasWords ? it.wi : 0, ltLy));
+  // 最小字級仍放不下的超長句：跟著掃色點平移，掃到的位置永遠看得到
+  let pan = 0;
+  if (totW > avail){
+    let wx = 0;
+    items.forEach((it, i) => { if (fr[i] >= 1) wx = it.rx + it.tw; else if (fr[i] > 0) wx = it.rx + it.tw * fr[i]; });
+    pan = Math.max(0, Math.min(totW - avail, wx - avail * 0.6));
+  }
+  const mainFont = '700 ' + lineFs + 'px ' + font, subFont = '500 ' + origFs + 'px ' + font;
+  const sil = lineSilent(k);
+  if (sil) g.globalAlpha = 0.35;
+  let subRight = -1e9;
+  items.forEach((it, i) => {
+    const xw = Math.round(x0 + it.rx - pan), f = fr[i];
+    if (xw > W || xw + it.tw < padL) return;
+    if (it.subTxt && it.subTxt !== it.mainTxt){
+      const xo = Math.max(xw, subRight + 3*dpr);
+      if (xo <= W){
+        if (g.font !== subFont) g.font = subFont;
+        g.fillStyle = (f > 0 && f < 1) ? col.subNow : col.sub;
+        g.fillText(it.subTxt, Math.round(xo), Math.round(yb - lineFs - 4*dpr));
+        subRight = xo + _laneMeasure(g, subFont, it.subTxt);
+      }
+    }
+    if (g.font !== mainFont) g.font = mainFont;
+    let sungC = col.sung;
+    if (f >= 1 && marks && hasWords){ const mk = wordMk(k, it.wi); if (mk) sungC = MK[mk]; }   // 唱完的字：綠／黃／紅＝你唱得怎樣
+    if (f >= 1){ g.fillStyle = sungC; g.fillText(it.mainTxt, xw, yb); }
+    else {
+      g.fillStyle = col.unsung; g.fillText(it.mainTxt, xw, yb);
+      if (f > 0){   // 字形本身由左至右掃色：同一個字畫兩次，第二次只露出已唱到的寬度
+        g.save(); g.beginPath(); g.rect(xw, yb - lineFs * 1.35, it.tw * f, lineFs * 1.7); g.clip();
+        g.fillStyle = sungC; g.fillText(it.mainTxt, xw, yb);
+        g.restore();
+      }
+    }
+    if (hits) hits.push({ x0: xw / dpr, x1: (xw + it.tw) / dpr, y0: bandTop / dpr, y1: H / dpr, t: Math.max(0, (hasWords ? it.w[0] : T[k]) + ktv.offset), k, text: it.origTxt });
+  });
+  g.globalAlpha = 1;
+  const lineRight = x0 + totW - pan;
+  if (!drill){ const n = countIn(k); if (n) drawDots(n, x0 - 8*dpr, yb - lineFs * 0.36); }
+  if (sil){
+    const lab = '影片沒唱這句', lf = '600 ' + (12*dpr) + 'px ' + font, lw = _laneMeasure(g, lf, lab);
+    g.font = lf; g.fillStyle = '#f0b43c';
+    if (lineRight + 10*dpr + lw <= xMax) g.fillText(lab, Math.round(lineRight + 10*dpr), yb);
+    else g.fillText(lab, x0, Math.round(yb - lineFs - (rmOn ? origFs + 10*dpr : 6*dpr)));
+    return;
+  }
+  // ---- 同列右側：下一句淡色預告（含倒數點）；放不下就只留倒數點 ----
+  const nk = k + 1;
+  if (drill || nk >= T.length || !ktv.lines[nk]) return;
+  const nFs = Math.max(Math.round(11*dpr), Math.round(lineFs * 0.6)), nFont = '600 ' + nFs + 'px ' + font;
+  const nDots = countIn(nk), dotsSpace = gapBefore(nk) >= KTV_COUNTIN_GAP ? dotsW + 8*dpr : 0;
+  const xn = Math.round(lineRight + 26*dpr), room = xMax - xn;
+  if (nDots && room >= dotsW) drawDots(nDots, xn + dotsW, yb - nFs * 0.36);
+  let nTxt = romajiMain ? (romajiLineText(nk) || String(ktv.lines[nk])) : String(ktv.lines[nk]);
+  const roomTxt = room - dotsSpace;
+  if (roomTxt < 3 * nFs) return;
+  if (_laneMeasure(g, nFont, nTxt) > roomTxt){
+    const chars = [...nTxt];
+    while (chars.length > 1 && _laneMeasure(g, nFont, chars.join('') + '…') > roomTxt) chars.pop();
+    nTxt = chars.join('') + '…';
+  }
+  const xt = xn + dotsSpace;
+  g.font = nFont; g.fillStyle = col.next; g.fillText(nTxt, xt, yb);
+  if (hits) hits.push({ x0: xt / dpr, x1: (xt + _laneMeasure(g, nFont, nTxt)) / dpr, y0: bandTop / dpr, y1: H / dpr, t: Math.max(0, T[nk] + ktv.offset), k: nk, text: String(ktv.lines[nk]) });
+}
 function drawLaneKline(now){
   const cv = $('lane'); if (!cv || !cv.offsetParent) return;
   if (ui.state === 'singing' && ktv.paused) now = ktv.paused;
@@ -1097,82 +1231,15 @@ function drawLaneKline(now){
     g.globalAlpha = 1;
   }
 
-  // 底部大字逐字歌詞列（方便跟唱不迷路；拼音開啟時主位顯示羅馬拼音逐字 KTV、上方附極淡小字原歌詞）
+  // 底部 KTV 歌詞列：靜態整句＋字形逐字掃色（與 drawLane 共用 drawLaneKtvBand；拼音開啟時主位羅馬拼音、上方極淡原歌詞）
+  ui.laneWordHits = [];
   if (ktv.times && lt != null && !ktv.solo){
     const rmOn = typeof romajiActive === 'function' && romajiActive();
-    const T = ktv.times, fs = rmOn ? Math.round(lyFs * 0.88) : lyFs, yb = H - 10*dpr;
-    const origFs = Math.round((small ? 10.5 : 11.5) * dpr);
-    g.fillStyle = 'rgba(9,11,16,.94)'; g.fillRect(padL, H - lyBand, W - padL, lyBand);
-    g.textBaseline = 'bottom';
-    let right = -1e9, origRight = -1e9, prevDrawTxt = '', prevLineK = -1;
-    const visK = [];
-    const t0Ly = d ? t0 : ((ltLy ?? lt ?? 0) - span * 0.28);
-    const t1Ly = d ? t1 : ((ltLy ?? lt ?? 0) + span * 0.72);
-    for (let k = 0; k < T.length; k++){
-      const end = lineEnd(k);
-      if (end < t0Ly - 4.0 || T[k] > t1Ly + 0.3) continue;
-      visK.push(k);
-    }
-    visK.sort((a, b) => T[a] - T[b] || a - b);
-    for (const k of visK){
-      const end = lineEnd(k);
-      const nextT = (k + 1 < T.length && T[k + 1] > T[k]) ? T[k + 1] : Infinity;
-      const availEnd = Math.max(T[k] + 0.25, Math.min(end, nextT - 0.12));
-      const rawWs = ktv.words && ktv.words[k] && ktv.words[k].length ? ktv.words[k] : [[T[k], end - T[k], ktv.lines[k]]];
-      const ws = rawWs.length > 1 ? rawWs.map((w, idx) => [w, idx]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]) : rawWs.map((w, idx) => [w, idx]);
-      const lineStr = String((ktv.lines && ktv.lines[k]) || '');
-      const enLine = /[A-Za-z]{2,}/.test(lineStr);
-      const baseFs = enLine ? Math.round((small ? 15 : 19) * dpr) : fs;
-      // 依本句在時間軸上實際可用的固定像素寬度自動縮放字級（不依賴目前捲動位置，杜絕中途跳動與越推越晚！）
-      let lineFs = baseFs;
-      const spanPx = Math.max(40*dpr, (availEnd - T[k]) * pps);
-      if (ws.length >= 2){
-        g.font = '700 ' + baseFs + 'px ' + font;
-        const unitGap = enLine ? Math.max(6*dpr, baseFs * 0.28) : (rmOn ? 5*dpr : 1.5*dpr);
-        let estW = 0, cntW = 0;
-        for (const [w, wi] of ws){
-          const ot = String(w[2]).trim(); if (!ot) continue;
-          const dt = rmOn ? (ktv.words && ktv.words[k] ? romajiWordText(k, wi, ot, false) : romajiLineText(k)) : ot;
-          if (!dt) continue;
-          estW += g.measureText(dt).width; cntW++;
-        }
-        estW += Math.max(0, cntW - 1) * unitGap;
-        if (estW > spanPx * 0.94){
-          lineFs = Math.max(Math.round((small ? 11 : (enLine ? 12 : 14)) * dpr), Math.floor(baseFs * (spanPx * 0.92 / estW)));
-        }
-      }
-      ws.forEach(([w, wi]) => {
-        const origTxt = String(w[2]).trim(); if (!origTxt) return;
-        const mainTxt = rmOn ? (ktv.words && ktv.words[k] ? romajiWordText(k, wi, origTxt, false) : romajiLineText(k)) : origTxt;
-        const nowW = ltLy >= w[0] && ltLy < w[0] + w[1], past = ltLy >= w[0] + w[1];
-        const drawTxt = rmOn ? mainTxt : origTxt;
-        if (!drawTxt) return;
-        g.font = '700 ' + lineFs + 'px ' + font;
-        const prevIsEn = /[A-Za-z0-9'’]$/.test(prevDrawTxt);
-        const curIsEn = /^[A-Za-z0-9]/.test(drawTxt);
-        const curIsPunct = /^[,.;:!?'"’)\-]$/.test(drawTxt);
-        const isNewLine = prevLineK !== -1 && k !== prevLineK;
-        const gapPx = isNewLine
-          ? (enLine ? Math.max(14*dpr, lineFs * 0.72) : Math.max(8*dpr, lineFs * 0.38))
-          : (curIsPunct ? 0 : ((prevIsEn && curIsEn) ? Math.max(5*dpr, lineFs * 0.28) : (rmOn ? 5*dpr : (lineFs < baseFs ? 1*dpr : 2*dpr))));
-        const xw = Math.max(xLy(w[0]), right + gapPx), tw = g.measureText(drawTxt).width;
-        right = xw + tw; prevDrawTxt = drawTxt; prevLineK = k;
-        if (xw > W || xw + tw < padL - 20*dpr) return;
-        if (rmOn && mainTxt !== origTxt){
-          g.font = '500 ' + origFs + 'px ' + font;
-          const xo = Math.max(xw, origRight + 2*dpr), to = g.measureText(origTxt).width;
-          if (xo <= W){
-            g.fillStyle = nowW ? 'rgba(232,240,255,.92)' : 'rgba(176,192,218,.72)';
-            g.fillText(origTxt, xo, yb - lineFs - 4*dpr);
-            origRight = xo + to;
-          }
-          g.font = '700 ' + lineFs + 'px ' + font;
-        }
-        g.fillStyle = nowW ? '#ffffff' : (past ? '#7d8aa3' : '#cfd9f2');
-        g.fillText(drawTxt, xw, yb);
-        if (nowW){ g.fillStyle = '#ff4d4f'; g.fillRect(xw, yb + 2*dpr, tw, 3*dpr); }
-      });
-    }
+    const rmSub = rmOn && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
+    drawLaneKtvBand(g, { W, H, padL, lyBand, dpr, font, small, fs: rmOn ? Math.round(lyFs * 0.88) : lyFs, origFs: Math.round((small ? 10.5 : 11.5) * dpr),
+      yb: Math.round(H - 10*dpr), ltLy: ltLy ?? lt, rmOn, rmSub, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
+      MK: {good: '#3ccf8a', warn: '#f0b43c', bad: '#ff7466'},
+      col: { bg: 'rgba(9,11,16,.94)', bgAlpha: 1, sung: '#ffffff', unsung: 'rgba(214,224,244,.5)', next: 'rgba(176,192,218,.5)', sub: 'rgba(176,192,218,.72)', subNow: 'rgba(232,240,255,.92)', dots: '#f5c542' } });
   }
   g.restore();
 
@@ -1942,119 +2009,15 @@ function drawLane(now){
       }
     }
   }
-  // the lyrics themselves along the time axis (with or without a reference): each word where it is sung,
-  // so the eyes never have to leave the strip
+  // 底部 KTV 歌詞列（全民K歌式）：音高條照常捲動，歌詞改成靜態整句、字形依 lyWordFrac 由左至右掃色；
+  // 跟歌詞頁等所有歌詞面同一個時鐘與換句規則，點字一樣能跳轉（ui.laneWordHits）
   ui.laneWordHits = [];
   if (ktv.times && lt != null && !ktv.solo){
-    const T = ktv.times, fs = rmOnLane ? Math.round((small ? 19 : 26) * dpr) : lyFs, yb = Math.round(H - 12*dpr), marks = ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started);
-    const origFs = Math.round((small ? 10.5 : 11.5) * dpr);
-    const origLyFont = '500 ' + origFs + 'px ' + font;
-    g.save(); g.globalAlpha = 0.94; g.fillStyle = th.panel; g.fillRect(padL, H - lyBand, W - padL, lyBand); g.restore();
-    g.textBaseline = 'bottom';
-    let right = -1e9, origRight = -1e9, prevDrawTxt = '', prevLineK = -1;
-    const MK = {good: '#3ccf8a', warn: '#f0b43c', bad: '#ff7466'};
-    const visLines = [];
-    const t0Ly = d ? t0 : ((ltLy ?? lt ?? 0) - span * 0.28);
-    const t1Ly = d ? t1 : ((ltLy ?? lt ?? 0) + span * 0.72);
-    for (let k = 0; k < T.length; k++){
-      const end = lineEnd(k);
-      // 往前多保留 4 秒視窗計算 right，確保前一句剛滑出左界時絕不讓下一句瞬間往左跳
-      if (end < t0Ly - 4.0 || T[k] > t1Ly + 0.3) continue;
-      visLines.push(k);
-    }
-    visLines.sort((a, b) => T[a] - T[b] || a - b);
-    for (const k of visLines){
-      const end = lineEnd(k);
-      const nextT = (k + 1 < T.length && T[k + 1] > T[k]) ? T[k + 1] : Infinity;
-      const availEnd = Math.max(T[k] + 0.25, Math.min(end, nextT - 0.12));
-      const rawWs = ktv.words && ktv.words[k] && ktv.words[k].length ? ktv.words[k] : [[T[k], end - T[k], ktv.lines[k]]];
-      const ws = rawWs.length > 1 ? rawWs.map((w, idx) => [w, idx]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]) : rawWs.map((w, idx) => [w, idx]);
-      const lineStr = String((ktv.lines && ktv.lines[k]) || '');
-      const enLine = /[A-Za-z]{2,}/.test(lineStr);
-      const baseFs = enLine ? Math.round((small ? 15 : 19) * dpr) : fs;
-      // 依本句在時間軸上實際可用的固定像素寬度自動縮放字級（完全不依賴 lt／padL，等速平滑滑動零跳動！）
-      let lineFs = baseFs;
-      const spanPx = Math.max(40*dpr, (availEnd - T[k]) * pps);
-      if (ws.length >= 2){
-        const probeFont = '700 ' + baseFs + 'px ' + font;
-        const rmSubLane0 = rmOnLane && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
-        const unitGap = enLine ? Math.max(6*dpr, baseFs * 0.28) : (rmOnLane ? 5*dpr : 1.5*dpr);
-        let estW = 0, cntW = 0;
-        for (const [w, wi] of ws){
-          const ot = String(w[2]).trim(); if (!ot) continue;
-          const rt = rmOnLane ? (ktv.words && ktv.words[k] ? romajiWordText(k, wi, ot, false) : romajiLineText(k)) : ot;
-          const dt = rmOnLane ? (rmSubLane0 ? ot : rt) : ot;
-          if (!dt) continue;
-          estW += _laneMeasure(g, probeFont, dt); cntW++;
-        }
-        estW += Math.max(0, cntW - 1) * unitGap;
-        if (estW > spanPx * 0.94){
-          lineFs = Math.max(Math.round((small ? 11 : (enLine ? 12 : 14)) * dpr), Math.floor(baseFs * (spanPx * 0.92 / estW)));
-        }
-      }
-      const mainLyFont = '700 ' + lineFs + 'px ' + font;
-      const sil = lineSilent(k);
-      const rawXs = Math.round(xLy(T[k]));
-      const lineGapMin = enLine ? Math.max(14*dpr, lineFs * 0.72) : Math.max(9*dpr, lineFs * 0.42);
-      const xs = (prevLineK !== -1 && k !== prevLineK) ? Math.round(Math.max(rawXs, right + lineGapMin * 0.5)) : rawXs;
-      if (xs >= padL - 2*dpr && xs <= W){
-        g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1*dpr;
-        g.beginPath(); g.moveTo(xs, yb - lineFs - (rmOnLane ? origFs + 10*dpr : 6*dpr)); g.lineTo(xs, yb + 2*dpr); g.stroke();   // where each line starts
-      }
-      if (sil && xs < W && xs > padL - 120*dpr){
-        g.font = '600 '+(12*dpr)+'px '+font; g.fillStyle = '#f0b43c'; g.fillText('影片沒唱這句', Math.round(Math.max(padL + 2*dpr, xs + 3*dpr)), yb - lineFs - (rmOnLane ? origFs + 10*dpr : 6*dpr));
-      }
-      g.globalAlpha = sil ? 0.35 : 1;
-      ws.forEach(([w, wi]) => {
-        const origTxt = String(w[2]).trim(); if (!origTxt) return;
-        const rmSubLane = rmOnLane && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
-        const rmTxt = rmOnLane ? (ktv.words && ktv.words[k] ? romajiWordText(k, wi, origTxt, false) : romajiLineText(k)) : origTxt;
-        const mainTxt = rmSubLane ? origTxt : rmTxt;
-        const subTxt = rmSubLane ? rmTxt : origTxt;
-        const nowW = ltLy >= w[0] && ltLy < w[0] + w[1], past = ltLy >= w[0] + w[1];
-        const drawTxt = rmOnLane ? mainTxt : origTxt;
-        if (!drawTxt) return;
-        const tw = _laneMeasure(g, mainLyFont, drawTxt);
-        // 恆速零跳動排版：完全依固定時間軸與字寬排佈，不再依 right > padL 做中途拉扯修正，字詞經過左界絕不瞬間跳位！
-        const prevIsEn = /[A-Za-z0-9'’]$/.test(prevDrawTxt);
-        const curIsEn = /^[A-Za-z0-9]/.test(drawTxt);
-        const curIsPunct = /^[,.;:!?'"’)\-]$/.test(drawTxt);
-        const isNewLine = prevLineK !== -1 && k !== prevLineK;
-        const gapPx = isNewLine
-          ? lineGapMin
-          : (curIsPunct ? 0 : ((prevIsEn && curIsEn) ? Math.max(5*dpr, lineFs * 0.28) : (rmOnLane ? 5*dpr : (lineFs < baseFs ? 1*dpr : 2*dpr))));
-        const xw = Math.max(xLy(w[0]), right + gapPx);
-        right = xw + tw; prevDrawTxt = drawTxt; prevLineK = k;
-        if (xw > W - 4*dpr || xw + tw < padL - 20*dpr) return;
-        if (rmOnLane && subTxt && subTxt !== mainTxt){
-          const to = _laneMeasure(g, origLyFont, subTxt);
-          const xo = Math.max(xw, origRight + 3*dpr);
-          if (xo <= W){
-            if (g.font !== origLyFont) g.font = origLyFont;
-            g.fillStyle = nowW ? 'rgba(232,240,255,.94)' : 'rgba(176,192,218,.78)';
-            g.fillText(subTxt, Math.round(xo), Math.round(yb - lineFs - 4*dpr));
-            origRight = xo + to;
-          }
-        }
-        if (g.font !== mainLyFont) g.font = mainLyFont;
-        let c = nowW ? '#ffffff' : '#dce4f6';
-        if (past){ const mk = marks && ktv.words ? wordMk(k, wi) : null; c = mk ? MK[mk] : '#7d8aa3'; }   // 唱過的字：綠／黃／紅＝你唱得怎樣（沒量到就灰）
-        const rxw = Math.round(xw);
-        g.fillStyle = c; g.fillText(drawTxt, rxw, yb);
-        ui.laneWordHits.push({
-          x0: xw / dpr, x1: (xw + tw) / dpr,
-          y0: (H - lyBand) / dpr, y1: H / dpr,
-          t: Math.max(0, w[0] + ktv.offset), k, text: origTxt
-        });
-        if (nowW){
-          // 唱到這個音節：底部 KTV 逐字進度亮白掃線
-          const frac = Math.max(0.04, Math.min(1, (ltLy - w[0]) / Math.max(0.06, w[1])));
-          g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(rxw, yb + 2*dpr, tw, 3*dpr);
-          g.fillStyle = '#ffffff'; g.fillRect(rxw, yb + 2*dpr, tw * frac, 3*dpr);
-        }
-      });
-      g.globalAlpha = 1;
-    }
+    const rmSubLane = rmOnLane && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
+    drawLaneKtvBand(g, { W, H, padL, lyBand, dpr, font, small, fs: rmOnLane ? Math.round((small ? 19 : 26) * dpr) : lyFs, origFs: Math.round((small ? 10.5 : 11.5) * dpr),
+      yb: Math.round(H - 12*dpr), ltLy: ltLy ?? lt, rmOn: rmOnLane, rmSub: rmSubLane, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
+      MK: {good: '#3ccf8a', warn: '#f0b43c', bad: '#ff7466'},
+      col: { bg: th.panel, bgAlpha: 0.94, sung: '#ffffff', unsung: 'rgba(214,224,244,.5)', next: 'rgba(176,192,218,.5)', sub: 'rgba(176,192,218,.78)', subNow: 'rgba(232,240,255,.94)', dots: '#f5c542' } });
   }
   g.restore();
   // 左側音階尺規（首調唱名用 Studio 極簡直式音階尺規、絕對音名才畫精準 C 大調黑白鋼琴鍵；離屏快取單次 drawImage <0.05ms）
@@ -2292,11 +2255,13 @@ function drawLane(now){
       _nowGlowCache.grd = grd;
     }
     g.fillStyle = _nowGlowCache.grd;
-    g.fillRect(xNow - glowW, 0, glowW * 2, H);
+    // 播放頭只畫到歌詞帶上緣：靜態 KTV 歌詞不再被豎線切過（也不會誤導成「線下那個字是現在」）
+    const nowBot = H - lyBand;
+    g.fillRect(xNow - glowW, 0, glowW * 2, nowBot);
     g.strokeStyle = d ? 'rgba(255,250,240,.92)' : 'rgba(244,240,232,.78)';
     g.lineWidth = 1.6 * dpr;
     g.setLineDash([]);
-    g.beginPath(); g.moveTo(xNow, 0); g.lineTo(xNow, H); g.stroke();
+    g.beginPath(); g.moveTo(xNow, 0); g.lineTo(xNow, nowBot); g.stroke();
     g.fillStyle = 'rgba(248,244,236,.92)';
     g.beginPath();
     g.moveTo(xNow - 4.5 * dpr, 0);

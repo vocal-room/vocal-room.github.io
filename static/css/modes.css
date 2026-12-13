@@ -783,7 +783,11 @@
 .lm-line .lm-drill-btn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.30);color:#ffffff}
 .lm-line.cur .w{color:rgba(255,255,255,.54)}
 .lm-line.cur .w.done{color:#ffffff}
-.lm-line.cur .w.now{color:#ffffff;background-image:linear-gradient(90deg,var(--accent) var(--p,0%),var(--accent-bg) var(--p,0%));background-repeat:no-repeat;background-size:100% 3px;background-position:0 100%;padding-bottom:2px}
+.lm-line.cur .w.now{color:#ffffff}
+/* KTV 逐字掃色：字形本身由左至右染亮（--p 由 lyWordFrac 統一算，跟所有歌詞面同一刻） */
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  .lm-line.cur .w.now{color:transparent;background-image:linear-gradient(90deg,#ffffff var(--p,0%),rgba(255,255,255,.54) var(--p,0%));-webkit-background-clip:text;background-clip:text}
+}
 .lm-empty{margin:auto;text-align:center;color:var(--muted);font-size:16px;padding:32px 16px}
 /* 練唱去框通透 OLED 主舞台（橫屏同樣拿掉多餘灰盒邊框，讓深色氛圍光呼吸！） */
 #lmSingPanel{position:relative;display:flex;flex-direction:column;gap:0;flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;padding:2px 0 4px;box-sizing:border-box}
@@ -1503,7 +1507,6 @@
     border-left-color:rgba(108,140,255,.85);
     background:rgba(255,255,255,.075);
     color:#fff;
-    font-weight:700;
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
   }
   #lyView .lyline .dot{width:7px;height:7px;flex:0 0 7px;background:rgba(255,255,255,.16)}
