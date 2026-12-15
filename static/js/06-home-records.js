@@ -356,9 +356,10 @@ function renderHomeGrid(){
     sleeve.appendChild(artWrap);
     const meta = el('div', 'vMeta');
     meta.appendChild(el('div', 'vSong', it.song || ''));
-    const subArtist = it.artist || '';
+    const subArtist = it.artist || it.channel || '';
     if (subArtist || (isExplore && it.tag)){
-      const subEl = subArtist ? makeArtistEl('vArtist', subArtist) : el('div', 'vArtist', '');
+      const subEl = el('div', 'vArtist');
+      if (subArtist) subEl.appendChild(makeArtistEl('', subArtist));
       if (isExplore && it.tag){
         subEl.append(document.createTextNode((subArtist ? ' · ' : '') + it.tag));
       }
@@ -658,7 +659,7 @@ function renderHomeHero(){
   if (statsEl){
     const parts = [];
     if (artist){
-      parts.push({ cls: 'hhStat hhStatArtist', text: artist, title: '' });
+      parts.push({ cls: 'hhStat hhStatArtist', text: artist, title: '', isArtist: true });
     }
     if (plItem && plItem.diff && typeof plItem.diff === 'object' && plItem.diff.level){
       const d = plItem.diff;
@@ -694,7 +695,7 @@ function renderHomeHero(){
           sep.setAttribute('aria-hidden', 'true');
           statsEl.appendChild(sep);
         }
-        const sp = el('span', p.cls, p.text);
+        const sp = p.isArtist ? makeArtistEl(p.cls, p.text) : el('span', p.cls, p.text);
         if (p.title) sp.title = p.title;
         statsEl.appendChild(sp);
       });
@@ -795,9 +796,13 @@ function renderHomeQuickRec(){
   const frag = document.createDocumentFragment();
   items.forEach(it => {
     const isNow = !!(curVid && curVid === it.vid);
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'hqrCard' + (isNow ? ' playing' : '');
+    const card = el('div', 'hqrCard' + (isNow ? ' playing' : ''));
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.onkeydown = e => {
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); card.click(); }
+    };
     const artWrap = el('div', 'hqrCovWrap');
     const img = document.createElement('img');
     img.className = 'hqrCov';
@@ -813,8 +818,13 @@ function renderHomeQuickRec(){
     const meta = el('div', 'hqrInfo');
     meta.appendChild(el('div', 'hqrName', it.song));
     const ago = (it.ts || it.d) && typeof fmtPlayAgo === 'function' ? fmtPlayAgo(it.ts, it.d) : '';
-    const subTxt = [it.artist, ago].filter(Boolean).join(' · ');
-    if (subTxt) meta.appendChild(el('div', 'hqrSub', subTxt));
+    const qArtist = it.artist || it.channel || '';
+    if (qArtist || ago){
+      const subEl = el('div', 'hqrSub');
+      if (qArtist) subEl.appendChild(makeArtistEl('hqrArt', qArtist));
+      if (ago) subEl.append(document.createTextNode((qArtist ? ' · ' : '') + ago));
+      meta.appendChild(subEl);
+    }
     const playIc = el('span', 'hqrPlay');
     playIc.setAttribute('aria-hidden', 'true');
     playIc.innerHTML = '<svg class="ico fill" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 8 5.2z"/></svg>';
@@ -4799,11 +4809,56 @@ function sugPos(){
   box.style.maxHeight = pre.maxHeight + 'px';
 }
 // ==================== 輕量歌手頁（熱門歌＋播放數＋專輯展開） ====================
-function makeArtistEl(cls, name){
-  const a = String(name || '').trim();
-  const s = el('span', (cls ? cls + ' ' : '') + 'artLink', a);
-  s.title = '查看「' + a + '」熱門歌與專輯';
-  s.onclick = e => { e.stopPropagation(); openArtistPage(a); };
+const _ART_COLLAB_RE = /(\s+(?:feat\.?|ft\.?|featuring)\s+|\s*[×✕、／]\s*)/i;
+function cleanArtistQuery(name){
+  let a = String(name || '').trim();
+  if (!a) return '';
+  a = a.replace(/\s*-\s*topic$/i, '')
+       .replace(/(?:\s+|-)(?:official|官方頻道|官方频道|vevo|channel)\s*$/ig, '')
+       .trim();
+  if (a.length > 80){
+    const parts = a.split(_ART_COLLAB_RE).map(x => x.trim()).filter(Boolean);
+    if (parts.length && parts[0].length <= 80) a = parts[0];
+    else a = a.slice(0, 80).trim();
+  }
+  return a;
+}
+function makeArtistEl(cls, name, opts){
+  opts = opts || {};
+  const disp = String(name || '').trim();
+  const raw = String(opts.rawName || disp).trim();
+  const bid = String(opts.bid || '').trim();
+  const bindLink = (node, label, queryName, nodeBid) => {
+    const q = cleanArtistQuery(queryName || label);
+    node.title = '查看「' + (q || label) + '」熱門歌與專輯';
+    if (opts.stopMouseDown) node.onmousedown = e => { e.preventDefault(); e.stopPropagation(); };
+    node.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof opts.onOpen === 'function') opts.onOpen(q || label);
+      openArtistPage(q || label, nodeBid || '');
+    };
+  };
+  const segs = disp ? disp.split(_ART_COLLAB_RE) : [];
+  if (segs.length >= 3 && !bid){
+    const wrap = el('span', (cls ? cls + ' ' : '') + 'artLinks');
+    for (let i = 0; i < segs.length; i++){
+      const part = segs[i];
+      if (!part) continue;
+      if (i % 2 === 1){
+        wrap.append(document.createTextNode(part));
+      } else {
+        const nm = part.trim();
+        if (!nm) continue;
+        const s = el('span', 'artLink', nm);
+        bindLink(s, nm, nm, '');
+        wrap.appendChild(s);
+      }
+    }
+    return wrap;
+  }
+  const s = el('span', (cls ? cls + ' ' : '') + 'artLink', disp);
+  bindLink(s, disp, raw, bid);
   return s;
 }
 const artPage = {open:false, name:'', bid:'', tab:'songs', onlyReady:false, loading:false, err:'', data:null, album:null, albumTracks:null, albumLoading:false, cache:new Map(), albumCache:new Map()};
@@ -4839,7 +4894,7 @@ async function fetchArtistLatest(ck, a, b){
   }
 }
 async function openArtistPage(name, bid){
-  const a = String(name || '').trim();
+  const a = cleanArtistQuery(name);
   const b = String(bid || '').trim();
   if (!a && !b) return;
   if (!ktv.server){ toast('請用「開啟練唱調音器」開啟後再查看歌手頁。', 2600, 'now'); return; }
@@ -5644,7 +5699,7 @@ function sugShowRich(artists, songs, q, head, loading, expanded){
       if (s._other && otherHd !== s._other){ otherHd = s._other; frag.appendChild(el('div', 'hd', s._other === 'same' ? '同歌手其他歌' : '其他相關的歌')); }
       const idx = sug.items.length;
       sug.items.push(Object.assign({ kind: 'song' }, s));
-      const b = el('button', 'si'); b.type = 'button'; b.setAttribute('role', 'option'); b.tabIndex = -1;
+      const b = el('div', 'si'); b.setAttribute('role', 'option'); b.tabIndex = -1;
       if (s.thumb || s.id){
         const img = document.createElement('img'); img.className = 'siCov'; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
         img.src = s.thumb || ('https://i.ytimg.com/vi/' + encodeURIComponent(s.id) + '/mqdefault.jpg');
@@ -5653,8 +5708,20 @@ function sugShowRich(artists, songs, q, head, loading, expanded){
       }
       const info = el('div', 'siInfo');
       info.appendChild(el('span', 't', s.song));
-      const sub = [s.artist ? plArtistCanon(s.artist) : '', s.duration ? mmss(s.duration) : ''].filter(Boolean).join(' · ');
-      if (sub) info.appendChild(el('span', 'a', sub));
+      const artDisp = s.artist ? plArtistCanon(s.artist) : '';
+      const durTxt = s.duration ? mmss(s.duration) : '';
+      if (artDisp || durTxt){
+        const subEl = el('span', 'a');
+        if (artDisp){
+          subEl.appendChild(makeArtistEl('', artDisp, {
+            rawName: s.artist,
+            stopMouseDown: true,
+            onOpen: () => { sugHide(); if (typeof setSearchOpen === 'function') setSearchOpen(false); }
+          }));
+        }
+        if (durTxt) subEl.append(document.createTextNode((artDisp ? ' · ' : '') + durTxt));
+        info.appendChild(subEl);
+      }
       b.appendChild(info);
       if (s.id){
         const ab = el('span', 'siBadge addPl', '＋');
@@ -5757,7 +5824,7 @@ function sugPick(k, popts){
   const it = sug.items[k]; if (!it) return;
   if (it.kind === 'artist' || it._artistOnly){
     const nm = it.name || it.song;
-    sugHide(); setSearchOpen(false); openArtistPage(nm);
+    sugHide(); setSearchOpen(false); openArtistPage(nm, it.browse_id || '');
     return;
   }
   if (it.kind === 'switch_ver'){

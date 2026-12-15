@@ -4125,11 +4125,28 @@ function syncMiniDock(){
     const dur = ytDur() || Number(ktv.videoDur) || 0;
     const hasRes = !!(ktv.resumePos && String(ktv.resumePos.vid) === vid && Number(ktv.resumePos.t) > 1);
     const cur = ytTime() || (hasRes ? Number(ktv.resumePos.t) : 0);
-    const parts = [];
-    if (ktv.artist) parts.push(ktv.artist);
-    if (dur > 0 && !isDesktopListen()) parts.push((mmss(cur) || '0:00') + ' / ' + mmss(dur));   // 電腦版時間在左邊 #miniTime
-    $('miniSub').textContent = parts.join(' · ');
-    _miniLastTxt = '';
+    const artEl = $('miniArtist');
+    const timeEl = $('miniSubTime');
+    const artTxt = String(ktv.artist || '').trim();
+    const artBid = (typeof songMetaSt !== 'undefined' && songMetaSt && songMetaSt.cur && songMetaSt.cur.artist_bid) || '';
+    if (artEl){
+      const sig = artTxt + '|' + artBid;
+      if (artEl.dataset.sig !== sig){
+        artEl.dataset.sig = sig;
+        artEl.textContent = '';
+        if (artTxt){
+          if (typeof makeArtistEl === 'function'){
+            artEl.appendChild(makeArtistEl('', artTxt, { bid: artBid, onOpen: () => closeMiniQueuePop() }));
+          } else {
+            artEl.textContent = artTxt;
+          }
+        }
+      }
+    }
+    const mobileTime = (dur > 0 && !isDesktopListen()) ? ((artTxt ? ' · ' : '') + (mmss(cur) || '0:00') + ' / ' + mmss(dur)) : '';
+    if (timeEl) timeEl.textContent = mobileTime;
+    else if (!artEl) $('miniSub').textContent = [artTxt, (dur > 0 && !isDesktopListen()) ? ((mmss(cur) || '0:00') + ' / ' + mmss(dur)) : ''].filter(Boolean).join(' · ');
+    _miniLastTxt = mobileTime;
   }
   const playing = typeof pipIsPlaying === 'function' ? pipIsPlaying() : !!(ktv.playing || ktv.ytStateCode === 1);
   if ($('miniDisc')) $('miniDisc').classList.toggle('spin', playing);
@@ -4350,8 +4367,14 @@ function updateMiniDockSeek(cur, dur, fromDrag){
     const wide = isDesktopListen();
     const tm = $('miniTime');
     if (tm && wide && tm.textContent !== timeTxt) tm.textContent = timeTxt;
-    const nextTxt = wide ? (ktv.artist || '') : (ktv.artist ? (ktv.artist + ' · ' + timeTxt) : timeTxt);
-    if (nextTxt !== _miniLastTxt){ _miniLastTxt = nextTxt; sub.textContent = nextTxt; }
+    const timeEl = $('miniSubTime');
+    const nextTime = wide ? '' : ((ktv.artist ? ' · ' : '') + timeTxt);
+    if (timeEl){
+      if (nextTime !== _miniLastTxt){ _miniLastTxt = nextTime; timeEl.textContent = nextTime; }
+    } else {
+      const nextTxt = wide ? (ktv.artist || '') : (ktv.artist ? (ktv.artist + ' · ' + timeTxt) : timeTxt);
+      if (nextTxt !== _miniLastTxt){ _miniLastTxt = nextTxt; sub.textContent = nextTxt; }
+    }
   }
   // 只在手動拖曳進度條或尚未由平滑時鐘驅動時才由此更新歌詞，避免與 ktvTick 的平滑時鐘 lt 互相拉扯閃爍
   if (fromDrag || !ktv.playing) syncMiniDockLyric(cur);
@@ -4807,9 +4830,15 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('miniQueuePop') && !$('miniQueuePop').hidden) closeMiniQueuePop();
 });
-if ($('miniInfo')) $('miniInfo').addEventListener('click', () => {
-  toggleMiniQueuePop();
-});
+if ($('miniInfo')){
+  $('miniInfo').addEventListener('click', () => {
+    toggleMiniQueuePop();
+  });
+  $('miniInfo').addEventListener('keydown', e => {
+    if (e.target !== $('miniInfo')) return;
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggleMiniQueuePop(); }
+  });
+}
 if ($('miniLyric')) $('miniLyric').addEventListener('click', () => {
   closeMiniQueuePop();
   if ($('miniExpand')) $('miniExpand').click();
