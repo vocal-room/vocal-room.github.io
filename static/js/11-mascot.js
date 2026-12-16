@@ -17,18 +17,18 @@ const MASCOT_ORDER = ['hoshine', 'momo', 'yoha', 'hizuki', 'riko'];
 const MASCOT_HEAD_SCALE = {
   'hoshine:waifu': 1.00,
   'hoshine:daily': 1.00,
+  'hoshine:idle': 1.00,
+  'hoshine:sing': 1.00,
   'hoshine:guitar': 1.02,
   'hoshine:stage': 0.99,
   'hoshine:straight': 1.02,
   'hoshine:ponytail': 1.00,
-  'hoshine:walk_a': 1.10,
-  'hoshine:walk_b': 1.10,
-  'hoshine:climb_a': 1.17,
-  'hoshine:climb_b': 1.18,
-  'hoshine:sit_a': 1.03,
-  'hoshine:sit_b': 1.04,
-  'hoshine:cheer': 1.10,
-  'hoshine:hurt': 0.90,
+  'hoshine:walk': 1.00,
+  'hoshine:climb': 1.00,
+  'hoshine:sit': 0.93,
+  'hoshine:cheer': 1.00,
+  'hoshine:drag': 0.92,
+  'hoshine:hurt': 0.86,
   'momo:stage': 1.00,
   'momo:guitar': 1.01,
   'momo:walk_a': 1.03,
@@ -103,18 +103,62 @@ const MASCOT_ROSTER = {
     },
     looks: [
       { key: 'waifu',    label: '微編髮星空禮服', src: '/static/img/mascot/m1_waifu.png' },
-      { key: 'daily',    label: '雙馬尾黑紫帽 T', src: '/static/img/mascot/m1_daily.png' },
+      { key: 'daily',    label: '雙馬尾黑紫帽 T', src: '/static/img/mascot/vpet_hoshine/idle_0.png' },
       { key: 'guitar',   label: '雙馬尾木吉他',   src: '/static/img/mascot/m1_guitar.png' },
       { key: 'stage',    label: '雙馬尾星空裝',   src: '/static/img/mascot/m1_stage.png' },
       { key: 'straight', label: '氣質長直髮',     src: '/static/img/mascot/m1_straight.png' },
       { key: 'ponytail', label: '活力高馬尾',     src: '/static/img/mascot/m1_ponytail.png' }
     ],
     frames: {
-      walk:  ['/static/img/mascot/m1_walk_a.png',  '/static/img/mascot/m1_walk_b.png'],
-      climb: ['/static/img/mascot/m1_climb_a.png', '/static/img/mascot/m1_climb_b.png'],
-      sit:   ['/static/img/mascot/m1_sit_a.png',   '/static/img/mascot/m1_sit_b.png'],
-      cheer: '/static/img/mascot/m1_cheer.png',
-      hurt:  '/static/img/mascot/m1_hurt.png'
+      vpet: true,
+      walkFacing: 1,
+      climbFacing: 1,
+      idle:  [
+        '/static/img/mascot/vpet_hoshine/idle_0.png',
+        '/static/img/mascot/vpet_hoshine/idle_1.png',
+        '/static/img/mascot/vpet_hoshine/idle_2.png'
+      ],
+      sing:  [
+        '/static/img/mascot/vpet_hoshine/sing_0.png',
+        '/static/img/mascot/vpet_hoshine/sing_1.png',
+        '/static/img/mascot/vpet_hoshine/sing_2.png'
+      ],
+      walk:  [
+        '/static/img/mascot/vpet_hoshine/walk_0.png',
+        '/static/img/mascot/vpet_hoshine/walk_1.png',
+        '/static/img/mascot/vpet_hoshine/walk_2.png',
+        '/static/img/mascot/vpet_hoshine/walk_3.png',
+        '/static/img/mascot/vpet_hoshine/walk_4.png',
+        '/static/img/mascot/vpet_hoshine/walk_5.png'
+      ],
+      climb: [
+        '/static/img/mascot/vpet_hoshine/climb_0.png',
+        '/static/img/mascot/vpet_hoshine/climb_1.png',
+        '/static/img/mascot/vpet_hoshine/climb_2.png',
+        '/static/img/mascot/vpet_hoshine/climb_3.png',
+        '/static/img/mascot/vpet_hoshine/climb_4.png',
+        '/static/img/mascot/vpet_hoshine/climb_5.png'
+      ],
+      sit:   [
+        '/static/img/mascot/vpet_hoshine/sit_0.png',
+        '/static/img/mascot/vpet_hoshine/sit_1.png',
+        '/static/img/mascot/vpet_hoshine/sit_2.png'
+      ],
+      cheer: [
+        '/static/img/mascot/vpet_hoshine/cheer_0.png',
+        '/static/img/mascot/vpet_hoshine/cheer_1.png',
+        '/static/img/mascot/vpet_hoshine/cheer_2.png'
+      ],
+      drag:  [
+        '/static/img/mascot/vpet_hoshine/drag_0.png',
+        '/static/img/mascot/vpet_hoshine/drag_1.png',
+        '/static/img/mascot/vpet_hoshine/drag_2.png'
+      ],
+      hurt:  [
+        '/static/img/mascot/vpet_hoshine/hurt_0.png',
+        '/static/img/mascot/vpet_hoshine/hurt_1.png',
+        '/static/img/mascot/vpet_hoshine/hurt_2.png'
+      ]
     },
     rx: {
       happy: '/static/img/mascot/m1_rx_happy.png',
@@ -675,11 +719,11 @@ function mcPreloadMemberFrames(memberId) {
   const m = mcGetMember(memberId);
   if (!m) return;
   if (m.frames) {
-    if (Array.isArray(m.frames.walk)) m.frames.walk.forEach(s => mcGetImage(s));
-    if (Array.isArray(m.frames.climb)) m.frames.climb.forEach(s => mcGetImage(s));
-    if (Array.isArray(m.frames.sit)) m.frames.sit.forEach(s => mcGetImage(s));
-    if (m.frames.cheer) mcGetImage(m.frames.cheer);
-    if (m.frames.hurt) mcGetImage(m.frames.hurt);
+    const loadVal = v => {
+      if (Array.isArray(v)) v.forEach(s => mcGetImage(s));
+      else if (typeof v === 'string' && v) mcGetImage(v);
+    };
+    ['idle', 'sing', 'walk', 'climb', 'sit', 'cheer', 'drag', 'hurt'].forEach(k => loadVal(m.frames[k]));
   }
   if (m.rx) {
     if (m.rx.happy) mcGetImage(m.rx.happy);
@@ -979,494 +1023,123 @@ function mcDrawStar4(ctx, x, y, r, color) {
   ctx.fill();
 }
 
-// =====================================================================
-// 7A 星音 60 FPS 分層 2D 骨架（Nano Banana 拆件 ＋ 間隔校準的關節座標）
-//  - 純剛體旋轉／平移，每個零件等比 1:1，絕不拉伸變形
-//  - 眨眼、眼珠追滑鼠（裁切在眼白內）、雙馬尾阻尼彈簧、對嘴、呼吸
-// =====================================================================
-const MASCOT_RIG_HOSHINE = {
-  dir: '/static/img/mascot/rig_hoshine/',
-  height: 531,
-  foot: 126,
-  parts: {
-    head_clean:   { w: 286, h: 293, s: 1.00, p: [143, 272] },
-    hair_back:    { w: 290, h: 302, s: 0.96, p: [145, 250] },
-    torso:        { w: 180, h: 287, s: 0.68, p: [90, 248] },
-    twin_l:       { w: 165, h: 302, s: 0.88, p: [128, 34] },
-    twin_r:       { w: 163, h: 304, s: 0.88, p: [35, 34] },
-    arm_r:        { w: 138, h: 241, s: 0.64, p: [108, 22] },
-    arm_l:        { w: 139, h: 240, s: 0.64, p: [31, 22] },
-    leg_r:        { w: 88,  h: 274, s: 0.56, p: [44, 24] },
-    leg_l:        { w: 88,  h: 275, s: 0.56, p: [44, 24] },
-    eye_lash_r:   { w: 186, h: 151, s: 0.42, p: [110, 86] },
-    eye_sclera_r: { w: 186, h: 151, s: 0.42, p: [110, 86] },
-    eye_lash_l:   { w: 186, h: 152, s: 0.42, p: [75, 87] },
-    eye_sclera_l: { w: 186, h: 152, s: 0.42, p: [75, 87] },
-    iris_r:       { w: 116, h: 131, s: 0.40, p: [58, 66] },
-    iris_l:       { w: 116, h: 131, s: 0.40, p: [58, 66] },
-    eyes_half:    { w: 252, h: 73,  s: 0.74, p: [126, 36] },
-    eyes_closed:  { w: 240, h: 36,  s: 0.73, p: [120, 18] },
-    eyes_happy:   { w: 241, h: 47,  s: 0.73, p: [120, 24] },
-    eyes_effort:  { w: 200, h: 61,  s: 0.76, p: [100, 30] },
-    mouth_smile:  { w: 71,  h: 24,  s: 0.52, p: [35, 12] },
-    mouth_a:      { w: 80,  h: 63,  s: 0.50, p: [40, 31] },
-    mouth_open:   { w: 90,  h: 72,  s: 0.50, p: [45, 36] },
-    mouth_o:      { w: 51,  h: 64,  s: 0.50, p: [25, 32] },
-    mouth_wavy:   { w: 67,  h: 32,  s: 0.54, p: [33, 16] },
-    pom_r:        { w: 197, h: 191, s: 0.54, p: [98, 96] },
-    pom_l:        { w: 196, h: 191, s: 0.54, p: [98, 96] },
-    bump:         { w: 203, h: 136, s: 0.52, p: [101, 118] }
-  },
-  joints: {
-    head: [0, -133], hairBack: [0, -14],
-    twinL: [-103, -184], twinR: [103, -184],
-    armR: [-44, -114], armL: [44, -114],
-    legR: [-22, -14], legL: [22, -14],
-    pomR: [-70, 132], pomL: [70, 132],
-    bump: [0, -218]
-  },
-  face: {
-    eyeR: [-52, -78], eyeL: [52, -78],
-    irisBase: [0, -2], irisRX: 16, irisRY: 8,
-    eyesPair: [0, -76], mouth: [0, -37]
-  }
-};
-const mcRigImgs = {};
-const mcRigEyeBuf = { r: null, l: null };
-let mcRigLoadState = 0; // 0 未載入、 1 載入中、 2 全部就緒、 -1 失敗（安靜回退 2D 立繪）
-
-function mcRigEnsureLoaded() {
-  if (mcRigLoadState !== 0) return;
-  mcRigLoadState = 1;
-  const keys = Object.keys(MASCOT_RIG_HOSHINE.parts);
-  let left = keys.length;
-  let failed = false;
-  for (let i = 0; i < keys.length; i++) {
-    const k = keys[i];
-    mcRigImgs[k] = mcGetImage(MASCOT_RIG_HOSHINE.dir + k + '.png', rec => {
-      if (rec.failed) {
-        failed = true;
-        try { console.warn('[mascot-rig] failed to load part:', k); } catch (_) {}
-      }
-      left--;
-      if (left <= 0) mcRigLoadState = failed ? -1 : 2;
-    });
-  }
-}
-
-function mcRigActive(actor) {
-  if (!actor || actor.memberId !== 'hoshine' || actor.lookKey !== 'daily') return false;
-  if (mcRigLoadState === 0) mcRigEnsureLoaded();
-  return mcRigLoadState === 2;
-}
-
-function mcRigSpring(cur, vel, target, k, c, dt) {
-  const acc = (target - cur) * k - vel * c;
-  vel += acc * dt;
-  cur += vel * dt;
-  return [cur, vel];
-}
-
-function mcRigState(actor) {
-  if (!actor.rig) {
-    actor.rig = {
-      lastMs: 0,
-      blinkAt: performance.now() + mcRand(1800, 4200),
-      blinkT: -1,
-      doubleBlink: false,
-      lookX: 0, lookY: 0, lookVX: 0, lookVY: 0,
-      wanderX: 0, wanderY: 0, wanderAt: 0,
-      twinL: 4, twinLV: 0, twinR: -4, twinRV: 0,
-      mouthE: 0, mouthKey: 'mouth_smile'
-    };
-  }
-  return actor.rig;
-}
-
-// 依狀態算出骨架姿勢（角度：度，位移：骨架單位）
-function mcRigPose(actor, info, rs, t, bp) {
-  const st = info.state;
-  const P = {
-    bodyX: 0, bodyY: 0, bodyRot: 0, headRot: 0,
-    armR: 8, armL: -8, legR: 3, legL: -3, liftR: 0, liftL: 0,
-    eyes: 'open', mouth: 'smile', poms: false, bump: false,
-    lookX: null, dragPivot: false
-  };
-  const breathe = Math.sin(t * Math.PI * 2 * 0.32);
-  const facing = info.facing || 1;
-
-  if (st === 'walk' || st === 'walk_to_target' || st === 'walk_in' || st === 'walk_out' || st === 'run' || st === 'chase') {
-    const isRun = (st === 'run' || st === 'chase');
-    const s1 = Math.sin(actor.walkPhase);
-    const lift = isRun ? 30 : 22;
-    P.liftR = Math.max(0, s1) * lift;
-    P.liftL = Math.max(0, -s1) * lift;
-    P.legR = 3 + s1 * 12;
-    P.legL = -3 - s1 * 12;
-    P.armR = (isRun ? 20 : 12) - s1 * (isRun ? 16 : 12);
-    P.armL = -(isRun ? 20 : 12) + s1 * (isRun ? 16 : 12);
-    P.bodyY = -Math.abs(s1) * (isRun ? 6 : 4);
-    P.bodyRot = facing * (isRun ? 4 : 2.2);
-    P.headRot = -facing * 1.2 + s1 * 0.8;
-    P.lookX = facing * 0.75;
-  } else if (st === 'climb') {
-    const s1 = Math.sin(actor.climbPhase);
-    P.armR = 148 + s1 * 16;
-    P.armL = -(148 - s1 * 16);
-    P.liftR = Math.max(0, -s1) * 34;
-    P.liftL = Math.max(0, s1) * 34;
-    P.legR = 6 - s1 * 8; P.legL = -6 + s1 * 8;
-    P.bodyRot = s1 * 2;
-    P.headRot = -s1 * 2;
-    P.eyes = 'effort'; P.mouth = 'wavy';
-  } else if (st === 'slip_fail') {
-    P.armR = 118 + Math.sin(t * 40) * 6;
-    P.armL = -118 - Math.sin(t * 40) * 6;
-    P.eyes = 'effort'; P.mouth = 'o';
-  } else if (st === 'fall' || st === 'hop' || st === 'jump_up' || st === 'vault') {
-    const up = mcClamp(-(info.vy || 0) / 600, -1, 1);
-    P.armR = 40 + up * 18; P.armL = -40 - up * 18;
-    P.legR = 8; P.legL = -8;
-    P.liftR = 10; P.liftL = 4;
-    P.mouth = (st === 'fall' && (info.vy || 0) > 320) ? 'o' : 'a';
-    if (st === 'hop' || st === 'jump_up') P.eyes = 'happy';
-  } else if (st === 'land') {
-    P.bodyY = Math.sin(mcClamp(actor.landT / 0.22, 0, 1) * Math.PI) * 8;
-    P.armR = 18; P.armL = -18;
-  } else if (st === 'sit') {
-    const kick = Math.sin(t * 1.5);
-    if (info.perched) {
-      // 坐在封面邊緣：臀部壓在卡片頂緣、大腿縮進短褲（正面前縮）、小腿垂在封面前輕輕踢
-      P.bodyY = 28;
-      P.liftR = 34; P.liftL = 34;
-      P.legR = 6 + kick * 10;
-      P.legL = -6 - kick * 10;
-      P.armR = 30; P.armL = -30;
-    } else {
-      P.bodyY = 70;
-      P.legR = 58 + kick * 5; P.legL = -58 + kick * 5;
-      P.liftR = 8; P.liftL = 8;
-      P.armR = 20; P.armL = -20;
-    }
-    P.bodyY += breathe * 3;
-    if (info.playing) {
-      P.headRot = Math.sin(bp * 0.5) * 4;
-      if (info.vocalActive) P.mouth = 'sing';
-    }
-  } else if (st === 'hurt_sit') {
-    P.bodyY = 70;
-    P.legR = 60; P.legL = -60; P.liftR = 8; P.liftL = 8;
-    P.armR = 18;
-    P.armL = -152 + Math.sin(t * 6) * 8;
-    P.headRot = Math.sin(t * 6.5) * 2.5;
-    P.eyes = 'effort'; P.mouth = 'wavy'; P.bump = true;
-  } else if (st === 'drag') {
-    P.dragPivot = true;
-    P.armR = 42 + Math.sin(t * 8) * 10;
-    P.armL = -42 - Math.sin(t * 8 + 1) * 10;
-    P.legR = 4 + Math.sin(t * 5) * 4; P.legL = -4 + Math.sin(t * 5 + 1.4) * 4;
-    P.eyes = 'effort'; P.mouth = 'wavy';
-  } else if (st === 'cheer') {
-    const b = Math.max(0, Math.sin(bp));
-    P.armR = 104 + Math.sin(bp) * 8;
-    P.armL = -104 - Math.sin(bp) * 8;
-    P.bodyY = -b * 12;
-    P.legR = 6; P.legL = -6;
-    P.poms = true; P.eyes = 'happy';
-    P.mouth = Math.sin(bp * 0.5) > 0 ? 'open' : 'a';
-  } else if (st === 'dance') {
-    const s1 = Math.sin(bp * 0.5);
-    P.armR = 60 + s1 * 36; P.armL = -(60 - s1 * 36);
-    P.bodyY = -Math.abs(Math.sin(bp)) * 6;
-    P.bodyRot = s1 * 2.5; P.headRot = s1 * 3;
-    P.eyes = 'happy'; P.mouth = 'a';
-  } else if (st === 'sing') {
-    if (info.vocalActive) {
-      const s1 = Math.sin(bp * 0.5);
-      P.headRot = s1 * 4;
-      P.bodyRot = s1 * 2;
-      P.bodyY = -Math.max(0, Math.sin(bp)) * 3;
-      P.armR = 28 + s1 * 10; P.armL = -14;
-      P.mouth = 'sing';
-      if (info.highNote) P.eyes = 'happy';
-    } else {
-      P.headRot = Math.sin(bp * 0.5) * 2.5;
-      P.bodyY = breathe * 4;
-    }
-  } else if (st === 'wave' || st === 'greet') {
-    P.armL = -112 + Math.sin(actor.wavePhase) * 16;
-    P.eyes = 'happy'; P.mouth = 'a';
-  } else {
-    // idle：極安靜呼吸＋眼神跟著滑鼠
-    P.bodyY = breathe * 4;
-    P.armR = 8 + breathe * 1.5; P.armL = -8 - breathe * 1.5;
-    P.headRot = rs.lookX * 3 + Math.sin(t * 0.7) * 0.8;
-  }
-
-  if (actor.petT > 0 || info.rubbing) {
-    P.eyes = 'happy';
-    if (P.mouth === 'smile') P.mouth = 'a';
-    P.headRot += Math.sin(t * 10) * 3;
-  }
-  if (info.sleepy && (st === 'idle' || st === 'sit') && Date.now() - mcRt.pointerAt > 4000) {
-    P.eyes = 'closed'; P.mouth = 'smile';
-    P.headRot += 6;
-  }
-  if (info.dizzy) P.eyes = 'effort';
-  return P;
-}
-
-function mcRigDrawPart(ctx, key) {
-  const sp = MASCOT_RIG_HOSHINE.parts[key];
-  const rec = mcRigImgs[key];
-  if (!sp || !rec || !rec.ready) return;
-  ctx.drawImage(rec.img, -sp.p[0] * sp.s, -sp.p[1] * sp.s, sp.w * sp.s, sp.h * sp.s);
-}
-
-// 眼白內裁切眼珠：先畫在小畫布（眼白 source-atop 眼珠），再貼回臉上，眼珠移動絕不溢出到皮膚
-function mcRigDrawEye(ctx, side, lookX, lookY) {
-  const R = MASCOT_RIG_HOSHINE;
-  const sc = R.parts['eye_sclera_' + side];
-  const ir = R.parts['iris_' + side];
-  const scRec = mcRigImgs['eye_sclera_' + side];
-  const irRec = mcRigImgs['iris_' + side];
-  if (!scRec || !irRec) return;
-  let buf = mcRigEyeBuf[side];
-  if (!buf) {
-    buf = document.createElement('canvas');
-    buf.width = sc.w;
-    buf.height = sc.h;
-    mcRigEyeBuf[side] = buf;
-  }
-  const bctx = buf.getContext('2d');
-  bctx.globalCompositeOperation = 'source-over';
-  bctx.clearRect(0, 0, sc.w, sc.h);
-  bctx.drawImage(scRec.img, 0, 0, sc.w, sc.h);
-  bctx.globalCompositeOperation = 'source-atop';
-  const ixHead = R.face.irisBase[0] + lookX * R.face.irisRX - ir.p[0] * ir.s;
-  const iyHead = R.face.irisBase[1] + lookY * R.face.irisRY - ir.p[1] * ir.s;
-  bctx.drawImage(irRec.img,
-    (ixHead + sc.p[0] * sc.s) / sc.s, (iyHead + sc.p[1] * sc.s) / sc.s,
-    ir.w * ir.s / sc.s, ir.h * ir.s / sc.s);
-  bctx.globalCompositeOperation = 'source-over';
-  ctx.drawImage(buf, -sc.p[0] * sc.s, -sc.p[1] * sc.s, sc.w * sc.s, sc.h * sc.s);
-  mcRigDrawPart(ctx, 'eye_lash_' + side);
-}
-
-function mcDrawRigUnit(unitObj, info, cw, ch, padBot, dpr) {
-  const actor = unitObj.actor;
-  const R = MASCOT_RIG_HOSHINE;
-  const J = R.joints;
-  const F = R.face;
-  const rs = mcRigState(actor);
-  const nowMs = performance.now();
-  const isIdleCalm = info.state === 'idle' && !info.playing && !info.rubbing &&
-    actor.petT <= 0 && actor.spinT <= 0 && actor.landT <= 0 && rs.blinkT < 0 &&
-    Math.abs(rs.lookVX) < 0.06 && Math.abs(rs.twinLV) < 0.6;
-  if (isIdleCalm && rs.lastDrawMs && (nowMs - rs.lastDrawMs) < 33) return;
-  rs.lastDrawMs = nowMs;
-  const dt = rs.lastMs ? mcClamp((nowMs - rs.lastMs) / 1000, 0.001, 0.05) : 0.016;
-  rs.lastMs = nowMs;
-  const t = actor.emoteT;
-  const bp = mcRt.beatPhase + actor.slotOffset;
-  const s = unitObj.dispH / R.height;
-
-  const P = mcRigPose(actor, info, rs, t, bp);
-
-  // 眼神：滑鼠 6 秒內有動就看滑鼠，否則偶爾自己飄一下眼神
-  let headX = 0, headY = 0;
-  if (unitObj === mcCameoSt.unitObj) {
-    headX = mcCameoSt.x; headY = mcCameoSt.y - unitObj.dispH * 0.72;
-  } else if (!info.isSquad) {
-    headX = mcMain.x; headY = mcMain.y - unitObj.dispH * 0.72;
-  }
-  let tx = 0, ty = 0;
-  if (P.lookX != null) {
-    tx = P.lookX; ty = 0.1;
-  } else if (headX && Date.now() - mcRt.pointerAt < 6000) {
-    tx = mcClamp((mcRt.pointerX - headX) / 280, -1, 1);
-    ty = mcClamp((mcRt.pointerY - headY) / 280, -1, 1);
-  } else {
-    if (nowMs >= rs.wanderAt) {
-      rs.wanderAt = nowMs + mcRand(2600, 5200);
-      const r = Math.random();
-      rs.wanderX = r < 0.45 ? 0 : mcRand(-0.55, 0.55);
-      rs.wanderY = r < 0.45 ? 0 : mcRand(-0.2, 0.35);
-    }
-    tx = rs.wanderX; ty = rs.wanderY;
-  }
-  [rs.lookX, rs.lookVX] = mcRigSpring(rs.lookX, rs.lookVX, tx, 90, 15, dt);
-  [rs.lookY, rs.lookVY] = mcRigSpring(rs.lookY, rs.lookVY, ty, 90, 15, dt);
-
-  // 雙馬尾阻尼彈簧：移動時往後飄、輕微微風、拎起時跟著晃
-  const trail = mcClamp((info.vx || 0) * 0.05, -12, 12);
-  const breeze = Math.sin(t * 1.3) * 1.4;
-  const pend = P.dragPivot ? (actor.pendAngle || 0) * -40 : 0;
-  const bounce = (info.state === 'cheer' ? Math.sin(bp) * 6 : 0);
-  [rs.twinL, rs.twinLV] = mcRigSpring(rs.twinL, rs.twinLV, 4 + trail + breeze + pend + P.headRot * 0.5 - bounce, 70, 8, dt);
-  [rs.twinR, rs.twinRV] = mcRigSpring(rs.twinR, rs.twinRV, -4 + trail + breeze + pend + P.headRot * 0.5 + bounce, 70, 8, dt);
-
-  // 眨眼：3~5.8 秒一次，偶爾可愛連眨兩下（半閉→全閉→半閉 0.16 秒）
-  let eyeMode = P.eyes;
-  if (eyeMode === 'open') {
-    if (rs.blinkT < 0 && nowMs >= rs.blinkAt) rs.blinkT = 0;
-    if (rs.blinkT >= 0) {
-      rs.blinkT += dt;
-      if (rs.blinkT < 0.045) eyeMode = 'half';
-      else if (rs.blinkT < 0.11) eyeMode = 'closed';
-      else if (rs.blinkT < 0.16) eyeMode = 'half';
-      else {
-        rs.blinkT = -1;
-        if (!rs.doubleBlink && Math.random() < 0.18) {
-          rs.doubleBlink = true;
-          rs.blinkAt = nowMs + 90;
-        } else {
-          rs.doubleBlink = false;
-          rs.blinkAt = nowMs + mcRand(3000, 5800);
-        }
-      }
-    }
-  }
-
-  // 對嘴：人聲段落以節拍＋音節律動開合，平滑滯後避免閃爍
-  let mouthKey = 'mouth_' + P.mouth;
-  if (P.mouth === 'sing') {
-    const target = 0.5 + 0.5 * Math.sin(bp * 2 + t * 3.1);
-    rs.mouthE = mcLerp(rs.mouthE, target, Math.min(1, dt * 14));
-    const cur = rs.mouthKey;
-    if (rs.mouthE > 0.68 || (cur === 'mouth_open' && rs.mouthE > 0.56)) mouthKey = 'mouth_open';
-    else if (rs.mouthE > 0.30 || (cur === 'mouth_a' && rs.mouthE > 0.20)) mouthKey = 'mouth_a';
-    else mouthKey = 'mouth_smile';
-  }
-  rs.mouthKey = mouthKey;
-
-  const ctx = unitObj.ctx;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, cw, ch);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-
-  const deg = Math.PI / 180;
-  ctx.save();
-  ctx.translate(cw * 0.5, ch - padBot - R.foot * s);
-  ctx.scale(s, s);
-  if (P.dragPivot) {
-    const pv = -320;
-    ctx.translate(0, pv);
-    ctx.rotate(actor.pendAngle || 0);
-    ctx.translate(0, -pv);
-  }
-  ctx.translate(P.bodyX, P.bodyY);
-  ctx.rotate(P.bodyRot * deg);
-
-  // 1. 後層頭髮（雙馬尾＋後髮）
-  ctx.save();
-  ctx.translate(J.head[0], J.head[1]);
-  ctx.rotate(P.headRot * deg);
-  ctx.save(); ctx.translate(J.twinL[0], J.twinL[1]); ctx.rotate(rs.twinL * deg); mcRigDrawPart(ctx, 'twin_l'); ctx.restore();
-  ctx.save(); ctx.translate(J.twinR[0], J.twinR[1]); ctx.rotate(rs.twinR * deg); mcRigDrawPart(ctx, 'twin_r'); ctx.restore();
-  ctx.save(); ctx.translate(J.hairBack[0], J.hairBack[1]); mcRigDrawPart(ctx, 'hair_back'); ctx.restore();
-  ctx.restore();
-
-  // 2. 雙腳（大腿頂端藏在短褲後，抬腿時往上滑入褲管）
-  ctx.save(); ctx.translate(J.legR[0], J.legR[1] - P.liftR); ctx.rotate(P.legR * deg); mcRigDrawPart(ctx, 'leg_r'); ctx.restore();
-  ctx.save(); ctx.translate(J.legL[0], J.legL[1] - P.liftL); ctx.rotate(P.legL * deg); mcRigDrawPart(ctx, 'leg_l'); ctx.restore();
-
-  // 3. 雙臂（在身體後方，肩部零縫雙）
-  ctx.save(); ctx.translate(J.armR[0], J.armR[1]); ctx.rotate(P.armR * deg); mcRigDrawPart(ctx, 'arm_r'); ctx.restore();
-  ctx.save(); ctx.translate(J.armL[0], J.armL[1]); ctx.rotate(P.armL * deg); mcRigDrawPart(ctx, 'arm_l'); ctx.restore();
-
-  // 4. 身體
-  mcRigDrawPart(ctx, 'torso');
-
-  // 5. 頭＋臉
-  ctx.save();
-  ctx.translate(J.head[0], J.head[1]);
-  ctx.rotate(P.headRot * deg);
-  mcRigDrawPart(ctx, 'head_clean');
-  if (eyeMode === 'open') {
-    ctx.save(); ctx.translate(F.eyeR[0], F.eyeR[1]); mcRigDrawEye(ctx, 'r', rs.lookX, rs.lookY); ctx.restore();
-    ctx.save(); ctx.translate(F.eyeL[0], F.eyeL[1]); mcRigDrawEye(ctx, 'l', rs.lookX, rs.lookY); ctx.restore();
-  } else {
-    ctx.save(); ctx.translate(F.eyesPair[0], F.eyesPair[1]); mcRigDrawPart(ctx, 'eyes_' + eyeMode); ctx.restore();
-  }
-  ctx.save(); ctx.translate(F.mouth[0], F.mouth[1]); mcRigDrawPart(ctx, mouthKey); ctx.restore();
-  if (P.bump) { ctx.save(); ctx.translate(J.bump[0], J.bump[1]); mcRigDrawPart(ctx, 'bump'); ctx.restore(); }
-  ctx.restore();
-
-  // 6. 彩球（掛在手尖）
-  if (P.poms) {
-    ctx.save(); ctx.translate(J.armR[0], J.armR[1]); ctx.rotate(P.armR * deg); ctx.translate(J.pomR[0], J.pomR[1]); mcRigDrawPart(ctx, 'pom_r'); ctx.restore();
-    ctx.save(); ctx.translate(J.armL[0], J.armL[1]); ctx.rotate(P.armL * deg); ctx.translate(J.pomL[0], J.pomL[1]); mcRigDrawPart(ctx, 'pom_l'); ctx.restore();
-  }
-  ctx.restore();
-}
-
 // 依物理與演唱狀態即時挑選多幀圖檔（找不到或尚未載完時自動回退至基礎立繪，絕不空白閃爍）
 function mcResolveActionSprite(actor, info) {
   const m = mcGetMember(actor.memberId);
   const f = m.frames;
   const st = info.state;
   const bp = mcRt.beatPhase + actor.slotOffset;
+  const isVpet = !!(f && f.vpet);
 
   if (f) {
-    // 1. 摔痛坐地（星音／櫻桃專屬 m1_hurt / m3_hurt）
+    // 1. 摔痛坐地（多幀：剛落地 >_< → 淚眼揉頭包 ↔ 倔強鼓臉）
     if (st === 'hurt_sit' && f.hurt) {
-      return { src: f.hurt, scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false };
+      if (Array.isArray(f.hurt) && f.hurt.length) {
+        let idx = 0;
+        if (actor.emoteT >= 0.45 && f.hurt.length >= 2) {
+          idx = 1 + (Math.floor((actor.emoteT - 0.45) * 1.35) % (f.hurt.length - 1));
+        }
+        return { src: f.hurt[idx], scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false, isVpet };
+      }
+      return { src: f.hurt, scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false, isVpet };
     }
-    // 2. 櫻桃被拎起：哭哭伸手抱緊（m3_hurt）
-    if (st === 'drag' && m.archetype === 'clingy_crybaby' && f.hurt) {
-      return { src: f.hurt, scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false };
+    // 2. 被拎起晃腳哭哭（VPet 專屬 3 幀被拎衣領掙扎動畫；櫻桃維持哭哭抱）
+    if (st === 'drag') {
+      if (Array.isArray(f.drag) && f.drag.length) {
+        const idx = Math.floor(actor.emoteT * 4.2) % f.drag.length;
+        return { src: f.drag[idx], scaleKey: 'drag', naturalFacing: 1, hasWalkFrame: false, isVpet };
+      }
+      if (m.archetype === 'clingy_crybaby' && f.hurt) {
+        const hSrc = Array.isArray(f.hurt) ? f.hurt[0] : f.hurt;
+        return { src: hSrc, scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false, isVpet };
+      }
     }
-    // 3. 啦啦隊加油（星音／櫻桃專屬彩球 m1_cheer / m3_cheer）
+    // 3. 啦啦隊加油（多幀彩球舞動）
     if (st === 'cheer' && f.cheer) {
-      return { src: f.cheer, scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false };
+      if (Array.isArray(f.cheer) && f.cheer.length) {
+        const seq = f.cheer.length >= 3 ? [0, 1, 2, 1] : [0, 1];
+        const idx = seq[Math.floor(bp / (Math.PI * 0.85)) % seq.length] % f.cheer.length;
+        return { src: f.cheer[idx], scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet };
+      }
+      return { src: f.cheer, scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet };
     }
-    // 4. 爬牆（climb_a ↔ climb_b 5.0 FPS，自然面朝左牆 naturalFacing = -1）
+    // 4. 爬牆／爬 CD（VPet 6 幀 6.5 FPS；2 幀舊圖 3.0 FPS）
     if (st === 'climb' && Array.isArray(f.climb) && f.climb.length) {
-      const idx = Math.floor(actor.climbFrameT * 3.0) % f.climb.length;
-      return { src: f.climb[idx], scaleKey: idx === 0 ? 'climb_a' : 'climb_b', naturalFacing: -1, hasWalkFrame: false };
+      const fps = isVpet ? 6.5 : 3.0;
+      const idx = Math.floor(actor.climbFrameT * fps) % f.climb.length;
+      const nf = f.climbFacing || -1;
+      return { src: f.climb[idx], scaleKey: isVpet ? 'climb' : (idx === 0 ? 'climb_a' : 'climb_b'), naturalFacing: nf, hasWalkFrame: false, isVpet };
     }
-    // 5. 地面走路（6.5 FPS）與奔跑／追滑鼠（9.5 FPS），自然面朝左 naturalFacing = -1
+    // 5. 地面走路／奔跑／追滑鼠（VPet 6 幀 8.5 / 12 FPS；2 幀舊圖 3.2 / 4.8 FPS）
     if ((st === 'walk' || st === 'walk_to_target' || st === 'walk_in' || st === 'walk_out' ||
          st === 'run' || st === 'chase') && Array.isArray(f.walk) && f.walk.length) {
-      const fps = (st === 'run' || st === 'chase') ? 4.8 : 3.2;
+      const isRun = (st === 'run' || st === 'chase');
+      const fps = isVpet ? (isRun ? 12.0 : 8.5) : (isRun ? 4.8 : 3.2);
       const idx = Math.floor(actor.walkFrameT * fps) % f.walk.length;
-      return { src: f.walk[idx], scaleKey: idx === 0 ? 'walk_a' : 'walk_b', naturalFacing: -1, hasWalkFrame: true };
+      const nf = f.walkFacing || -1;
+      return { src: f.walk[idx], scaleKey: isVpet ? 'walk' : (idx === 0 ? 'walk_a' : 'walk_b'), naturalFacing: nf, hasWalkFrame: true, isVpet };
     }
-    // 6. 坐姿踢腳＋跟唱張嘴（sit_a 微笑踢左腳 ↔ sit_b 張嘴唱歌踢右腳）
+    // 6. 坐姿踢腳＋跟唱（VPet 3 幀平滑來回踢腳；2 幀舊圖張嘴跟唱）
     if (st === 'sit' && !info.guitarOn && Array.isArray(f.sit) && f.sit.length) {
+      if (isVpet && f.sit.length >= 3) {
+        const seq = [0, 1, 2, 1];
+        const step = info.playing ? Math.floor(bp / Math.PI) : Math.floor(actor.sitFrameT * 2.4);
+        const idx = seq[Math.abs(step) % seq.length];
+        return { src: f.sit[idx], scaleKey: 'sit', naturalFacing: 1, hasWalkFrame: false, isVpet };
+      }
       if (f.sit.length >= 2) {
         let idx;
         if (info.playing && info.vocalActive) {
-          // 歌詞人聲發音時以音節韻律張嘴(sit_b)↔微笑(sit_a)跟唱
           idx = Math.sin(bp * 1.5 + actor.emoteT * 6.5) > -0.22 ? 1 : 0;
         } else if (info.playing) {
           idx = Math.floor(bp / Math.PI) % 2;
         } else {
           idx = Math.floor(actor.sitFrameT * 2.2) % 2;
         }
-        return { src: f.sit[idx], scaleKey: idx === 0 ? 'sit_a' : 'sit_b', naturalFacing: 1, hasWalkFrame: false };
+        return { src: f.sit[idx], scaleKey: idx === 0 ? 'sit_a' : 'sit_b', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
-      // 夜羽盤腿抱吉他坐姿（僅在自動造型時使用）
       const pinned = mcCfg.looks[m.id];
       if (!pinned || pinned === 'auto') {
-        return { src: f.sit[0], scaleKey: 'guitar', naturalFacing: 1, hasWalkFrame: false };
+        return { src: f.sit[0], scaleKey: 'guitar', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
     }
-    // 7. 演唱／偶像編舞中：two_step 地面踏步切走路幀、副歌高音衝刺切啦啦隊張嘴幀
+    // 7. 演唱／偶像編舞中
     if ((st === 'sing' || st === 'dance') && !info.guitarOn && !info.isSquad) {
-      if (info.dancePhrase === 1 && (info.vocalActive || st === 'dance') && Array.isArray(f.walk) && f.walk.length) {
-        const idx = Math.floor(bp / Math.PI) % f.walk.length;
-        return { src: f.walk[idx], scaleKey: idx === 0 ? 'walk_a' : 'walk_b', naturalFacing: -1, hasWalkFrame: true };
+      if (isVpet) {
+        if ((info.highNote || (info.dancePhrase === 3 && info.vocalActive)) && Array.isArray(f.cheer) && f.cheer.length) {
+          const seq = [0, 1, 2, 1];
+          const idx = seq[Math.floor(bp / (Math.PI * 0.85)) % seq.length] % f.cheer.length;
+          return { src: f.cheer[idx], scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet };
+        }
+        if (Array.isArray(f.sing) && f.sing.length) {
+          const seq = f.sing.length >= 3 ? [0, 1, 2, 0] : [0, 1];
+          const idx = info.vocalActive
+            ? seq[Math.floor(bp / (Math.PI * 0.9)) % seq.length]
+            : (Math.floor(bp / (Math.PI * 1.5)) % 2 === 0 ? 0 : 2);
+          return { src: f.sing[idx % f.sing.length], scaleKey: 'sing', naturalFacing: 1, hasWalkFrame: false, isVpet };
+        }
+      } else {
+        if (info.dancePhrase === 1 && (info.vocalActive || st === 'dance') && Array.isArray(f.walk) && f.walk.length) {
+          const idx = Math.floor(bp / Math.PI) % f.walk.length;
+          return { src: f.walk[idx], scaleKey: idx === 0 ? 'walk_a' : 'walk_b', naturalFacing: -1, hasWalkFrame: true, isVpet: false };
+        }
+        if ((info.highNote || (info.dancePhrase === 3 && info.vocalActive)) && f.cheer) {
+          const cSrc = Array.isArray(f.cheer) ? f.cheer[0] : f.cheer;
+          return { src: cSrc, scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet: false };
+        }
       }
-      if ((info.highNote || (info.dancePhrase === 3 && info.vocalActive)) && f.cheer) {
-        return { src: f.cheer, scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false };
-      }
+    }
+    // 8. 待機自然眨眼＋偶爾眨眼微笑（僅 VPet 日常造型，不強制覆蓋手動換裝）
+    if ((st === 'idle' || st === 'wave' || st === 'greet') && isVpet && actor.lookKey === 'daily' && Array.isArray(f.idle) && f.idle.length >= 3) {
+      const cyc = ((performance.now() * 0.001) + actor.slotOffset) % 7.2;
+      let idx = 0;
+      if ((cyc >= 3.10 && cyc < 3.28) || (cyc >= 6.40 && cyc < 6.58)) idx = 1;
+      else if (st === 'wave' || st === 'greet' || (cyc >= 6.65 && cyc < 7.15)) idx = 2;
+      return { src: f.idle[idx], scaleKey: 'idle', naturalFacing: 1, hasWalkFrame: false, isVpet };
     }
   }
 
-  return { src: actor.src, scaleKey: actor.lookKey, naturalFacing: 1, hasWalkFrame: false };
+  return { src: actor.src, scaleKey: actor.lookKey, naturalFacing: 1, hasWalkFrame: false, isVpet };
 }
 
 // 嚴格 1:1 等比剛體繪製（ZERO mesh shearing, ZERO scaleX != scaleY distortion!）
@@ -1524,12 +1197,7 @@ function mcRender2DUnit(unitObj, info, forceDraw) {
     forceDraw = true;
   }
 
-  // 7A：星音日常帽 T 造型改用 60 FPS 分層 2D 骨架（眨眼、眼珠追滑鼠、雙馬尾彈簧、對嘴、關節連續動作）
-  if (mcRigActive(actor)) {
-    mcDrawRigUnit(unitObj, info, cw, ch, padBot, dpr);
-    return;
-  }
-
+  const isVpet = !!picked.isVpet;
   const st = info.state;
   const activeAnim = st !== 'idle' || info.playing || info.sleepy || info.rubbing || info.dizzy ||
     actor.petT > 0 || actor.spinT > 0 || actor.landT > 0 || Math.abs(actor.pendAngle) > 0.002 ||
@@ -1627,7 +1295,10 @@ function mcRender2DUnit(unitObj, info, forceDraw) {
   } else if (st === 'walk' || st === 'walk_to_target' || st === 'walk_in' || st === 'walk_out' || st === 'run' || st === 'chase') {
     const isRun = (st === 'run' || st === 'chase');
     const sw = Math.sin(actor.walkPhase);
-    if (hasWalkFrame) {
+    if (isVpet) {
+      // VPet 6 幀手繪走路已自帶步態起伏，絕不加人造紙片傾斜
+      dy -= Math.abs(sw) * (isRun ? 2.2 : 1.2);
+    } else if (hasWalkFrame) {
       // 多幀行走／跑步：乾淨微幅腳步彈跳（4px / 5.5px）＋微微前傾
       dy -= Math.abs(sw) * (isRun ? 5.5 : 4.0);
       rot += (isRun ? 0.065 : 0.028) * desiredFacing + sw * 0.025;
@@ -1640,10 +1311,12 @@ function mcRender2DUnit(unitObj, info, forceDraw) {
     // 真實拋物線空中姿勢：依垂直速度微傾，落地回歸水平
     rot += mcClamp(info.vy * 0.00022, -0.14, 0.14) * desiredFacing;
   } else if (st === 'climb') {
-    const cs = Math.sin(actor.climbPhase);
-    dy += cs * 2.4;
-    rot += cs * 0.06;
-    pivotY = -dispH * 0.5;
+    if (!isVpet) {
+      const cs = Math.sin(actor.climbPhase);
+      dy += cs * 2.4;
+      rot += cs * 0.06;
+      pivotY = -dispH * 0.5;
+    }
   } else if (st === 'slip_fail') {
     dx += Math.sin(actor.emoteT * 42) * 2.2;
     rot += -0.14 * desiredFacing;
@@ -1656,21 +1329,25 @@ function mcRender2DUnit(unitObj, info, forceDraw) {
     }
   } else if (st === 'hurt_sit') {
     dy += dispH * 0.03;
-    rot += Math.sin(actor.emoteT * 6.5) * 0.045;
+    if (!isVpet) rot += Math.sin(actor.emoteT * 6.5) * 0.045;
   } else if (st === 'sit') {
     if (!info.perched) dy += dispH * 0.02;
-    if (info.playing) {
+    if (info.playing && !isVpet) {
       rot += Math.sin(bp * 0.5) * 0.048 * dAmp;
       dy -= Math.max(0, Math.sin(bp)) * 3.0;
     }
   } else if (st === 'wave' || st === 'greet') {
-    rot += Math.sin(actor.wavePhase * 0.5) * 0.055;
+    if (!isVpet) rot += Math.sin(actor.wavePhase * 0.5) * 0.055;
   } else if (st === 'land') {
     dy += Math.sin(mcClamp(actor.landT / 0.22, 0, 1) * Math.PI) * 3.0;
   }
 
-  // 安靜模式：演唱／跳舞／啦啦隊的彈跳與搖擺幅度一律減半，不再過動抖動
-  if (st === 'sing' || st === 'dance' || st === 'cheer') { dx *= 0.5; dy *= 0.5; rot *= 0.5; }
+  // VPet 逐幀動畫：演唱／跳舞／啦啦隊以手繪幀為主，去除紙片左右搖擺
+  if (isVpet && (st === 'sing' || st === 'dance' || st === 'cheer')) {
+    dx = 0; rot = 0; dy = mcClamp(dy * 0.22, -4, 4);
+  } else if (st === 'sing' || st === 'dance' || st === 'cheer') {
+    dx *= 0.5; dy *= 0.5; rot *= 0.5;
+  }
 
   ctx.save();
   ctx.translate(ox + dx, oy + dy + pivotY);
