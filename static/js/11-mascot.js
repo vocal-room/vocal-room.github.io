@@ -25,10 +25,10 @@ const MASCOT_HEAD_SCALE = {
   'hoshine:ponytail': 1.00,
   'hoshine:walk': 1.00,
   'hoshine:climb': 1.00,
-  'hoshine:sit': 0.93,
+  'hoshine:sit': 1.00,
   'hoshine:cheer': 1.00,
-  'hoshine:drag': 0.92,
-  'hoshine:hurt': 0.86,
+  'hoshine:drag': 1.00,
+  'hoshine:hurt': 1.00,
   'momo:stage': 1.00,
   'momo:guitar': 1.01,
   'momo:walk_a': 1.03,
@@ -133,7 +133,6 @@ const MASCOT_ROSTER = {
       ],
       climb: [
         '/static/img/mascot/vpet_hoshine/climb_0.png',
-        '/static/img/mascot/vpet_hoshine/climb_1.png',
         '/static/img/mascot/vpet_hoshine/climb_2.png',
         '/static/img/mascot/vpet_hoshine/climb_3.png',
         '/static/img/mascot/vpet_hoshine/climb_4.png',
@@ -799,6 +798,8 @@ function mcResolveLookKey(memberId, guitarOn, highNote, effBpm, playing, videoId
   const pinned = mcCfg.looks[memberId];
   if (pinned && pinned !== 'auto') return mcLookObj(m, pinned).key;
   if (guitarOn) return m.guitarLook;
+  // VPet 逐幀角色維持一致日常造型，避免切歌或高音時衣服瞬移切換
+  if (m.frames && m.frames.vpet) return m.defaultLook;
   if (highNote || effBpm >= 122) return m.stageLook;
   if (playing && videoId) {
     const altLook = (m.waifuLook && m.waifuLook !== m.defaultLook)
@@ -915,6 +916,7 @@ function mcCreate2DActor(memberId, slotOffset) {
     lookKey: '',
     imgRec: null,
     dirty: true,
+    stateT: 0,
     emoteT: mcRand(0, 10),
     walkFrameT: 0,
     walkPhase: 0,
@@ -924,6 +926,9 @@ function mcCreate2DActor(memberId, slotOffset) {
     wavePhase: 0,
     pendAngle: 0,
     pendVel: 0,
+    renderRot: 0,
+    renderDx: 0,
+    renderDy: 0,
     petT: 0,
     spinT: 0,
     landT: 0,
@@ -941,6 +946,7 @@ function mcStep2DActor(actor, dt, info) {
   const arch = m.archetype;
   const st = info.state;
 
+  actor.stateT += dt;
   actor.emoteT += dt;
   if (actor.petT > 0) actor.petT = Math.max(0, actor.petT - dt);
   if (actor.spinT > 0) actor.spinT = Math.max(0, actor.spinT - dt);
@@ -948,11 +954,13 @@ function mcStep2DActor(actor, dt, info) {
 
   if (st === 'walk' || st === 'walk_to_target' || st === 'walk_in' || st === 'walk_out' || st === 'run' || st === 'chase') {
     const isRun = (st === 'run' || st === 'chase');
-    actor.walkFrameT += dt;
+    const spdRatio = Math.max(0.45, Math.abs(info.vx || m.phys.walkSpeed) / Math.max(40, m.phys.walkSpeed));
+    actor.walkFrameT += dt * spdRatio;
     actor.walkPhase += dt * (isRun ? 10.5 : 7.2);
   }
   if (st === 'climb') {
-    actor.climbFrameT += dt;
+    const clRatio = Math.max(0.45, Math.abs(info.vy || m.phys.climbSpeed) / Math.max(40, m.phys.climbSpeed));
+    actor.climbFrameT += dt * clRatio;
     actor.climbPhase += dt * 6.2;
   }
   if (st === 'sit') {
@@ -1032,21 +1040,22 @@ function mcResolveActionSprite(actor, info) {
   const isVpet = !!(f && f.vpet);
 
   if (f) {
-    // 1. 摔痛坐地（多幀：剛落地 >_< → 淚眼揉頭包 ↔ 倔強鼓臉）
+    // 1. 摔痛坐地（先播 0.65s 剛落地 >_< 撞擊幀，再平滑交替淚眼揉頭包 ↔ 倔強鼓臉）
     if (st === 'hurt_sit' && f.hurt) {
       if (Array.isArray(f.hurt) && f.hurt.length) {
         let idx = 0;
-        if (actor.emoteT >= 0.45 && f.hurt.length >= 2) {
-          idx = 1 + (Math.floor((actor.emoteT - 0.45) * 1.35) % (f.hurt.length - 1));
+        if (actor.stateT >= 0.65 && f.hurt.length >= 2) {
+          idx = 1 + (Math.floor((actor.stateT - 0.65) * 1.15) % (f.hurt.length - 1));
         }
         return { src: f.hurt[idx], scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
       return { src: f.hurt, scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false, isVpet };
     }
-    // 2. 被拎起晃腳哭哭（VPet 專屬 3 幀被拎衣領掙扎動畫；櫻桃維持哭哭抱）
+    // 2. 被拎起晃腳哭哭（平滑來回 ping-pong [0,2,1,2]，絕不生硬跳幀）
     if (st === 'drag') {
       if (Array.isArray(f.drag) && f.drag.length) {
-        const idx = Math.floor(actor.emoteT * 4.2) % f.drag.length;
+        const seq = f.drag.length >= 3 ? [0, 2, 1, 2] : [0, 1];
+        const idx = seq[Math.floor(actor.stateT * 3.6) % seq.length] % f.drag.length;
         return { src: f.drag[idx], scaleKey: 'drag', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
       if (m.archetype === 'clingy_crybaby' && f.hurt) {
@@ -1054,36 +1063,47 @@ function mcResolveActionSprite(actor, info) {
         return { src: hSrc, scaleKey: 'hurt', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
     }
+    // 2b. 空中落下／滑手／跳躍／翻上平台／落地緩衝：絕不再閃回靜態站姿！
+    if (isVpet && (st === 'fall' || st === 'slip_fail') && Array.isArray(f.drag) && f.drag.length) {
+      const idx = st === 'slip_fail' ? 0 : (Math.floor(actor.stateT * 4.5) % Math.min(2, f.drag.length));
+      return { src: f.drag[idx], scaleKey: 'drag', naturalFacing: 1, hasWalkFrame: false, isVpet };
+    }
+    if (isVpet && (st === 'hop' || st === 'jump_up' || st === 'vault') && Array.isArray(f.walk) && f.walk.length >= 3) {
+      return { src: f.walk[2], scaleKey: 'walk', naturalFacing: f.walkFacing || 1, hasWalkFrame: true, isVpet };
+    }
+    if (isVpet && st === 'land' && Array.isArray(f.walk) && f.walk.length >= 2) {
+      return { src: f.walk[1], scaleKey: 'walk', naturalFacing: f.walkFacing || 1, hasWalkFrame: true, isVpet };
+    }
     // 3. 啦啦隊加油（多幀彩球舞動）
     if (st === 'cheer' && f.cheer) {
       if (Array.isArray(f.cheer) && f.cheer.length) {
         const seq = f.cheer.length >= 3 ? [0, 1, 2, 1] : [0, 1];
-        const idx = seq[Math.floor(bp / (Math.PI * 0.85)) % seq.length] % f.cheer.length;
+        const idx = seq[Math.floor(bp / (Math.PI * 0.9)) % seq.length] % f.cheer.length;
         return { src: f.cheer[idx], scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
       return { src: f.cheer, scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet };
     }
-    // 4. 爬牆／爬 CD（VPet 6 幀 6.5 FPS；2 幀舊圖 3.0 FPS）
+    // 4. 爬牆／爬 CD（速度鎖定步頻，零滑步）
     if (st === 'climb' && Array.isArray(f.climb) && f.climb.length) {
-      const fps = isVpet ? 6.5 : 3.0;
+      const fps = isVpet ? 6.0 : 3.0;
       const idx = Math.floor(actor.climbFrameT * fps) % f.climb.length;
       const nf = f.climbFacing || -1;
       return { src: f.climb[idx], scaleKey: isVpet ? 'climb' : (idx === 0 ? 'climb_a' : 'climb_b'), naturalFacing: nf, hasWalkFrame: false, isVpet };
     }
-    // 5. 地面走路／奔跑／追滑鼠（VPet 6 幀 8.5 / 12 FPS；2 幀舊圖 3.2 / 4.8 FPS）
+    // 5. 地面走路／奔跑／追滑鼠（速度鎖定 6 幀步態，零滑步）
     if ((st === 'walk' || st === 'walk_to_target' || st === 'walk_in' || st === 'walk_out' ||
          st === 'run' || st === 'chase') && Array.isArray(f.walk) && f.walk.length) {
       const isRun = (st === 'run' || st === 'chase');
-      const fps = isVpet ? (isRun ? 12.0 : 8.5) : (isRun ? 4.8 : 3.2);
+      const fps = isVpet ? 7.2 : (isRun ? 4.8 : 3.2);
       const idx = Math.floor(actor.walkFrameT * fps) % f.walk.length;
       const nf = f.walkFacing || -1;
       return { src: f.walk[idx], scaleKey: isVpet ? 'walk' : (idx === 0 ? 'walk_a' : 'walk_b'), naturalFacing: nf, hasWalkFrame: true, isVpet };
     }
-    // 6. 坐姿踢腳＋跟唱（VPet 3 幀平滑來回踢腳；2 幀舊圖張嘴跟唱）
+    // 6. 坐姿踢腳＋跟唱（單一時鐘平滑來回踢腳）
     if (st === 'sit' && !info.guitarOn && Array.isArray(f.sit) && f.sit.length) {
       if (isVpet && f.sit.length >= 3) {
         const seq = [0, 1, 2, 1];
-        const step = info.playing ? Math.floor(bp / Math.PI) : Math.floor(actor.sitFrameT * 2.4);
+        const step = Math.floor(actor.sitFrameT * (info.playing ? 3.2 : 2.1));
         const idx = seq[Math.abs(step) % seq.length];
         return { src: f.sit[idx], scaleKey: 'sit', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
@@ -1103,19 +1123,17 @@ function mcResolveActionSprite(actor, info) {
         return { src: f.sit[0], scaleKey: 'guitar', naturalFacing: 1, hasWalkFrame: false, isVpet };
       }
     }
-    // 7. 演唱／偶像編舞中
+    // 7. 演唱／偶像編舞中（平順連續跟唱 ping-pong，不突兀閃切彩球）
     if ((st === 'sing' || st === 'dance') && !info.guitarOn && !info.isSquad) {
       if (isVpet) {
-        if ((info.highNote || (info.dancePhrase === 3 && info.vocalActive)) && Array.isArray(f.cheer) && f.cheer.length) {
+        if (st === 'dance' && Array.isArray(f.cheer) && f.cheer.length) {
           const seq = [0, 1, 2, 1];
-          const idx = seq[Math.floor(bp / (Math.PI * 0.85)) % seq.length] % f.cheer.length;
+          const idx = seq[Math.floor(bp / (Math.PI * 0.9)) % seq.length] % f.cheer.length;
           return { src: f.cheer[idx], scaleKey: 'cheer', naturalFacing: 1, hasWalkFrame: false, isVpet };
         }
         if (Array.isArray(f.sing) && f.sing.length) {
-          const seq = f.sing.length >= 3 ? [0, 1, 2, 0] : [0, 1];
-          const idx = info.vocalActive
-            ? seq[Math.floor(bp / (Math.PI * 0.9)) % seq.length]
-            : (Math.floor(bp / (Math.PI * 1.5)) % 2 === 0 ? 0 : 2);
+          const seq = f.sing.length >= 3 ? [0, 1, 2, 1] : [0, 1];
+          const idx = seq[Math.floor(bp / (Math.PI * 1.0)) % seq.length];
           return { src: f.sing[idx % f.sing.length], scaleKey: 'sing', naturalFacing: 1, hasWalkFrame: false, isVpet };
         }
       } else {
@@ -1129,12 +1147,13 @@ function mcResolveActionSprite(actor, info) {
         }
       }
     }
-    // 8. 待機自然眨眼＋偶爾眨眼微笑（僅 VPet 日常造型，不強制覆蓋手動換裝）
+    // 8. 待機自然眨眼（僅用同姿勢的 idle_0 ↔ idle_1，避免雙手瞬移插口袋；idle_2 專用於摸頭／打招呼眨眼笑）
     if ((st === 'idle' || st === 'wave' || st === 'greet') && isVpet && actor.lookKey === 'daily' && Array.isArray(f.idle) && f.idle.length >= 3) {
-      const cyc = ((performance.now() * 0.001) + actor.slotOffset) % 7.2;
-      let idx = 0;
-      if ((cyc >= 3.10 && cyc < 3.28) || (cyc >= 6.40 && cyc < 6.58)) idx = 1;
-      else if (st === 'wave' || st === 'greet' || (cyc >= 6.65 && cyc < 7.15)) idx = 2;
+      if (st === 'wave' || st === 'greet' || actor.petT > 0 || info.rubbing) {
+        return { src: f.idle[2], scaleKey: 'idle', naturalFacing: 1, hasWalkFrame: false, isVpet };
+      }
+      const cyc = ((performance.now() * 0.001) + actor.slotOffset) % 3.8;
+      const idx = (cyc >= 3.55 && cyc < 3.72) ? 1 : 0;
       return { src: f.idle[idx], scaleKey: 'idle', naturalFacing: 1, hasWalkFrame: false, isVpet };
     }
   }
@@ -1338,20 +1357,30 @@ function mcRender2DUnit(unitObj, info, forceDraw) {
     }
   } else if (st === 'wave' || st === 'greet') {
     if (!isVpet) rot += Math.sin(actor.wavePhase * 0.5) * 0.055;
+  } else if (st === 'fall') {
+    // 空中落下延續單擺餘韻與速度微傾，放手時絕不瞬間歸零
+    rot += actor.pendAngle + mcClamp((info.vx || 0) * 0.00035, -0.22, 0.22);
+    pivotY = -dispH * 0.5;
   } else if (st === 'land') {
     dy += Math.sin(mcClamp(actor.landT / 0.22, 0, 1) * Math.PI) * 3.0;
   }
 
   // VPet 逐幀動畫：演唱／跳舞／啦啦隊以手繪幀為主，去除紙片左右搖擺
   if (isVpet && (st === 'sing' || st === 'dance' || st === 'cheer')) {
-    dx = 0; rot = 0; dy = mcClamp(dy * 0.22, -4, 4);
+    dx = 0; rot = 0; dy = mcClamp(dy * 0.18, -3, 3);
   } else if (st === 'sing' || st === 'dance' || st === 'cheer') {
     dx *= 0.5; dy *= 0.5; rot *= 0.5;
   }
 
+  // 平滑插值避免跨狀態切換瞬間角度／位移跳動
+  const sm = (st === 'drag') ? 0.65 : 0.28;
+  actor.renderRot = mcLerp(actor.renderRot, rot, sm);
+  actor.renderDx = mcLerp(actor.renderDx, dx, sm);
+  actor.renderDy = mcLerp(actor.renderDy, dy, sm);
+
   ctx.save();
-  ctx.translate(ox + dx, oy + dy + pivotY);
-  ctx.rotate(rot);
+  ctx.translate(ox + actor.renderDx, oy + actor.renderDy + pivotY);
+  ctx.rotate(actor.renderRot);
   ctx.scale(flipX, 1); // 僅純 ±1 水平鏡像，100% 保持 1:1 原圖比例！
   ctx.drawImage(img, -dispW * 0.5, -dispH - pivotY, dispW, dispH);
 
@@ -1456,6 +1485,39 @@ function mcBuildDom() {
     mcSetMinimized(true);
   });
 
+  const treatBtn = mcEl('button', 'mcToolBtn');
+  treatBtn.type = 'button';
+  treatBtn.title = '丟一顆小點心給她追著吃♪';
+  treatBtn.setAttribute('aria-label', '丟點心給桌寵');
+  treatBtn.appendChild(mcSvg('<path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7z"/>'));
+  treatBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    mcDropTreat();
+  });
+
+  const climbBtn = mcEl('button', 'mcToolBtn');
+  climbBtn.type = 'button';
+  climbBtn.title = '叫她爬上附近的卡片或 CD 坐著';
+  climbBtn.setAttribute('aria-label', '叫桌寵爬去坐著');
+  climbBtn.appendChild(mcSvg('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>'));
+  climbBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    if (typeof mcStartClimbRandomTarget === 'function') mcStartClimbRandomTarget(true);
+  });
+
+  const cheerBtn = mcEl('button', 'mcToolBtn');
+  cheerBtn.type = 'button';
+  cheerBtn.title = '跳一段啦啦隊應援舞';
+  cheerBtn.setAttribute('aria-label', '桌寵應援跳舞');
+  cheerBtn.appendChild(mcSvg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'));
+  cheerBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    mcTriggerCheer(10000);
+  });
+
+  bar.appendChild(treatBtn);
+  bar.appendChild(climbBtn);
+  bar.appendChild(cheerBtn);
   bar.appendChild(gearBtn);
   bar.appendChild(minBtn);
 
@@ -1872,6 +1934,17 @@ function mcScheduleNextRoam() {
 function mcEnterState(nextState) {
   mcMain.state = nextState;
   mcMain.stateT = 0;
+  for (let i = 0; i < mcDom.units.length; i++) {
+    const a = mcDom.units[i].actor;
+    a.stateT = 0;
+    if (nextState === 'walk' || nextState === 'run' || nextState === 'chase' || nextState === 'walk_to_target') {
+      a.walkFrameT = 0;
+    } else if (nextState === 'climb') {
+      a.climbFrameT = 0;
+    } else if (nextState === 'sit') {
+      a.sitFrameT = 0;
+    }
+  }
   if (nextState === 'sing' || nextState === 'dance') {
     mcRt.danceAnchorX = mcMain.x;
   }
@@ -1885,17 +1958,112 @@ function mcEnterState(nextState) {
   }
 }
 
+// ---------- VPet 互動丟點心（掉落彈跳 → 桌寵眼睛發亮跑去撿起來吃！） ----------
+const mcTreat = { active: false, x: 0, y: 0, vx: 0, vy: 0, bounces: 0, el: null };
+
+function mcClearTreat() {
+  mcTreat.active = false;
+  if (mcTreat.el && mcTreat.el.parentNode) mcTreat.el.parentNode.removeChild(mcTreat.el);
+  mcTreat.el = null;
+}
+
+function mcDropTreat() {
+  if (!mcCfg.enabled || mcCfg.minimized || mcCfg.squadMode) return;
+  mcClearTreat();
+  const margin = 90;
+  const span = Math.max(120, window.innerWidth - margin * 2);
+  let tx = mcMain.x + (Math.random() < 0.5 ? -1 : 1) * mcRand(140, 280);
+  if (tx < margin || tx > window.innerWidth - margin) {
+    tx = mcClamp(margin + Math.random() * span, margin, window.innerWidth - margin);
+  }
+  const el = mcEl('div', 'mcTreat');
+  el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.6 5.4 6 .9-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.9z"/></svg>';
+  document.body.appendChild(el);
+  mcTreat.active = true;
+  mcTreat.x = tx;
+  mcTreat.y = Math.max(80, mcFloorY() - 240);
+  mcTreat.vx = mcRand(-36, 36);
+  mcTreat.vy = -80;
+  mcTreat.bounces = 0;
+  mcTreat.el = el;
+  el.style.transform = 'translate3d(' + Math.round(mcTreat.x - 13) + 'px,' + Math.round(mcTreat.y - 26) + 'px,0)';
+
+  mcRt.lastActiveAt = Date.now();
+  if (mcRt.sleepy) { mcRt.sleepy = false; mcHideRx(); }
+  if (mcMain.perchTarget) mcHopOffPerch(true);
+  else {
+    mcMain.climbTarget = null;
+    mcMain.jumpTarget = null;
+    mcMain.walkTargetX = tx;
+    mcMain.facing = tx >= mcMain.x ? 1 : -1;
+    mcEnterState('run');
+  }
+  mcSay('哇！是小星星點心♪ 我來接！', 2400);
+  mcShowRx('happy', 1800);
+  mcStartRaf();
+}
+
+function mcStepTreat(dt, floorY) {
+  if (!mcTreat.active || !mcTreat.el) return;
+  const minX = 28;
+  const maxX = Math.max(minX + 20, window.innerWidth - 28);
+  mcTreat.vy += MASCOT_GRAVITY * 0.78 * dt;
+  mcTreat.x = mcClamp(mcTreat.x + mcTreat.vx * dt, minX, maxX);
+  mcTreat.y += mcTreat.vy * dt;
+  if (mcTreat.y >= floorY - 4) {
+    mcTreat.y = floorY - 4;
+    if (mcTreat.bounces < 2 && Math.abs(mcTreat.vy) > 90) {
+      mcTreat.vy = -Math.abs(mcTreat.vy) * 0.42;
+      mcTreat.vx *= 0.65;
+      mcTreat.bounces++;
+    } else {
+      mcTreat.vy = 0;
+      mcTreat.vx = 0;
+    }
+  }
+  mcTreat.el.style.transform = 'translate3d(' + Math.round(mcTreat.x - 13) + 'px,' + Math.round(mcTreat.y - 26) + 'px,0)';
+
+  // 若剛從卡片跳下落地，自動接著跑向點心
+  if ((mcMain.state === 'idle' || mcMain.state === 'land' || mcMain.state === 'sing') && !mcMain.perchTarget) {
+    mcMain.walkTargetX = mcTreat.x;
+    mcMain.facing = mcTreat.x >= mcMain.x ? 1 : -1;
+    mcEnterState('run');
+  }
+  if (mcMain.state === 'run') {
+    mcMain.walkTargetX = mcTreat.x;
+  }
+  // 跑到了！撿起來吃掉並開心跳一下冒愛心
+  if (!mcMain.perchTarget && Math.abs(mcMain.x - mcTreat.x) <= 28 && Math.abs(mcMain.y - floorY) <= 18) {
+    mcClearTreat();
+    const u = mcDom.units[0];
+    if (u) {
+      u.actor.petT = 0.85;
+      u.unit.classList.add('mc-blush');
+      setTimeout(() => { if (u.unit) u.unit.classList.remove('mc-blush'); }, 900);
+    }
+    mcSpawnParticles(mcDom.fx, 'heart', 4);
+    mcSpawnParticles(mcDom.fx, 'star', 3);
+    mcSay('好好吃喔～元氣滿格♡', 2600);
+    mcShowRx('happy', 2200);
+    mcMain.hopsLeft = 1;
+    mcMain.hopDir = mcMain.facing || 1;
+    mcMain.vx = mcMain.hopDir * 60;
+    mcMain.vy = -310;
+    mcEnterState('hop');
+  }
+}
+
 function mcTriggerCheer(durationMs, customLine) {
   if (!mcCfg.enabled || mcCfg.minimized) return;
   const m = mcGetMember(mcActiveMemberId());
   mcRt.lastActiveAt = Date.now();
   if (mcRt.sleepy) { mcRt.sleepy = false; mcHideRx(); }
-  if (mcMain.perchTarget) mcHopOffPerch(true);
   mcMain.climbTarget = null;
   mcMain.jumpTarget = null;
   mcRt.danceUntil = 0;
   mcRt.cheerUntil = Date.now() + (durationMs || 12000);
-  mcEnterState('cheer');
+  // 若正坐在卡片或 CD 上，不瞬間傳送回地板，直接原地開心應援！
+  if (!mcMain.perchTarget) mcEnterState('cheer');
   mcSpawnParticles(mcDom.fx, 'star', 4);
   mcSpawnParticles(mcDom.fx, 'heart', 3);
   mcSay(customLine || mcPick(m.cheer), 3200);
@@ -1907,12 +2075,11 @@ function mcTriggerDance(durationMs) {
   const m = mcGetMember(mcActiveMemberId());
   mcRt.lastActiveAt = Date.now();
   if (mcRt.sleepy) { mcRt.sleepy = false; mcHideRx(); }
-  if (mcMain.perchTarget) mcHopOffPerch(true);
   mcMain.climbTarget = null;
   mcMain.jumpTarget = null;
   mcRt.cheerUntil = 0;
   mcRt.danceUntil = Date.now() + (durationMs || 14000);
-  mcEnterState('dance');
+  if (!mcMain.perchTarget) mcEnterState('dance');
   mcSpawnParticles(mcDom.fx, 'note', 4);
   mcSay(mcPick(m.dance), 3000);
 }
@@ -2193,10 +2360,13 @@ function mcBindPointerInteractions(stageEl) {
   stageEl.addEventListener('pointerdown', ev => {
     if (ev.button !== 0 && ev.pointerType === 'mouse') return;
     mcRt.lastActiveAt = Date.now();
+    const dispH = mcMainDispH();
     mcRt.drag = {
       pid: ev.pointerId,
       sx: ev.clientX,
       sy: ev.clientY,
+      grabOx: mcMain.x - ev.clientX,
+      grabOy: mcMain.y - (ev.clientY + dispH * 0.78),
       lastX: ev.clientX,
       lastY: ev.clientY,
       lastT: performance.now(),
@@ -2256,10 +2426,15 @@ function mcBindPointerInteractions(stageEl) {
     d.lastY = ev.clientY;
     d.lastT = nowPerf;
 
+    // 平滑衰減抓起位移，消除抓起瞬間 118px 跳位
+    const decay = Math.exp(-dt * 18);
+    d.grabOx *= decay;
+    d.grabOy *= decay;
+
     const dispH = mcMainDispH();
     const halfW = mcMainHalfW();
-    mcMain.x = mcClamp(ev.clientX, halfW + 4, window.innerWidth - halfW - 4);
-    mcMain.y = mcClamp(ev.clientY + dispH * 0.78, dispH * 0.68, window.innerHeight - 6);
+    mcMain.x = mcClamp(ev.clientX + d.grabOx, halfW + 4, window.innerWidth - halfW - 4);
+    mcMain.y = mcClamp(ev.clientY + dispH * 0.78 + d.grabOy, dispH * 0.68, window.innerHeight - 6);
     mcMain.vx = d.vx;
     mcMain.vy = d.vy;
 
@@ -2296,8 +2471,9 @@ function mcBindPointerInteractions(stageEl) {
         mcSaveFloorPos();
         mcLandImpact(false, 120);
       } else {
-        mcMain.vx = mcClamp(d.vx * 0.55, -420, 420);
-        mcMain.vy = mcClamp(d.vy * 0.55, -520, 260);
+        // 真實 Shimeji 拋擲慣性：輕輕甩就能拋出自然拋物線＋撞牆反彈
+        mcMain.vx = mcClamp(d.vx * 0.72, -720, 720);
+        mcMain.vy = mcClamp(d.vy * 0.68, -680, 360);
         mcMain.fallStartY = mcMain.y;
         mcMain.fromSlip = false;
         mcEnterState('fall');
@@ -2321,6 +2497,24 @@ function mcOnSingleClick(unitEl, isTouch) {
   if (mcRt.sleepy) { mcRt.sleepy = false; mcHideRx(); }
   if (mcMain.state === 'climb') { mcTriggerSlip(true); return; }
   if (mcMain.state === 'hurt_sit') { mcComfortFromHurt(); return; }
+
+  // 連點戳戳連擊：1.2 秒內連點 3 下觸發可愛嚇一跳原地小跳＋抗議！
+  const nowTap = Date.now();
+  mcRt.pokeTaps = (mcRt.pokeTaps || []).filter(t => nowTap - t < 1200);
+  mcRt.pokeTaps.push(nowTap);
+  if (mcRt.pokeTaps.length >= 3 && !mcMain.perchTarget && !mcCfg.squadMode) {
+    mcRt.pokeTaps = [];
+    const m = mcGetMember(mcActiveMemberId());
+    mcMain.hopsLeft = 1;
+    mcMain.hopDir = mcMain.facing || 1;
+    mcMain.vx = -mcMain.hopDir * 85;
+    mcMain.vy = -340;
+    mcEnterState('hop');
+    mcSpawnParticles(mcDom.fx, 'star', 3);
+    mcSay(m.archetype === 'tsundere' ? '喂！不要一直戳我啦！' : '呀啊好癢喔！別一直戳啦♪', 2400);
+    mcShowRx('shock', 1800);
+    return;
+  }
 
   const uObj = (unitEl && mcDom.units.find(u => u.unit === unitEl)) || mcDom.units[0];
   const memId = uObj ? uObj.memberId : mcActiveMemberId();
@@ -2425,16 +2619,20 @@ function mcStepMainPhysics(dt, now) {
   }
 
   if (mcMain.state === 'idle') {
-    mcMain.y = floorY;
+    mcMain.y = mcLerp(mcMain.y, floorY, Math.min(1, dt * 14));
     mcMain.x = mcClamp(mcMain.x, minX, maxX);
     mcMain.vx = 0;
     mcMain.vy = 0;
+    // 滑鼠靠近時自然轉頭看你（帶 36px 遲滯死區，絕不反覆抖翻）
+    if (!mcCfg.squadMode && mcRt.pointerX > 0 && Math.abs(mcRt.pointerX - mcMain.x) < 240 && Math.abs(mcRt.pointerX - mcMain.x) > 36) {
+      mcMain.facing = mcRt.pointerX > mcMain.x ? 1 : -1;
+    }
     if (mcCfg.autoRoam && !mcCfg.squadMode && !mcRt.reducedMotion &&
         !mcRt.playing && !mcRt.sleepy && now >= mcRt.bootGraceUntil && now >= mcMain.nextRoamAt) {
       mcRunAutonomousAction(now);
     }
   } else if (mcMain.state === 'sing' || mcMain.state === 'dance') {
-    mcMain.y = floorY;
+    mcMain.y = mcLerp(mcMain.y, floorY, Math.min(1, dt * 14));
     mcMain.vy = 0;
     // 4 小節多段編舞：Phrase 1 (two_step) 在地板上真實左右踏步！
     if (!mcCfg.squadMode && !mcRt.guitarOn && mcMain.state === 'dance' && mcRt.dancePhrase === 1) {
@@ -2730,10 +2928,17 @@ function mcStepMainPhysics(dt, now) {
 
     if (mcMain.x < minX) {
       mcMain.x = minX;
-      mcMain.vx = Math.abs(mcMain.vx) * 0.45;
+      mcMain.vx = Math.abs(mcMain.vx) * 0.55;
+      mcMain.facing = 1;
     } else if (mcMain.x > maxX) {
       mcMain.x = maxX;
-      mcMain.vx = -Math.abs(mcMain.vx) * 0.45;
+      mcMain.vx = -Math.abs(mcMain.vx) * 0.55;
+      mcMain.facing = -1;
+    }
+    const minY = Math.max(84, mcMainDispH() * 0.72);
+    if (mcMain.y < minY && mcMain.vy < 0) {
+      mcMain.y = minY;
+      mcMain.vy = Math.abs(mcMain.vy) * 0.42;
     }
 
     // 往下掉時若落在有足夠頂部空間的 CD 或任一排卡片頂緣，順勢坐穩
@@ -3006,6 +3211,7 @@ function mcTick(ts) {
   mcRt.dancePhrase = Math.floor(mcRt.beatPhase / (Math.PI * 16)) % 4;
 
   mcStepMainPhysics(dt, now);
+  if (mcTreat.active) mcStepTreat(dt, mcFloorY());
   mcSyncMainDomPosition();
 
   const m = mcGetMember(mcActiveMemberId());
