@@ -533,9 +533,9 @@ function endTake(opts){
   if (keepPlaying){
     setState('ready');
     const bgMsg = (opts && opts.silentSwitch)
-      ? ('已於背景儲存〈' + (song || '上一首') + '〉錄音')
-      : '錄音已於背景分析完成（隨時可在練唱頁點「查看分析」）';
-    toast(bgMsg, 2600, 'now');
+      ? ('正在於背景儲存〈' + (song || '上一首') + '〉錄音…')
+      : '錄音正在背景上傳與分析…';
+    toast(bgMsg, 2400, 'now');
   } else {
     setState('review'); renderReview(live);
   }
@@ -617,9 +617,12 @@ async function upload(blob, id, song, key, snap, kauto, hdrs, qx){
   finally {
     ktv.uploading = Math.max(0, (ktv.uploading || 1) - 1);
   }
-  if (!out.error && out.file){
+  if (out.error){
+    if (ui.state !== 'review') toast('錄音未能存進紀錄：' + out.error, 4200, 'now');
+  } else if (out.file){
     saveTakeInfo(out.file, snap, out);   // 就算已經開始下一次，也要把這次存好
     ui.histCache = {};
+    if (ui.state !== 'review') toast('〈' + (song || '這首歌') + '〉錄音已存進練習紀錄', 2600, 'now');
     if (ui.other && $('histView') && !$('histView').hidden && typeof renderHist === 'function'){
       renderHist(song || ui.histSong || '', { force: true });
     }
