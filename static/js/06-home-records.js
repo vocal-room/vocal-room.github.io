@@ -8306,5 +8306,32 @@ document.addEventListener('keydown', e=>{
 // a click on the video moves keyboard focus into YouTube's frame; take it back so Space / Esc / L / M keep working
 window.addEventListener('blur', () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME'){ a.blur(); window.focus(); } }, 0));
 // keep the local helper alive while this page is open; tell it when the page closes
-setInterval(()=>{ if (ktv.server && !document.hidden) fetch('/api/ping').catch(()=>{}); }, 25000);
+// 2026-12-19：小幫手中途停了（開它的 AI 對話被關掉），網頁還以為連著，標準音說成「只有整句歌詞」、唱完的錄音直接不見。
+// 現在：連兩次 ping 不到（或上傳時連不到）就標成斷線、頂部明講；斷線時唱的錄音先留在頁面，接回後自動補存。
+const HELPER_DOWN_TXT = '練唱小幫手斷線了（電腦那邊的練唱程式停了），標準音和唱完分析暫時用不了；接回後會自動恢復，這段時間錄的音先留在這頁，別重新整理。';
+let helperPingFail = 0;
+function helperDownSet(down){
+  if (!!ktv.helperDown === down) return;
+  ktv.helperDown = down;
+  if (down) toast(HELPER_DOWN_TXT, 20000, 'err');
+  else {
+    const n = (ktv.uploadRetry || []).length;
+    toast('練唱小幫手接回來了' + (n ? '，正在補存剛剛的 ' + n + ' 次錄音' : '') + '。這首歌沒出現標準音的話，重新點一次歌。', 7000, 'now');
+    flushUploadRetry();
+  }
+  if (typeof renderMelChip === 'function') renderMelChip();
+  if (typeof renderNoRefChip === 'function') renderNoRefChip();
+}
+async function flushUploadRetry(){
+  const q = ktv.uploadRetry || []; ktv.uploadRetry = [];
+  for (const args of q) await upload(...args);   // 一筆一筆補（還是連不到的話 upload 會自己再排回去）
+}
+function helperPing(){
+  if (!ktv.server || (document.hidden && !ktv.helperDown)) return;
+  fetch('/api/ping', {cache: 'no-store'})
+    .then(r => { if (helperGone(r.status)) throw 0; helperPingFail = 0; helperDownSet(false); })
+    .catch(() => { if (++helperPingFail >= 2) helperDownSet(true); });
+}
+setInterval(() => { if (!ktv.helperDown) helperPing(); }, 25000);
+setInterval(() => { if (ktv.helperDown) helperPing(); }, 5000);   // 斷線時問勤一點，接回後馬上恢復
 window.addEventListener('pagehide', ()=>{ try { if (ktv.server && !window.__SING_API_BASE__) navigator.sendBeacon('/api/bye', 'bye'); } catch(e){} });

@@ -110,6 +110,8 @@ function todayLine(td){
 }
 // 小幫手的錯誤 → 白話（容量滿、每天新歌上限、影片太長、硬碟空間…；不認得就用小幫手的 error）
 function isLimitCode(s){ return [403, 413, 429, 507].includes(s); }   // 函式宣告（會提前可用，不怕還沒跑到這行就被呼叫）
+// 連不到小幫手（沒回應＝0；朋友通道還在但小幫手停了＝Cloudflare 5xx）：跟「小幫手回了錯誤」分開，網頁才不會把斷線說成別的原因
+function helperGone(s){ return !s || [502, 503, 504, 520, 521, 522, 523, 524, 530].includes(s); }
 // E12：主人從外面抓歌時，小幫手提醒原唱聲音的總量快滿（一頁只說一次，不擋）
 let storageWarned = '';
 function noteStorageWarn(j){

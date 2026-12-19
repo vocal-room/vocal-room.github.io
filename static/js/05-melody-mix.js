@@ -505,6 +505,7 @@ function melodyInfo(){
   else if (ktv.pendingMelody) e.textContent = '標準音：抓好了，下一次唱就會用。';
   else if (ktv.capture) e.textContent = '標準音：正在跟著這次播放順便抓…';
   else if (!ktv.song) e.textContent = '';
+  else if (ktv.helperDown) e.textContent = '標準音：練唱小幫手斷線了，暫時讀不到。';
   else if (ktv.times && !ktv.words) e.textContent = '標準音：這首只有整句的歌詞時間，抓不到每個字的標準音。';
   else if (ktv.mode === 'kara') e.textContent = '標準音：還沒有（伴奏版抓不到，先用原唱版唱一次）。';
   else if (deferMelodyDownload()) e.textContent = '標準音：按開始唱才抓。' + deferMelodyTip();
@@ -688,6 +689,7 @@ async function quickListen(opts = {}){
   if (ktv.quick || ktv.capture || ktv.rec || ktv.loading || ktv.beginning) return;
   if (!ktv.player || !ktv.ready || !ktv.times){ toast('先選好歌再按。'); return; }
   if (ktv.mode === 'kara'){ toast('伴奏版抓不到標準音，請先切到「原唱」。'); return; }
+  if (ktv.helperDown){ toast(HELPER_DOWN_TXT); return; }
   if (!ktv.words){ toast('這首只有整句的歌詞時間，抓不到每個字的標準音。'); return; }
   if (!needsMelody() && !opts.force){ toast('這首已經有標準音了。要重抓請點上面的「標準音」標籤。'); return; }
   closeFloats();

@@ -1,6 +1,15 @@
 // =====================================================================
 // states and the primary button
 // =====================================================================
+// 音高條上「為什麼沒有標準音」的那一行（setState 和小幫手斷線／接回時都會重畫）
+function renderNoRefChip(){
+  const nr = $('noRefChip'); if (!nr) return;
+  const s = ui.state, strip = s === 'ready' || s === 'singing' || s === 'drill';
+  const melBuilding = !!(ktv.melBusy || ktv.syncBusy);
+  nr.hidden = !(ktv.song && !ktv.melody && strip && ktv.times && !ktv.solo);
+  nr.textContent = ktv.helperDown ? '練唱小幫手斷線了，標準音暫時讀不到（接回後重新點一次歌）'
+    : melBuilding ? '正在建立標準音…（約 1～2 分鐘，完成會自動出現）' : (!ktv.words ? '這首只有整句的歌詞時間，沒有標準音' : (ktv.mode === 'kara' ? '伴奏版還沒有標準音，先用原唱版唱一次' : (deferMelodyDownload() ? '這首還沒有標準音，按「開始唱」才會抓' : '這首還沒有標準音，選原唱版會自動抓')));
+}
 function setState(s){
   if (s === 'ready' && !ktv.rec && !ktv.beginning) applyPendingLyrics();
   if (s === 'ready' || s === 'review') applyPendingMelody();
@@ -28,10 +37,7 @@ function setState(s){
   $('recChip').hidden = s !== 'singing';
   $('drillMsg').hidden = s !== 'drill';
   updTechLegend();
-  const nr = $('noRefChip');
-  const melBuilding = !!(ktv.melBusy || ktv.syncBusy);
-  nr.hidden = !(song && !ktv.melody && strip && ktv.times && !ktv.solo);
-  nr.textContent = melBuilding ? '正在建立標準音…（約 1～2 分鐘，完成會自動出現）' : (!ktv.words ? '這首只有整句的歌詞時間，沒有標準音' : (ktv.mode === 'kara' ? '伴奏版還沒有標準音，先用原唱版唱一次' : (deferMelodyDownload() ? '這首還沒有標準音，按「開始唱」才會抓' : '這首還沒有標準音，選原唱版會自動抓')));
+  renderNoRefChip();
   renderMelBuildCard();
   if (s !== 'singing' && s !== 'drill') $('octChip').hidden = true;
   if (s !== 'singing'){ $('kVerdict').hidden = true; ui.pendingVerdict = null; }   // 上一句的判定標籤只在唱歌中
@@ -604,6 +610,7 @@ function uploadHeaders(sync, lat, offset, solo, times){
 async function upload(blob, id, song, key, snap, kauto, hdrs, qx){
   const bt = (blob && blob.type || '').toLowerCase();
   const ext = bt.includes('mp4') ? 'm4a' : (bt.includes('ogg') ? 'ogg' : 'webm');
+  const retryArgs = [blob, id, song, key, snap, kauto, hdrs, qx];   // 小幫手斷線時原封不動留著，接回後重送
   hdrs = Object.assign({}, hdrs || {}); const rtSong = hdrs._retestSong; delete hdrs._retestSong;
   const keyShift = (hdrs['X-Key-Shift'] != null) ? (Math.round(Number(hdrs['X-Key-Shift']) || 0) || 0) : ((typeof mix !== 'undefined' && mix) ? (Math.round(mix.keyShift || 0) || 0) : 0);
   hdrs['X-Key-Shift'] = String(keyShift);
@@ -615,12 +622,16 @@ async function upload(blob, id, song, key, snap, kauto, hdrs, qx){
   try {
     const r = await fetch('/api/recording?song='+encodeURIComponent(song||'')+'&key='+key+'&kauto='+(kauto ? 1 : 0)+'&ext='+ext+'&sep='+(sget('sing-sep', true) ? 1 : 0)+qxStr+ksQ, {method:'POST', body:blob, headers: hdrs || {}});
     out = await r.json().catch(() => ({}));
-    if (!r.ok || out.error) out = {error: errTxt(r.status, out), limited: isLimitCode(r.status)};
-  } catch(e){ out = {error: String(e && e.message || e)}; }
+    if (!r.ok || out.error) out = {error: errTxt(r.status, out), limited: isLimitCode(r.status), gone: !r.ok && helperGone(r.status)};
+  } catch(e){ out = {error: String(e && e.message || e), gone: true}; }
   finally {
     ktv.uploading = Math.max(0, (ktv.uploading || 1) - 1);
   }
-  if (out.error){
+  if (out.error && out.gone && blob){
+    (ktv.uploadRetry = ktv.uploadRetry || []).push(retryArgs);
+    if (typeof helperDownSet === 'function') helperDownSet(true);
+    if (ui.state !== 'review') toast('練唱小幫手斷線了：這次錄音先留在這頁，接回後自動補存（別重新整理）。', 6000, 'now');
+  } else if (out.error){
     if (ui.state !== 'review') toast('錄音未能存進紀錄：' + out.error, 4200, 'now');
   } else if (out.file){
     saveTakeInfo(out.file, snap, out);   // 就算已經開始下一次，也要把這次存好
@@ -1405,6 +1416,7 @@ function renderTeacher(){
   if (!out && live && live.notStarted) p('這次在前奏就結束了，還沒唱到歌詞。準備好了再唱一次。');
   else if (!out) p('唱完了！先看下面幾句，老師分析中（約 15 秒）…', 'skeleton');
   else if (out.error && out.limited) p('小幫手這次沒收下錄音：'+out.error+'。');
+  else if (out.error && out.gone) p('練唱小幫手斷線了，還沒分析：這次的錄音先留在這個頁面，接回後會自動補存並分析（先別關掉或重新整理這頁）。');
   else if (out.error) p('自動分析失敗：'+out.error+'。練唱小幫手可能停了，請再雙擊一次「開啟練唱調音器」。');
   else if (r && r.type === 'error') p('這次的錄音沒辦法分析' + (r.error ? '（'+r.error+'）' : '') + '。再唱一次試試看。');
   else if (r && r.type === 'empty') p('幾乎沒有錄到歌聲。檢查一下麥克風有沒有選對。');

@@ -3059,7 +3059,8 @@ function renderMelChip(){
   if (!ktv.song || ui.other || !ktv.times || ktv.solo || ui.state === 'singing' || ui.state === 'empty'){ c.hidden = true; return; }   // 唱歌時頂列只留歌名、錄音中、麥克風
   const building = !!(ktv.melBusy || ktv.syncBusy);
   let t, cls, tip;
-  if (building){ t = '準備音高線'; cls = 'busy'; tip = '第一次播這首歌，正在準備練唱用的音高線（藍條），約 1～2 分鐘，之後大家點開就秒出；現在也能先唱。'; }
+  if (ktv.helperDown && !ktv.melody){ t = '小幫手斷線'; cls = 'bad'; tip = HELPER_DOWN_TXT; }
+  else if (building){ t = '準備音高線'; cls = 'busy'; tip = '第一次播這首歌，正在準備練唱用的音高線（藍條），約 1～2 分鐘，之後大家點開就秒出；現在也能先唱。'; }
   else if (ktv.melFail && needsMelody()){ t = '沒有音高線'; cls = 'bad'; tip = ktv.melFail; }
   else if (ktv.pendingMelody){ t = '音高線好了'; cls = 'ok'; tip = '新的音高線準備好了，這次唱完就會換上。'; }
   else if (ktv.capture){ t = '錄音高線中'; cls = 'busy'; tip = '正在跟著這次播放錄下原唱。唱到整首的 85% 以上，就會開始分析。'; }
