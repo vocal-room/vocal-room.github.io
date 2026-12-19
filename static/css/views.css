@@ -520,7 +520,8 @@ details.tc-details[open] summary{color:var(--fg);margin-bottom:6px}
 #searchTip,#todayMin,#recentHead,.homeDeck{display:none !important}
 /* 首頁頂部唯一單行切換列（左：歌單切頁＋最近＋探索｜右：精簡純圖示動作） */
 .homeBar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.07);padding-bottom:4px;min-height:40px}
-.homeTabsScroll{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;padding-right:24px;scrollbar-width:none;-ms-overflow-style:none;mask-image:linear-gradient(to right,#000 88%,transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 88%,transparent 100%)}
+/* 12-19：選中分類的底線凸出框外 5px，這排又是 overflow 捲動 → 滾輪能把整排上下捲。底線的位置用 padding 留在框裡、margin 抵掉（外面版面不變），上下一律不能捲 */
+.homeTabsScroll{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;padding-right:24px;padding-bottom:5px;margin-bottom:-5px;scrollbar-width:none;-ms-overflow-style:none;mask-image:linear-gradient(to right,#000 88%,transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 88%,transparent 100%)}
 .homeTabsScroll::-webkit-scrollbar{display:none}
 .homeTab{position:relative;flex:none;height:34px;min-height:34px;padding:0 12px;border-radius:8px;border:none;background:transparent;color:var(--dim);font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:color .14s ease,background .14s ease}
 .homeTab:hover{color:#e6ecf8;background:rgba(255,255,255,.045)}
@@ -767,6 +768,9 @@ a.btnlink:hover{border-color:var(--accent)}
 .plToolSub button:hover{background:rgba(255,255,255,.07);color:#fff;border:none}
 #plCatWrap{display:flex;flex-direction:column;gap:7px;max-width:100%}
 #plCatBar{position:sticky;top:0;z-index:6;background:var(--bg);padding:4px 0 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:100%;border-bottom:1px solid var(--line)}
+/* 搜尋框＋「改名／刪除分類」同一行：切到自訂分類時多出來的按鈕放在搜尋框右邊，下面的歌單不會往下跳（UI 零失焦紅線） */
+#plSearchLine{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;min-width:0;max-width:100%}
+#plSearchLine > #plSearchRow{flex:1 1 260px}
 #plSearchRow{position:relative;display:flex;align-items:center;gap:6px;width:100%;max-width:380px}
 #plSearchRow .plSearchIco{position:absolute;left:10px;width:14px;height:14px;color:var(--dim);pointer-events:none}
 #plSearchInp{width:100%;height:32px;min-height:32px;padding:0 30px 0 30px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.035);color:var(--fg);font-size:13px;outline:none;transition:border-color .14s ease,background .14s ease}
@@ -1174,7 +1178,7 @@ table.hist{border-collapse:collapse;width:100%;font-size:14px} .hist th,.hist td
   #searchSlot #search #kClear{width:28px;height:28px;min-width:28px;min-height:28px}
   #searchSlot #search #kGo{display:none !important}
   .homeBar{flex-direction:column;align-items:stretch;gap:8px;padding-bottom:8px;min-width:0;max-width:100%}
-  #homeTabsScroll,.homeTabsScroll{width:100%;max-width:100%;gap:2px;padding-right:24px;padding-bottom:2px;mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 28px),transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 28px),transparent 100%)}
+  #homeTabsScroll,.homeTabsScroll{width:100%;max-width:100%;gap:2px;padding-right:24px;padding-bottom:5px;margin-bottom:-3px;mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 28px),transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 28px),transparent 100%)}
   #homeLangBar{width:100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-right:24px;mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 28px),transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 0%,#000 calc(100% - 28px),transparent 100%)}
   #homeLangBar::-webkit-scrollbar{display:none}
   .homeTab{padding:0 10px;font-size:13px}
@@ -1301,8 +1305,11 @@ table.hist{border-collapse:collapse;width:100%;font-size:14px} .hist th,.hist td
 .uWarn{color:var(--warn);font-size:14px}
 .uLink{background:none!important;border:none!important;color:var(--accent);text-decoration:underline;padding:10px 0!important}
 .uAlt{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.uCards{display:flex;flex-direction:column;gap:10px;margin:12px 0}
-.uCard{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;padding:12px 16px;min-height:64px;width:100%}
+.uCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.uCards .uCard:first-child{grid-column:1/-1}
+@media (max-width:480px){.uCards{grid-template-columns:minmax(0,1fr)}}
+.uCard{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px;min-height:56px;width:100%;box-sizing:border-box}
+.uCard b,.uCard .small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .uCard b{font-size:20px}
 .uCard.last{outline:2px solid var(--accent);outline-offset:1px}
 .uSetup{border:2px solid var(--warn);background:rgba(240,180,60,.12);border-radius:10px;padding:12px;margin:8px 0}
@@ -1476,4 +1483,63 @@ a.ytDeepLink:hover{background:rgba(124,155,255,.22);border-color:var(--accent);c
   .ytGhostBtn,a.ytGhostBtn,a.ytQuickLink,.ytQuickBtn,a.ytDeepLink{min-height:34px;height:auto;padding:5px 10px}
   .ytCopyBtn{min-height:32px;height:32px}
   .ytSyncBar select{max-width:100%;width:100%;min-height:38px}
+}
+
+/* 網站自己的確認框（12-18 評審：刪分類用瀏覽器原生跳窗，跟網站風格不搭） */
+#siteConfirm{position:fixed;inset:0;z-index:1900;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.58);box-sizing:border-box}
+#siteConfirm[hidden]{display:none !important}
+#siteConfirm .scCard{width:100%;max-width:380px;box-sizing:border-box;padding:18px 18px 14px;border-radius:16px;background:var(--pop-bg);border:1px solid var(--line2);box-shadow:0 18px 48px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#siteConfirm .scTitle{font-size:16px;font-weight:700;line-height:1.5;color:var(--fg);word-break:break-word}
+#siteConfirm .scSub{margin-top:6px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+#siteConfirm .scBtns{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+#siteConfirm .scBtn{min-height:40px;min-width:84px;padding:0 16px;border-radius:10px;font-weight:700;font-size:14px}
+#siteConfirm .scBtn.primary{background:var(--accent);border-color:var(--accent);color:#0b0d13}
+#siteConfirm .scBtn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+
+/* 手機「管理歌單」入口（12-18 評審：手機找不到多選整理、刪重複分類）。桌機側欄已有「管理歌單」，這顆只在手機出現 */
+#homeMgrBtn{display:none}
+/* 12-18 評審2：1024 左欄收起時也要有直接入口（以前要先點「⋯」＝2 下）；左欄常駐的寬度（橫屏≥1120、直屏≥820）不顯示 */
+@media (max-width:1119px) and (orientation:landscape),(max-width:819px){
+  #homeMgrBtn{flex:none;display:inline-flex;align-items:center;gap:5px;height:36px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--fg);font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+  #homeMgrBtn .ico{width:15px;height:15px;color:currentColor}
+  #homeMgrBtn:active{background:rgba(255,255,255,.1)}
+}
+/* 歌單頁：手機另外一排「管理分類／合併重複分類」（分類列要橫滑，原本那兩顆在最右邊看不到） */
+@media (min-width:701px){
+  #plCatActions.onlyM,#plCatActions .mOnly{display:none !important}
+}
+@media (max-width:700px){
+  #plCatBar #plCatMgrBtn,#plCatBar #plCatMergeBtn{display:none !important}
+  #plSearchLine{flex-direction:column;align-items:stretch;gap:8px}
+  #plSearchLine > #plSearchRow{flex:none;max-width:100%}
+  #plCatActions button{min-height:36px;font-size:12.5px}
+  #plCatActions .mOnly.on{background:rgba(255,255,255,.14);color:#fff}
+  #plCatActions .mOnly.warn{background:rgba(232,179,73,.12);color:#f0c870}
+}
+/* 手機歌單頁：「篩選中」那條固定自己一行（以前切到首數短的分類會跳到上一行，下面整頁往上跳 52px） */
+@media (max-width:700px){
+  #plFiltNotice:not([hidden]){flex:0 0 100%;justify-content:space-between}
+  .plTopHead > .row:first-child{width:100%;box-sizing:border-box}
+}
+/* 12-18 複評：空分類的「到全部找歌」不要撐滿整排 */
+#plList .plEmptyGo{align-self:flex-start}
+/* 12-18 評審：左欄「我的歌單」現在打開的分類要看得出來。只加左邊一條細色條（絕對定位，不佔位置），字重、寬度都不變 */
+.anPlItem.on::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:8px;
+  bottom:8px;
+  width:3px;
+  border-radius:var(--r-pill);
+  background:var(--accent);
+  pointer-events:none;
+}
+
+/* ===== 12-18 評審：多選時列表維持原高度，動作列浮在底部、用列表自己的底部留白讓最後幾列捲得出來 ===== */
+html body #plView.selOn, html body.hasMiniDock #plView.selOn{padding-bottom:0}
+html body #plView.selOn #plList,html body.hasMiniDock #plView.selOn #plList{padding-bottom:var(--plSelPad,120px);scroll-padding-bottom:var(--plSelPad,120px)}
+@media (max-width:700px){
+  html body #plView.selOn, html body.hasMiniDock #plView.selOn{padding-bottom:0}
+  html body #plView.selOn #plList, html body.hasMiniDock #plView.selOn #plList{padding-bottom:var(--plSelPad,180px);scroll-padding-bottom:var(--plSelPad,180px)}
 }

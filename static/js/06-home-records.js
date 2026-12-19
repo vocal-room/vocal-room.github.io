@@ -42,8 +42,8 @@ function toggleHomeRange(force){
   tg.classList.toggle('open', next);
   tg.setAttribute('aria-expanded', next ? 'true' : 'false');
 }
-function getHomeTabsSpec(){
-  const data = pl.data;
+function getHomeTabsSpec(opts){
+  const data = pl.data, withEmpty = !!(opts && opts.withEmpty);
   const allItems = (data && Array.isArray(data.items)) ? data.items : [];
   const rawLists = (data && Array.isArray(data.lists) && data.lists.length) ? data.lists : ((data && data.playlists) || []);
   const tabs = [];
@@ -55,7 +55,7 @@ function getHomeTabsSpec(){
     const lid = String(p.list_id || p.id || '').trim();
     if (!lid) return;
     const rows = plRowsFor(data, lid);
-    if (!rows.length) return;
+    if (!rows.length && !withEmpty) return;
     tabs.push({
       key: 'pl:' + lid,
       label: p.title || p.name || (lid === 'fav' ? '我的收藏' : lid),
@@ -305,8 +305,8 @@ function renderHomeGrid(){
     aBtn.innerHTML = inAnyPl
       ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'
       : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-    aBtn.title = inAnyPl ? '管理所屬歌單' : '加入歌單';
-    aBtn.setAttribute('aria-label', (inAnyPl ? '管理歌單 ' : '加入歌單 ') + (it.song || ''));
+    aBtn.title = inAnyPl ? '改分類' : '加入分類';
+    aBtn.setAttribute('aria-label', (inAnyPl ? '改分類 ' : '加入分類 ') + (it.song || ''));
     aBtn.onclick = ev => {
       ev.stopPropagation();
       if (typeof openFavCatPop === 'function'){
@@ -853,10 +853,11 @@ function renderAppSidebar(){
   const nav = $('appNav');
   if (!nav) return;
   const onPl = !!(ui.other && (($('plView') && !$('plView').hidden) || ui.other === 'pl'));
-  const onHist = !!(ui.other && (($('histView') && !$('histView').hidden) || ui.other === 'hist'));
+  const tv = (typeof currentTopView === 'function') ? currentTopView() : '';   // 08：現在顯示哪個畫面的唯一判斷（從紀錄點「看這次」算紀錄）
+  const onHist = tv === 'hist' || !!(ui.other && (($('histView') && !$('histView').hidden) || ui.other === 'hist'));
   const onHomeExplore = !ui.other && ui.state === 'empty' && ui.homeTab === 'explore';
   const onHomeMain = !ui.other && ui.state === 'empty' && ui.homeTab !== 'explore';
-  const onStage = !ui.other && ui.state !== 'empty';
+  const onStage = !ui.other && ui.state !== 'empty' && tv !== 'hist';
   const pairs = [
     ['navGoHome', onHomeMain],
     ['navGoStage', onStage],
@@ -927,8 +928,11 @@ function renderAppSidebar(){
   }
   const plListEl = $('appNavPlList');
   if (plListEl){
-    const plTabs = getHomeTabsSpec().filter(t => t && t.key && t.key.startsWith('pl:'));
-    const curKey = (!ui.other && ui.state === 'empty') ? (ui.homeTab || '') : '';
+    // 空分類也列出來（12-18 愛聽音樂的人複評：剛建好的分類左欄看不到，以為沒建成功）；點了到「管理歌單」那個分類，說怎麼加歌
+    const plTabs = getHomeTabsSpec({withEmpty: true}).filter(t => t && t.key && t.key.startsWith('pl:'));
+    // 現在打開的分類亮起來：首頁看的那個分類頁籤，或「管理歌單」頁選的分類（12-18 評審：左欄看不出現在開的是哪個歌單）
+    const curKey = onPl ? (pl.list === '__recent__' ? '' : 'pl:' + (pl.list || ''))
+      : ((!ui.other && ui.state === 'empty') ? (ui.homeTab || '') : '');
     const rows = plTabs.map(t => ({
       key: t.key,
       label: t.label,
@@ -949,10 +953,12 @@ function renderAppSidebar(){
           b.type = 'button';
           b.className = 'anPlItem' + (r.on ? ' on' : '');
           b.setAttribute('role', 'listitem');
+          if (r.on) b.setAttribute('aria-current', 'true');
           b.title = r.label + '（' + r.cnt + ' 首）';
           b.append(el('span', 'anPlName', r.label), el('span', 'anPlCnt', String(r.cnt)));
           b.onclick = () => {
             if (typeof closeFloats === 'function') closeFloats();
+            if (!r.cnt && r.lid){ pl.list = r.lid; pl.artist = ''; openPl(); return; }
             if (ui.other || ui.state !== 'empty') goPickSong();
             setHomeTab(r.key, { manual: true });
           };
@@ -1124,19 +1130,7 @@ function hideAllViews(){
   ['emptyView','focusBar','stripRow','lyrics','review','transport','other','plView','histView','mvListView','listenStage'].forEach(id => { if ($(id)) $(id).hidden = true; });
 }
 function syncNavAriaPressed(){
-  const onPl = !!(ui.other && $('plView') && !$('plView').hidden);
-  const onHist = !!(ui.other && $('histView') && !$('histView').hidden);
-  const onMv = !!(ui.other && $('mvListView') && !$('mvListView').hidden);
-  for (const [id, on] of [['kPlTop', onPl], ['kHist', onHist], ['kMvTop', onMv]]){
-    const b = $(id);
-    if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  const stp = $('kSingTop');
-  if (stp){
-    const onSing = !ui.other && !onPl && !onHist && !onMv && !ui.listenMode && ui.state !== 'empty';
-    stp.classList.toggle('on', onSing);
-    stp.setAttribute('aria-pressed', onSing ? 'true' : 'false');
-  }
+  if (typeof syncTopNav === 'function') syncTopNav();   // 頂列各鈕一律照 08 的 currentTopView（頂列「練唱」kSingTop 已由 renderTitle 固定藏起來）
   if (typeof renderAppSidebar === 'function') renderAppSidebar();
 }
 function openOther(mode){
@@ -1462,7 +1456,7 @@ function histVerdictTxt(plan){
   const v = (plan.vals || []).filter(x => x != null), n = v.length, pc = x => Math.round(x * 100) + '%';
   const scope = plan.mode === 'seg' ? '（都比' + plan.seg + '）' : plan.mode === 'rt' ? '（每週重測）' : '';
   const what = plan.mode === 'seg' ? '音準' : '整首音準';
-  if (n < 2) return n === 1 ? '目前只有 1 次可以比，再唱 1 次整首就能開始比較。' : '還看不出趨勢：再唱 2 次整首（或 2 次唱同一段）就能比較。';
+  if (n < 2) return n === 1 ? '目前只有 1 次可以比：先到下面每句地圖點一句練（有亮框「從這裡開始」就從那句起），練完再唱 1 次整首就能開始比較。' : '還看不出趨勢：再唱 2 次整首（或 2 次唱同一段）就能比較。';
   if (n < 4){
     const d = Math.round((v[n - 1] - v[0]) * 100);
     return '目前 ' + n + ' 次可以比' + scope + '：第一次 ' + pc(v[0]) + '、最近 ' + pc(v[n - 1]) + (Math.abs(d) <= 2 ? '（差不多）' : d > 0 ? '（高 ' + d + '%）' : '（低 ' + (-d) + '%）') + '。再唱 ' + (4 - n) + ' 次就能看出趨勢。';
@@ -1905,7 +1899,7 @@ async function openPast(h){
   const C = {g:'good', w:'warn', b:'bad', n:'neutral', t:'tail', s:'slide'};
   if (info && info.stats && info.stats.length === ktv.lines.length){
     if (info.offset != null) ktv.offset = info.offset;
-    ktv.stats = info.stats; ktv.wstats = info.wstats || [];
+    ktv.stats = info.stats; ktv.wstats = info.wstats || []; ktv.lfr = []; ktv.lfrAt = [];   // 舊紀錄：對時間用存好的 stats[k].al，不拿這次的逐格紀錄去算
     ktv.takePts = (info.pts || []).map(a => ({lt: a[0], m: a[1], cls: C[a[2]] || 'neutral'}));
     ktv.live = info.live; ktv.lastOut = info.lastOut || {result: h, previous: h.previous, start: ui.hist && ui.hist.start, coach: h.coach};
   } else {
@@ -2103,28 +2097,122 @@ function plListItemVid(x){
   if (typeof x === 'string') return x.trim();
   return String(x.vid || x.id || '').trim();
 }
+// 12-18 評審：搜尋時「＋」會在還沒讀到歌單前先用本機暫存的殘缺資料（只有 1 首）；這時頁面上的首數不能顯示那個 1。
+// 規則：還沒從小幫手讀到完整歌單（pl.loaded 為假）→ 顯示上次記住的數字，沒有就顯示「…」；讀到之後才算真數字並記住。
+let _plCntMem = null, _plCntT = 0;
+function plCntCache(){ if (!_plCntMem) _plCntMem = sget('pl-cnt', {}) || {}; return _plCntMem; }
+function plCntShown(key, n){
+  const c = plCntCache();
+  if (typeof pl !== 'undefined' && pl && pl.loaded){
+    if (c[key] !== n){ c[key] = n; clearTimeout(_plCntT); _plCntT = setTimeout(() => sset('pl-cnt', c), 800); }
+    return n;
+  }
+  if (typeof ktv !== 'undefined' && ktv && !ktv.server) return n;   // 沒小幫手＝本來就讀不到，照實顯示
+  return c[key] != null ? c[key] : '…';
+}
 function plListItemCount(p, d){
   if (!p) return 0;
   const data = d || (typeof pl !== 'undefined' && pl ? pl.data : null);
   const lid = plListId(p);
+  let n;
   if (data && lid && typeof plRowsFor === 'function' && typeof plDedupRows === 'function'){
-    return plDedupRows(plRowsFor(data, lid), data).length;
+    n = plDedupRows(plRowsFor(data, lid), data).length;
+  } else n = Array.isArray(p.items) ? p.items.length : 0;
+  return d ? n : plCntShown('l:' + lid, n);
+}
+// 效能（12-18）：歌單頁／首頁每一列都會問「這首在哪些分類」，以前每問一次就把整份歌單掃一遍（285 列 × 全部歌＝7 ms）。
+// 改成建一次索引（影片 id → 在第幾個分類、同一首的另一支影片 id），資料一變就重建。
+// 歌單資料的改法只有：換新物件（小幫手回傳）、陣列 push、整個陣列換掉（filter／排序）；
+// 所以「每個陣列是不是同一個、長度一不一樣」就能完整判斷有沒有變（tools/checks/perf_js.py 有測）。
+let _plMemIdx = null;
+function _plMemSig(d){
+  const lists = plAllLists(d), items = Array.isArray(d.items) ? d.items : null;
+  const sig = [d, items, items ? items.length : -1, lists, lists.length];
+  for (let i = 0; i < lists.length; i++){
+    const p = lists[i], its = p && Array.isArray(p.items) ? p.items : null;
+    sig.push(p, plListId(p), its, its ? its.length : -1);
   }
-  return Array.isArray(p.items) ? p.items.length : 0;
+  return sig;
+}
+function _plMemIndex(d){
+  const sig = _plMemSig(d), c = _plMemIdx;
+  if (c && c.sig.length === sig.length){
+    let same = true;
+    for (let i = 0; i < sig.length; i++) if (c.sig[i] !== sig[i]){ same = false; break; }
+    if (same) return c;
+  }
+  // 同一首歌的不同影片版本（12-18 評審：合併成一列的歌，移出分類只動到其中一個版本）：
+  // 總清單那筆的影片 ↔ 標準音用的影片、重複匯入的 ↔ 原本那筆（dup_of），連起來的全部算同一首（一路連下去）
+  const par = new Map(), byVid = new Map(), lists = plAllLists(d), lids = [];
+  const find = x => { let r = x; while (par.get(r) !== r) r = par.get(r); while (x !== r){ const n = par.get(x); par.set(x, r); x = n; } return r; };
+  const uni = (a, b) => {
+    if (!a || !b || a === b) return;
+    if (!par.has(a)) par.set(a, a); if (!par.has(b)) par.set(b, b);
+    const ra = find(a), rb = find(b); if (ra !== rb) par.set(ra, rb);
+  };
+  (Array.isArray(d.items) ? d.items : []).forEach(it => {
+    if (!it) return;
+    const iv = String(it.vid || '').trim();
+    const mv = plMelVid(it.melody_file);
+    uni(iv, mv && mv[1] ? String(mv[1]).trim() : '');
+    uni(iv, String(it.dup_of || '').trim());
+  });
+  const comp = new Map(), grp = new Map();
+  par.forEach((_, v) => { const r = find(v); let a = comp.get(r); if (!a) comp.set(r, a = []); a.push(v); });
+  comp.forEach(a => { if (a.length > 1) a.forEach(v => grp.set(v, a)); });
+  lists.forEach((p, li) => {
+    const lid = plListId(p);
+    lids.push(lid);
+    if (!lid || !Array.isArray(p.items)) return;
+    p.items.forEach(x => {
+      const xv = plListItemVid(x);
+      let s = byVid.get(xv); if (!s) byVid.set(xv, s = []);
+      if (s[s.length - 1] !== li) s.push(li);
+    });
+  });
+  return (_plMemIdx = {sig, grp, byVid, lids});
+}
+// 這首歌所有的影片版本（第一個是傳進來的那支）；加入／移出分類、收藏都要對全部版本一起做
+function plSongVids(d, vid){
+  const v = String(vid || '').trim();
+  if (!v) return [];
+  if (!d || typeof d !== 'object') return [v];
+  const g = _plMemIndex(d).grp.get(v);
+  return g ? [v].concat(g.filter(x => x !== v)) : [v];
 }
 function plMemberLists(d, vid){
   const v = String(vid || '').trim(), out = new Set();
   if (!v) return out;
+  if (!d || typeof d !== 'object') return out;
+  const ix = _plMemIndex(d);
+  const vids = ix.grp.get(v) || [v], hit = [];
+  vids.forEach(x => { const s = ix.byVid.get(x); if (s) hit.push(...s); });
+  if (!hit.length) return out;
+  hit.sort((a, b) => a - b);
+  hit.forEach(li => out.add(ix.lids[li]));   // 跟原本一樣照分類順序加進 Set
+  return out;
+}
+// 原本的寫法（不用索引）：只給 tools/checks/perf_js.py 比對結果一模一樣用
+function _plMemberListsScan(d, vid){
+  const v = String(vid || '').trim(), out = new Set();
+  if (!v) return out;
   const all = (d && Array.isArray(d.items)) ? d.items : [];
   const altVids = new Set([v]);
+  const links = [];
   all.forEach(it => {
     if (!it) return;
     const iv = String(it.vid || '').trim();
     const mv = plMelVid(it.melody_file);
-    const mvid = mv && mv[1] ? String(mv[1]).trim() : '';
-    if (iv === v && mvid) altVids.add(mvid);
-    if (mvid === v && iv) altVids.add(iv);
+    links.push([iv, mv && mv[1] ? String(mv[1]).trim() : ''], [iv, String(it.dup_of || '').trim()]);
   });
+  for (let grew = true; grew;){   // 一路連下去，直到沒有新的版本
+    grew = false;
+    links.forEach(([a, b]) => {
+      if (!a || !b || a === b) return;
+      if (altVids.has(a) && !altVids.has(b)){ altVids.add(b); grew = true; }
+      else if (altVids.has(b) && !altVids.has(a)){ altVids.add(a); grew = true; }
+    });
+  }
   plAllLists(d).forEach(p => {
     const lid = plListId(p);
     if (!lid || !Array.isArray(p.items)) return;
@@ -2242,7 +2330,7 @@ function plDedupRows(rows, data){
   }
   return out;
 }
-function plAllCount(data){ return plDedupRows((data && data.items) || [], data).length; }
+function plAllCount(data){ const n = plDedupRows((data && data.items) || [], data).length; return data === pl.data ? plCntShown('all', n) : n; }
 function plTarget(it, byVid, depth){
   if (!it) return {msg: '找不到這首'};
   const k = it.status === 'skipped' ? it.skip_kind : null;
@@ -2288,6 +2376,10 @@ async function openPl(){
   ui.other = true; $('app').classList.add('other'); placeSearch(ui.state);
   hideAllViews();
   $('plView').hidden = false; plMsg(''); syncNavAriaPressed(); renderTitle();
+  // 12-18 愛聽音樂的人（複評）：手機從首頁往下捲到「管理歌單」再點，歌單頁沿用首頁捲到的位置，頂列和篩選都在畫面外 → 一律從最上面開始；
+  // 分類列重新捲到選中的那個（renderPlCatBar）
+  plScrollTop();
+  if ($('plCatBar')) $('plCatBar')._centered = null;
   pl.mgrOpen = false; pl.selMode = false; pl.sel.clear(); $('plView').classList.remove('selOn');
   if ($('plSelBtn')){ $('plSelBtn').textContent = '選取'; $('plSelBtn').setAttribute('aria-pressed', 'false'); $('plSelBtn').classList.remove('accent'); }
   if (typeof saveTabCur === 'function') saveTabCur();
@@ -2297,6 +2389,19 @@ async function openPl(){
   if (!ktv.server){ plMsg('要用「開啟練唱調音器」打開，才能匯入歌單。', true); return; }
   await plLoad(); plPoll();
   /* 不再自動同步 YouTube 喜歡（會耗使用者 API 額度）：只有按愛心或手動「立即同步」才送 */
+}
+function plScrollTop(){
+  try { window.scrollTo(0, 0); } catch(e){}
+  for (const n of [document.scrollingElement, document.body, $('main'), $('plView'), $('plList')]) if (n && n.scrollTop) n.scrollTop = 0;
+}
+// 分類列（手機要橫滑）：把選中的分類捲到看得到的中間；同一個分類只捲一次，不跟使用者自己滑的打架
+function plCenterOnPill(bar){
+  const on = bar && bar.querySelector('.plCatPill.on');
+  if (!on || bar._centered === pl.list || bar.scrollWidth <= bar.clientWidth + 1) return;
+  const br = bar.getBoundingClientRect(), pr = on.getBoundingClientRect();
+  if (!br.width) return;   // 還沒顯示：等下一次重畫
+  bar.scrollLeft = Math.max(0, bar.scrollLeft + (pr.left - br.left) - (br.width - pr.width) / 2);
+  bar._centered = pl.list;
 }
 function plMsg(t, err){ const m = $('plMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); }
 function plApplyServerData(d){
@@ -2308,7 +2413,7 @@ function plApplyServerData(d){
     next.playlists = lists;
     next.lists = lists;
   }
-  pl.data = next;
+  pl.data = next; pl.loaded = true;
   if (d.user_range !== undefined && typeof applyUserRange === 'function') applyUserRange(d.user_range);
   syncFavVidsFromPlaylist(next);
   if (d.run) pl.status = d.run;
@@ -2323,10 +2428,11 @@ function plEnsureDataShape(){
   pl.data.lists = lists;
   return pl.data;
 }
-function plApplyLocalAssign(listId, inList, songObj, memberLists){
+function plApplyLocalAssign(listId, inList, songObj, memberLists, groupVids){
   const d = plEnsureDataShape();
   const vid = String((songObj && songObj.vid) || '').trim();
   if (!vid) return;
+  const grpSet = new Set((Array.isArray(groupVids) && groupVids.length ? groupVids : [vid]).map(x => String(x)));
   const lists = plAllLists(d);
   const entry = {
     vid,
@@ -2351,17 +2457,19 @@ function plApplyLocalAssign(listId, inList, songObj, memberLists){
     if (target){
       if (!Array.isArray(target.items)) target.items = [];
       if (inList){
-        if (!target.items.some(x => plListItemVid(x) === vid)) target.items.push(Object.assign({}, entry));
+        if (!target.items.some(x => grpSet.has(plListItemVid(x)))) target.items.push(Object.assign({}, entry));
       } else {
-        target.items = target.items.filter(x => plListItemVid(x) !== vid);
+        target.items = target.items.filter(x => !grpSet.has(plListItemVid(x)));
       }
     }
     if (inList){
       const favLst = lists.find(plIsFavList);
       if (favLst){
         if (!Array.isArray(favLst.items)) favLst.items = [];
-        if (!favLst.items.some(x => plListItemVid(x) === vid)) favLst.items.push(Object.assign({}, entry));
+        if (!favLst.items.some(x => grpSet.has(plListItemVid(x)))) favLst.items.push(Object.assign({}, entry));
       }
+    } else if (target && plIsFavList(target) && ui.favVids){
+      grpSet.forEach(v => ui.favVids.delete(v));
     }
   }
   const inAny = lists.some(p => Array.isArray(p.items) && p.items.some(x => plListItemVid(x) === vid));
@@ -2479,10 +2587,13 @@ async function plAssignSong(listId, inList, songObj, opts){
   if (!ktv.server){ toast('要用「開啟練唱調音器」打開，才能歸類歌曲。', 2200, 'now'); return false; }
   const vid = String((songObj && songObj.vid) || '').trim();
   if (!vid || !listId) return false;
+  // 合併成一列的歌（不同影片版本）：勾勾是看全部版本，加入／移出也要對全部版本一起做，不然會「說已移出、其實還在」
+  const alsoVids = plSongVids(pl.data, vid).slice(1, 21);
   const payload = {
     list_id: String(listId),
     in_list: !!inList,
     vid,
+    also_vids: alsoVids,
     song: (songObj && songObj.song) || '',
     artist: (songObj && songObj.artist) || '',
     album: (songObj && songObj.album) || '',
@@ -2494,18 +2605,22 @@ async function plAssignSong(listId, inList, songObj, opts){
   const j = r.j || {};
   if (Array.isArray(j.lists) || Array.isArray(j.playlists)) plApplyServerData(j);
   else {
-    plApplyLocalAssign(listId, !!inList, payload, Array.isArray(j.member_lists) ? j.member_lists : null);
+    plApplyLocalAssign(listId, !!inList, payload, null, [vid].concat(alsoVids));
     try {
       const fr = await fetch('/api/playlist', {cache: 'no-store'});
       if (fr.ok){ const fd = await fr.json(); if (fd && typeof fd === 'object') plApplyServerData(fd); }
     } catch(e){}
   }
   plRefreshAllViews();
-  if (!opts.silent){
-    const lst = plFindList(pl.data, listId);
-    const nm = (lst && lst.title) || '分類';
-    toast(inList ? ('已加入〈' + nm + '〉✓') : ('已移出〈' + nm + '〉'), 1600, 'now');
+  // 重新讀回來的歌單才是真的：跟要做的事對不上就說實話，不說「已移出」
+  const nowIn = plMemberLists(pl.data, vid).has(String(listId));
+  const lst = plFindList(pl.data, listId);
+  const nm = (lst && lst.title) || (String(listId) === 'fav' ? '我的收藏' : '分類');
+  if (nowIn !== !!inList){
+    toast((inList ? '沒加進〈' : '沒移出〈') + nm + '〉，請再試一次', 2600, 'err');
+    return false;
   }
+  if (!opts.silent) toast(inList ? ('已加入〈' + nm + '〉✓') : ('已移出〈' + nm + '〉'), 1600, 'now');
   return true;
 }
 async function plReorderList(listId, vids){
@@ -2565,6 +2680,7 @@ function clearPlDragUI(){
 function renderPlCatBar(){
   const d = pl.data || {}, bar = $('plCatBar'), act = $('plCatActions');
   if (!bar) return;
+  const keepX = bar.scrollLeft;   // 重畫不要把橫滑位置歸零
   bar.textContent = '';
   const lists = plSortedLists(d);
   const allCnt = plAllCount(d);   // 跟待播、快切同一個首數（重複的只算一次）
@@ -2662,20 +2778,32 @@ function renderPlCatBar(){
   mgrBtn.setAttribute('aria-expanded', pl.mgrOpen ? 'true' : 'false');
   mgrBtn.onclick = () => { pl.mgrOpen = !pl.mgrOpen; openPlCatForm(''); renderPlCatBar(); renderPlCatMgr(); };
   bar.appendChild(mgrBtn);
+  bar.scrollLeft = keepX;
+  plCenterOnPill(bar);
 
   if (act){
     act.textContent = '';
     const curList = plFindList(d, pl.list);
+    // 手機：分類列太長要橫滑，「管理分類」「合併重複分類」會被擠到看不到的地方 → 手機另外放一排看得到的（.mOnly，桌機藏起來）
+    const mMgr = ibtn('edit', pl.mgrOpen ? '完成管理' : '管理分類', () => mgrBtn.onclick(), 'mOnly' + (pl.mgrOpen ? ' on' : ''));
+    mMgr.id = 'plCatMgrBtnM'; mMgr.setAttribute('aria-expanded', pl.mgrOpen ? 'true' : 'false');
+    act.appendChild(mMgr);
+    if (dupN){
+      const mMg = ibtn('folder', '合併重複分類（' + dupN + '）', () => plMergeDupCats(), 'mOnly warn');
+      mMg.id = 'plCatMergeBtnM';
+      act.appendChild(mMg);
+    }
     if (curList && !plIsFavList(curList) && !pl.mgrOpen){
-      act.hidden = false;
       const ren = ibtn('edit', '改名', () => openPlCatForm('rename', plListId(curList), curList.title || ''), '');
       ren.id = 'plCatRenBtn';
       const del = ibtn('trash', '刪除分類', () => plDeleteCat(curList), 'del');
       del.id = 'plCatDelBtn';
       act.append(ren, del);
+      act.classList.remove('onlyM');
     } else {
-      act.hidden = true;
+      act.classList.add('onlyM');   // 只有手機那排：桌機整排藏起來（跟以前一樣不佔位）
     }
+    act.hidden = false;
   }
 }
 // ---------- 分類管理（改名／刪除／合併重複；手機不靠右鍵或長按）＋多選整理 ----------
@@ -2695,7 +2823,7 @@ async function plMergeDupCats(){
   const gs = plDupGroups(pl.data || {});
   if (!gs.length){ toast('沒有重複的分類', 1600, 'now'); return; }
   const names = gs.map(g => '「' + (g[0].title || '') + '」×' + g.length).join('、');
-  if (!confirm('把同名的分類合成一個：' + names + '\n歌會全部留著，不會少。')) return;
+  if (!(await siteConfirm('把同名的分類合成一個：' + names, {sub: '歌會全部留著，不會少；合錯了可以馬上按「復原」。', ok: '合併'}))) return;
   const r = await plPost('/api/playlist/category', {action: 'merge_dups'});
   if (!r.ok){ toast((r.j && r.j.error) || '合併失敗，請稍後再試', 2400, 'err'); return; }
   pl.list = ''; await plLoad();
@@ -2704,13 +2832,56 @@ async function plMergeDupCats(){
 async function plDeleteCat(p){
   if (!p || plIsFavList(p)) return;
   const nm = p.title || plListId(p);
-  if (!confirm('刪除分類「' + nm + '」？\n錄音和練習紀錄都不會動；刪錯了可以馬上按「復原」。')) return;
+  if (!(await siteConfirm('刪除分類「' + nm + '」？', {sub: '錄音和練習紀錄都不會動；刪錯了可以馬上按「復原」。', ok: '刪除分類', danger: true}))) return;
   const r = await plPost('/api/playlist/category', {action: 'delete', id: plListId(p)});
   if (!r.ok){ toast((r.j && r.j.error) || '刪除失敗，請稍後再試', 2400, 'err'); return; }
   if (pl.list === plListId(p)) pl.list = '';
   if (ui.plCatFilter === plListId(p)) ui.plCatFilter = '';
   await plLoad();
   plShowUndo('已刪除分類〈' + nm + '〉');
+}
+// 網站自己的確認框（取代瀏覽器原生 confirm：跟網站同一種黑色風格、按鈕夠大好點）；回傳 Promise<是否確定>
+// Esc／點外面／取消＝不要；Enter＝確定。同時只會有一個，開新的時舊的當作「不要」。
+let _scDone = null;
+function siteConfirm(msg, o){
+  o = o || {};
+  if (_scDone) _scDone(false);
+  return new Promise(resolve => {
+    let wrap = $('siteConfirm');
+    if (!wrap){
+      wrap = el('div'); wrap.id = 'siteConfirm'; wrap.hidden = true;
+      wrap.setAttribute('role', 'alertdialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-labelledby', 'scTitle');
+      document.body.appendChild(wrap);
+    }
+    const prevFocus = document.activeElement;
+    wrap.textContent = '';
+    const card = el('div', 'scCard');
+    const t = el('div', 'scTitle', msg); t.id = 'scTitle';
+    card.appendChild(t);
+    if (o.sub) card.appendChild(el('div', 'scSub', o.sub));
+    const row = el('div', 'scBtns');
+    const no = el('button', 'scBtn', o.cancel || '取消'); no.type = 'button';
+    const yes = el('button', 'scBtn ' + (o.danger ? 'danger' : 'primary'), o.ok || '確定'); yes.type = 'button';
+    row.append(no, yes); card.appendChild(row); wrap.appendChild(card);
+    const onKey = e => {
+      if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); done(false); }
+      else if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); e.stopPropagation(); done(document.activeElement !== no); }
+      else if (e.key === ' ' || e.key === 'Spacebar') e.stopPropagation();   // 空白鍵不要穿過去變成播放／暫停
+    };
+    const done = v => {
+      if (_scDone !== done) return;
+      _scDone = null; wrap.hidden = true;
+      document.removeEventListener('keydown', onKey, true);
+      try { if (prevFocus && prevFocus.isConnected && prevFocus.focus) prevFocus.focus(); } catch(e){}
+      resolve(!!v);
+    };
+    _scDone = done;
+    no.onclick = () => done(false); yes.onclick = () => done(true);
+    wrap.onclick = e => { if (e.target === wrap) done(false); };
+    document.addEventListener('keydown', onKey, true);
+    wrap.hidden = false;
+    setTimeout(() => { try { yes.focus(); } catch(e){} }, 0);
+  });
 }
 function plShowUndo(msg){
   let bar = $('plUndoBar');
@@ -2828,7 +2999,22 @@ function renderPlSelBar(){
     bar.appendChild(uf);
   }
   bar.appendChild(mk('取消', () => plSetSelMode(false), 'ghost'));
+  plSyncSelPad();
 }
+// 12-18 評審2：多選動作列浮在列表上，最後一兩首會被蓋住。留白不再猜固定數字：量動作列頂端到列表底部的實際距離，列表底部就留那麼多
+function plSyncSelPad(){
+  const bar = $('plSelBar'), box = $('plList'); if (!bar || !box) return;
+  if (bar.hidden){ box.style.removeProperty('--plSelPad'); return; }
+  const br = bar.getBoundingClientRect(), lr = box.getBoundingClientRect();
+  const need = Math.max(0, lr.bottom - br.top) + 16;
+  box.style.setProperty('--plSelPad', Math.ceil(need) + 'px');
+}
+(function(){
+  const bar = $('plSelBar'); if (!bar) return;
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => plSyncSelPad()).observe(bar);
+  window.addEventListener('resize', () => plSyncSelPad());
+  if (typeof MutationObserver === 'function') new MutationObserver(() => requestAnimationFrame(plSyncSelPad)).observe(document.body, {attributes: true, attributeFilter: ['class']});
+})();
 function openPlSelPop(anchor){
   const pop = $('plSelPop'); if (!pop) return;
   if (!pop.hidden){ pop.hidden = true; return; }
@@ -2880,8 +3066,10 @@ async function plSelRun(op, listId, title){
   const d = pl.data || {};
   const lst = plFindList(d, listId);
   const nm = title || (lst && lst.title) || (listId === 'fav' ? '我的收藏' : '分類');
-  if (op === 'unfav' && !confirm('把選取的歌從「我的收藏」移除？\n歌不會被刪掉，移錯了可以馬上按「復原」。')) return;
-  const r = await plPost('/api/playlist/batch', {op, list_id: listId, vids});
+  if (op === 'unfav' && !(await siteConfirm('把選取的 ' + vids.length + ' 首從「我的收藏」移除？', {sub: '歌不會被刪掉，移錯了可以馬上按「復原」。', ok: '移除', danger: true}))) return;
+  // 移出時連同一首歌的其他影片版本一起移（合併成一列的歌）
+  const sendVids = op === 'add' ? vids : [...new Set(vids.flatMap(v => plSongVids(d, v)))].slice(0, 2000);
+  const r = await plPost('/api/playlist/batch', {op, list_id: listId, vids: sendVids});
   if (!r.ok){ toast((r.j && r.j.error) || '整理失敗，請稍後再試', 2400, 'err'); return; }
   const n = (r.j && r.j.changed) || 0;
   pl.sel.clear(); pl.selAnchor = '';
@@ -3097,10 +3285,27 @@ function openPlExportYt(anchorEl){
   pop.style.left = Math.round(left) + 'px';
   pop.style.top = Math.round(top) + 'px';
 }
+// 12-18 評審：同一份清單（分類／篩選都沒換）重畫時，列表捲動位置要留住（以前每次重畫都跳回最上面，打開「加入分類」時畫面自己亂捲）
+function plViewKey(){ return [pl.list, pl.filt, pl.diff, pl.artist, pl.search, pl.sortMode, pl.selMode ? 1 : 0].join('|'); }
 function renderPl(){
+  const box0 = $('plList'), key = plViewKey();
+  const keep = (box0 && pl._scrollKey === key && !$('plView').hidden) ? box0.scrollTop : 0;
+  renderPlImpl();
+  pl._scrollKey = key;
+  const box = $('plList');
+  if (keep > 0 && box){
+    for (let i = 0; i < 60 && box._plLoadMore && box.scrollHeight < keep + box.clientHeight; i++){ const h = box.scrollHeight; box._plLoadMore(); if (box.scrollHeight === h) break; }
+    box.scrollTop = keep;
+  }
+}
+function renderPlImpl(){
   const d = pl.data || {}, sel = $('plSel');
   const ps = plSortedLists(d);
-  if (pl.selList !== pl.list){ pl.sel.clear(); pl.selAnchor = ''; pl.selList = pl.list; }   // 換分類＝清掉勾選，免得動到看不到的歌
+  if (pl.selList !== pl.list){
+    pl.sel.clear(); pl.selAnchor = ''; pl.selList = pl.list;   // 換分類＝清掉勾選，免得動到看不到的歌
+    // 換分類＝清掉「搜尋這個歌單」（12-18 愛聽音樂的人複評：新建的空分類顯示上一次留下的「找不到包含…」）
+    if (pl.search){ pl.search = ''; if ($('plSearchInp')) $('plSearchInp').value = ''; if ($('plSearchClr')) $('plSearchClr').hidden = true; }
+  }
   pl.lastRenderedRows = [];
   renderPlSelBar();
   renderPlCatMgr();
@@ -3111,6 +3316,7 @@ function renderPl(){
     sel.value = pl.list;
   }
   renderPlCatBar();
+  if (typeof renderAppSidebar === 'function') renderAppSidebar();   // 左欄跟著亮目前選的分類
   const baseAll = plRowsFor(d, pl.list);
   const hasKo = baseAll.some(it => plItemLang(it) === 'ko');
   const koBtn = $('plFilt') ? $('plFilt').querySelector('button[data-f="ko"]') : null;
@@ -3134,10 +3340,7 @@ function renderPl(){
   const artistFiltered = plFilterByArtist(base, pl.artist);
   const diffFiltered = plFilterByDiff(artistFiltered, pl.diff);
   const qPl = String(pl.search || '').trim().toLowerCase();
-  const searchFiltered = qPl ? diffFiltered.filter(it => {
-    const hay = ((it.song || '') + ' ' + (it.artist || '') + ' ' + (it.title || '') + ' ' + (it.channel || '')).toLowerCase();
-    return hay.includes(qPl);
-  }) : diffFiltered;
+  const searchFiltered = qPl ? diffFiltered.filter(it => textMatchesQuery([it.song, it.artist, it.title, it.channel], qPl)) : diffFiltered;
   const canReorder = plCanReorder(d, pl.list) && !pl.artist && !pl.diff && !qPl && pl.sortMode !== 'album';
   const filtered = plFilter(searchFiltered, pl.filt);
   const _alBtn = $('plAlbumSortBtn');
@@ -3154,12 +3357,20 @@ function renderPl(){
   pl.lastRenderedRows = rows;
   renderPlSelBar();
   const curListObj = plFindList(d, pl.list);
-  $('plCount').textContent = rows.length + ' 首' + (rows.length !== base.length ? (' / 共 ' + base.length + ' 首') : '');
+  $('plCount').textContent = (!pl.loaded && ktv.server) ? '' : rows.length + ' 首' + (rows.length !== base.length ? (' / 共 ' + base.length + ' 首') : '');
   $('plCount').title = canReorder && rows.length >= 2 ? '可拖曳排序或拖到上方分類' : '可拖曳歌曲到上方分類';
   if (typeof syncPlFiltNotice === 'function') syncPlFiltNotice(rows.length, base.length);
   if (typeof syncPlFiltBtn === 'function') syncPlFiltBtn();
   if (typeof syncPlViewMode === 'function') syncPlViewMode();
-  if (!rows.length){ box.appendChild(el('p', 'small', qPl ? ('歌單裡找不到包含「' + String(pl.search).trim() + '」的歌。') : pl.diff ? ('目前沒有「' + (DIFF_LABEL_MAP[pl.diff] || pl.diff) + '」的歌。') : pl.filt === 'fail' ? '沒有沒做成的歌。' : pl.filt === 'ok' ? '還沒有做好的歌，按「開始預備」。' : '這個分類裡還沒有歌。')); return; }
+  if (!rows.length){
+    const emptyCat = !qPl && !pl.diff && !pl.artist && pl.filt !== 'fail' && pl.filt !== 'ok' && !!pl.list && !plRowsFor(d, pl.list).length;
+    if (emptyCat){   // 剛建好的空分類：說清楚怎麼把歌加進來（不是「找不到」）
+      const p = el('p', 'small plEmptyCat', '這個分類還沒有歌。到「全部」或其他分類，按歌曲右邊的「＋」把歌加進來。');
+      const go = btn('到「全部」找歌', () => { pl.list = ''; pl.artist = ''; openPlCatForm(''); renderPl(); }, 'plEmptyGo');
+      box.append(p, go); return;
+    }
+    box.appendChild(el('p', 'small', qPl ? ('歌單裡找不到包含「' + String(pl.search).trim() + '」的歌。') : pl.diff ? ('目前沒有「' + (DIFF_LABEL_MAP[pl.diff] || pl.diff) + '」的歌。') : pl.filt === 'fail' ? '沒有沒做成的歌。' : pl.filt === 'ok' ? '還沒有做好的歌，按「開始預備」。' : '這個分類裡還沒有歌。')); return;
+  }
   const by = {}; (d.items || []).forEach(it => { if (it && it.vid) by[it.vid] = it; });
   const customIds = new Set(plCustomLists(d).map(plListId));
   const frag = document.createDocumentFragment();
@@ -3268,8 +3479,8 @@ function renderPl(){
     addPlBtn.type = 'button';
     addPlBtn.className = 'plMoreBtn' + (hasCustom ? ' hasCat' : '');
     addPlBtn.textContent = '＋';
-    addPlBtn.title = '加入其他歌單或新建歌單';
-    addPlBtn.setAttribute('aria-label', '加入歌單〈' + (it.song || it.title || it.vid) + '〉');
+    addPlBtn.title = '加入其他分類或新建分類';
+    addPlBtn.setAttribute('aria-label', '加入分類〈' + (it.song || it.title || it.vid) + '〉');
     addPlBtn.addEventListener('click', e => {
       e.stopPropagation();
       openFavCatPop(addPlBtn, {
@@ -3637,7 +3848,8 @@ function renderFavBtn(){
     lb.title = on ? '已收藏到我的收藏（再點取消）' : '加入我的收藏';
   }
   if (!show){
-    if ($('favCatPop') && !$('favCatPop').hidden && !ui.other){
+    // 只有從「這首歌」的分類鈕打開的浮層才跟著收；首頁／歌單列打開的不要動（12-18 評審：手機首頁勾一個分類浮層就自己關掉）
+    if ($('favCatPop') && !$('favCatPop').hidden && !ui.other && catBtn && catBtn.getAttribute('aria-expanded') === 'true'){
       $('favCatPop').hidden = true;
       if (catBtn) catBtn.setAttribute('aria-expanded', 'false');
     }
@@ -3691,7 +3903,7 @@ async function plBatchAssignTracks(listId, addOn, tracks, titleHint, opts){
   const vids = clean.map(t => String(t.vid));
   const payload = addOn
     ? { op: 'add', list_id: String(listId), vids, items: clean.map(t => ({ vid: String(t.vid), song: t.song || '', artist: t.artist || '', album: t.album || '', title: t.title || t.song || '', dur: t.dur != null ? t.dur : null })) }
-    : { op: listId === 'fav' ? 'unfav' : 'remove', list_id: String(listId), vids };
+    : { op: listId === 'fav' ? 'unfav' : 'remove', list_id: String(listId), vids: [...new Set(vids.flatMap(v => plSongVids(pl.data, v)))] };
   const r = await plPost('/api/playlist/batch', payload);
   if (!r.ok){ toast((r.j && r.j.error) || '更新歌單失敗，請稍後再試', 2400, 'err'); return false; }
   if (listId === 'fav' && ui.favVids){
@@ -3725,6 +3937,13 @@ function openFavCatPop(anchorEl, songObj, pt){
     const rc0 = anchorEl.getBoundingClientRect();
     if (rc0 && (rc0.width > 0 || rc0.height > 0)) preRect = { left: rc0.left, right: rc0.right, top: rc0.top, bottom: rc0.bottom };
   }
+  // 12-18 評審：按鈕所在的列在這之前被重畫過（歌單每 5 秒會重讀）→ 舊按鈕已脫離畫面、座標全是 0，浮窗就跑到左上角。改找同一首歌現在的那一列
+  if (!preRect && !pt && target.vid && $('plList')){
+    const row = $('plList').querySelector('.plRow[data-vid="' + String(target.vid).replace(/"/g, '') + '"]');
+    const hit = row && (row.querySelector('.plMoreBtn') || row.querySelector('.plAddBtn') || row);
+    const rc1 = hit && hit.getBoundingClientRect();
+    if (rc1 && (rc1.width > 0 || rc1.height > 0)) preRect = { left: rc1.left, right: rc1.right, top: rc1.top, bottom: rc1.bottom };
+  }
   closeFloats();
   if (sameToggle) return;
   favCatTarget = target;
@@ -3732,17 +3951,56 @@ function openFavCatPop(anchorEl, songObj, pt){
   renderFavCatPop();
   pop.hidden = false;
   if (anchorEl === $('favCatBtn') && $('favCatBtn')) $('favCatBtn').setAttribute('aria-expanded', 'true');
-  const r = pt ? {left: pt.x, right: pt.x, top: pt.y, bottom: pt.y} : (preRect || (anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : {bottom: 52, right: window.innerWidth - 12, left: 12, top: 52}));
-  const pw = Math.min(310, window.innerWidth - 16);
-  let left = r.left;
-  if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
-  if (left < 8) left = 8;
-  let top = r.bottom + 6;
-  const ph = pop.offsetHeight || 260;
-  if (top + ph > window.innerHeight - 10) top = Math.max(8, r.top - ph - 6);
+  favCatAnchor = { el: anchorEl || null, pt: pt || null, rect: preRect, vid: String(target.vid || ''), batch: isBatch };
+  placeFavCatPop();
+}
+// 12-18 評審2：浮窗一律貼著被點的那一列（寬螢幕不能跑到右上角）：每次重畫浮窗內容、捲動、縮放都重新對一次位置；
+// 下面放不下就翻到上面，兩邊都放不下就限制高度（清單在窗內捲），最後夾在畫面內
+let favCatAnchor = null;
+function placeFavCatPop(){
+  const pop = $('favCatPop'); if (!pop || pop.hidden || !favCatAnchor) return;
+  const A = favCatAnchor;
+  let r = null;
+  if (A.pt) r = {left: A.pt.x, right: A.pt.x, top: A.pt.y, bottom: A.pt.y};
+  else {
+    let el0 = A.el && A.el.isConnected ? A.el : null;
+    if (!el0 && A.vid && $('plList')){
+      const row = $('plList').querySelector('.plRow[data-vid="' + A.vid.replace(/"/g, '') + '"]');
+      el0 = row && (row.querySelector('.plMoreBtn') || row);
+    }
+    const rc = el0 && el0.getBoundingClientRect();
+    if (rc && (rc.width > 0 || rc.height > 0)) r = {left: rc.left, right: rc.right, top: rc.top, bottom: rc.bottom};
+    else if (A.rect) r = A.rect;
+  }
+  if (!r) r = {bottom: 52, right: window.innerWidth - 12, left: 12, top: 52};
+  const vw = window.innerWidth, vh = window.innerHeight, M = 8, GAP = 6;
+  pop.style.maxHeight = '';
+  const lst = pop.querySelector('.fcpList'); if (lst) lst.style.maxHeight = '';
+  const pw = Math.min(310, vw - 16);
+  pop.style.width = pw + 'px';
+  let ph = pop.offsetHeight || 260;
+  const below = vh - M - (r.bottom + GAP), above = (r.top - GAP) - M;
+  let top;
+  if (ph <= below) top = r.bottom + GAP;
+  else if (ph <= above) top = r.top - GAP - ph;
+  else {
+    const useBelow = below >= above;
+    const avail = Math.max(160, useBelow ? below : above);
+    pop.style.maxHeight = avail + 'px';
+    if (lst){ const extra = ph - lst.offsetHeight; lst.style.maxHeight = Math.max(72, avail - extra) + 'px'; }
+    ph = pop.offsetHeight || avail;
+    top = useBelow ? r.bottom + GAP : r.top - GAP - ph;
+  }
+  let left = r.right - pw;                 // 按鈕在列尾：浮窗右緣對齊按鈕右緣
+  if (A.pt || r.right - r.left > 200) left = r.left;
+  if (left + pw > vw - M) left = vw - pw - M;
+  if (left < M) left = M;
+  top = Math.max(M, Math.min(top, vh - ph - M));
   pop.style.left = Math.round(left) + 'px';
   pop.style.top = Math.round(top) + 'px';
 }
+window.addEventListener('resize', () => placeFavCatPop());
+document.addEventListener('scroll', () => { const p = $('favCatPop'); if (p && !p.hidden) placeFavCatPop(); }, true);
 function renderFavCatPop(){
   const pop = $('favCatPop'); if (!pop || !favCatTarget) return;
   const target = favCatTarget;
@@ -3760,7 +4018,7 @@ function renderFavCatPop(){
   pop.textContent = '';
 
   const head = el('div', 'fcpHead');
-  head.append(el('div', 'fcpTitle', isBatch ? '整張加入歌單' : '加入歌單'));
+  head.append(el('div', 'fcpTitle', isBatch ? '整張加入分類' : '加入分類（可勾好幾個）'));
   const cls = el('button', 'fcpClose', '✕');
   cls.type = 'button'; cls.title = '關閉'; cls.setAttribute('aria-label', '關閉');
   cls.onclick = () => closeFloats();
@@ -3811,7 +4069,7 @@ function renderFavCatPop(){
     listBox.appendChild(lbl);
   }
   if (!customs.length){
-    listBox.appendChild(el('div', 'fcpEmpty', '在下方輸入名稱即可新建歌單'));
+    listBox.appendChild(el('div', 'fcpEmpty', '在下方輸入名稱即可新建分類'));
   } else {
     customs.forEach(cat => {
       const cid = plListId(cat);
@@ -3848,8 +4106,8 @@ function renderFavCatPop(){
   inp.id = 'fcNewInput';
   inp.type = 'text';
   inp.maxLength = 30;
-  inp.placeholder = isBatch && target.defaultNewName ? ('新歌單（' + target.defaultNewName + '）') : '+ 新建歌單…';
-  inp.setAttribute('aria-label', '新建歌單名稱');
+  inp.placeholder = isBatch && target.defaultNewName ? ('新分類（' + target.defaultNewName + '）') : '+ 新建分類…';
+  inp.setAttribute('aria-label', '新建分類名稱');
   inp.autocomplete = 'off';
   if (prevInpVal) inp.value = prevInpVal;
   const addB = document.createElement('button');
@@ -3858,7 +4116,7 @@ function renderFavCatPop(){
   addB.textContent = '建立';
   const doCreateAndAssign = async () => {
     const title = inp.value.trim() || (isBatch ? String(target.defaultNewName || '').trim() : '');
-    if (!title){ toast('請先輸入新歌單名稱', 1500, 'now'); inp.focus(); return; }
+    if (!title){ toast('請先輸入新分類名稱', 1500, 'now'); inp.focus(); return; }
     addB.disabled = true; inp.disabled = true;
     try {
       const j = await plCategoryAction('create', {title});
@@ -3873,10 +4131,10 @@ function renderFavCatPop(){
       if (targetId){
         if (isBatch){
           await plBatchAssignTracks(targetId, true, target.tracks, title, {silent: true});
-          toast('已建立新歌單〈' + title + '〉並加入全部 ' + target.tracks.length + ' 首 ✓', 2200, 'now');
+          toast('已建立新分類〈' + title + '〉並加入全部 ' + target.tracks.length + ' 首 ✓', 2200, 'now');
         } else {
           await plAssignSong(targetId, true, target, {silent: true});
-          toast('已建立新歌單〈' + title + '〉並加入歌曲 ✓', 1800, 'now');
+          toast('已建立新分類〈' + title + '〉並加入歌曲 ✓', 1800, 'now');
         }
       } else {
         toast('已建立〈' + title + '〉✓', 1600, 'now');
@@ -3893,6 +4151,14 @@ function renderFavCatPop(){
   });
   newRow.append(inp, addB);
   pop.appendChild(newRow);
+  // 明確的「完成」：可以連續勾好幾個分類，勾完再按這裡收起來
+  const doneRow = el('div', 'fcpDoneRow');
+  const doneB = el('button', 'fcpDone', '完成');
+  doneB.type = 'button'; doneB.id = 'fcDoneBtn';
+  doneB.onclick = () => closeFloats();
+  doneRow.appendChild(doneB);
+  pop.appendChild(doneRow);
+  if (!pop.hidden && typeof placeFavCatPop === "function") placeFavCatPop();
 }
 async function toggleFav(){
   const vid = ktv.videoId ? String(ktv.videoId) : '';
@@ -3904,6 +4170,7 @@ async function toggleFav(){
   try {
     const r = await plPost('/api/playlist/toggle', {
       vid,
+      also_vids: plSongVids(pl.data, vid).slice(1, 21),   // 同一首的其他影片版本：任一版本在收藏裡就算已收藏，取消時一起取消
       song: ktv.song || '',
       artist: ktv.artist || '',
       title: ktv.vtitle || '',
@@ -3936,6 +4203,7 @@ async function toggleSongFav(it, btn){
   try {
     const r = await plPost('/api/playlist/toggle', {
       vid,
+      also_vids: plSongVids(pl.data, vid).slice(1, 21),
       song: it.song || it.title || '',
       artist: it.artist || it.channel || '',
       title: it.title || it.song || '',
@@ -4163,7 +4431,9 @@ function switchToQuickItem(nx, opts){
     }
   }
   if (ui.state === 'review' || ui.state === 'drill'){ ktv.viewing = null; ktv.drill = null; stopPlayback(); }
-  $('kSong').value = nx.song; $('kArtist').value = nx.artist || ''; setVersionUI(nx.mode || 'orig');
+  // 播完自動換歌時使用者正在搜尋框打字：不改寫他打到一半的字（12-18 評審 D20）
+  if (!(opts.auto && searchBoxInUse())){ $('kSong').value = nx.song; $('kArtist').value = nx.artist || ''; }
+  setVersionUI(nx.mode || 'orig');
   ktv.searchSong = nx.song; ktv.searchArtist = nx.artist || ''; ktv.searchLrc = null; ktv.searchWl = null; ktv.results = [];
   const vObj = {id: nx.vid, title: nx.title || nx.song, duration: nx.dur || null, channel: nx.channel || ''};
   ui.listenAutoPlay = true;
@@ -5119,6 +5389,7 @@ async function toggleArtistSongFav(tr, btnEl){
   try {
     const r = await plPost('/api/playlist/toggle', {
       vid: tr.id,
+      also_vids: plSongVids(pl.data, tr.id).slice(1, 21),
       song: tr.song || '',
       artist: tr.artist || artPage.name || '',
       title: tr.song || '',
@@ -5461,6 +5732,15 @@ function normSearch(s){
   for (let i = 0; i < b.length; i++) out += _SUG_KANJI_MAP[b[i]] || b[i];
   return out;
 }
+// 清單裡的搜尋（歌單頁、待播清單、迷你歌單）共用：繁簡／日文字體互通（打「間距」也找得到寫成「间距」的歌，反過來也行），
+// 空白分開的每個字詞都要出現在歌名／歌手／標題其中一欄（12-18 評審）
+function textMatchesQuery(parts, q){
+  const toks = String(q || '').trim().split(/\s+/).map(normSearch).filter(Boolean);
+  if (!toks.length) return true;
+  const hs = (parts || []).map(x => normSearch(x)).filter(Boolean);
+  const all = hs.join('');
+  return toks.every(t => all.includes(t) || hs.some(h => h.includes(t)));
+}
 // 常用歌手別名比對表（日／英／中多寫法互通）
 const _SUG_ARTIST_ALIAS_MAP = (() => {
   const groups = [
@@ -5591,13 +5871,24 @@ function sugLocalMatches(q){
   const artists = [...artMap.values()].sort((a, b) => (b._exact - a._exact) || (b._cnt - a._cnt)).slice(0, 3);
   return { artists, songs };
 }
+// 歌手列去重：「Jay Chou」「周杰倫」「周杰倫 」顯示出來是同一位，只留一列（比對用顯示名）
+function dedupSugArtists(list){
+  const seen = new Set(), out = [];
+  for (const a of (list || [])){
+    if (!a) continue;
+    const k = normSearch(plArtistCanon(a.name) || a.name || '');
+    if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(a);
+  }
+  return out;
+}
 function sugMergeLocalAndOnline(q, onlineArtists, onlineSongs, maxSongs){
   const cap = maxSongs || 20;
   const loc = sugLocalMatches(q);
   const artists = [], seenArt = new Set();
   for (const a of [...(onlineArtists || []), ...loc.artists]){
     if (!a || !a.name) continue;
-    const k = normSearch(a.name);
+    const k = normSearch(plArtistCanon(a.name) || a.name);
     if (!k || seenArt.has(k)) continue;
     seenArt.add(k);
     artists.push({ kind: 'artist', name: a.name, thumb: a.thumb || '', subs: a.subs || '', browseId: a.browseId || '' });
@@ -5657,8 +5948,35 @@ async function sugQueryOnline(q, expand){
   sug.inflight = { ck, promise: p };
   return p;
 }
+// 12-18 評審2：點搜尋結果卻播到隔壁那首 → 原因＝網路結果晚到、在手指按下去和放開之間把整張清單換掉，原本按的那列（依順序編號）變成別首。
+// 修法：(1) 每一列的點擊直接綁「那一列的歌」，不再靠順序編號；(2) 滑鼠／手指在清單上（按著、或剛動過 0.35 秒內）時，同一個搜尋字的重畫先等一下再畫
+const sugPtr = { down: false, ts: 0 };
+(function(){
+  const bx = $('sug'); if (!bx) return;
+  const touch = () => { sugPtr.ts = Date.now(); };
+  bx.addEventListener('pointerdown', () => { sugPtr.down = true; touch(); }, true);
+  const up = () => { sugPtr.down = false; touch(); };
+  bx.addEventListener('pointerup', up, true);
+  bx.addEventListener('pointercancel', up, true);
+  bx.addEventListener('pointermove', touch, true);
+  bx.addEventListener('pointerover', touch, true);
+})();
 function sugShowRich(artists, songs, q, head, loading, expanded){
+  const bx = $('sug');
+  const busy = bx && !bx.hidden && sug.lay && sug.lay.q === q && ((sugPtr.down && Date.now() - sugPtr.ts < 1500) || Date.now() - sugPtr.ts < 350);
+  clearTimeout(sug.deferT);
+  if (busy){
+    const my = sug.seq;
+    sug.deferT = setTimeout(() => { if (my === sug.seq) sugShowRich(artists, songs, q, head, loading, expanded); }, 380);
+    return;
+  }
+  const keepTop = (bx && !bx.hidden && sug.lay && sug.lay.q === q) ? bx.scrollTop : 0;
+  sugShowRichNow(artists, songs, q, head, loading, expanded);
+  if (keepTop && bx) bx.scrollTop = keepTop;
+}
+function sugShowRichNow(artists, songs, q, head, loading, expanded){
   const box = $('sug'); box.textContent = ''; sug.items = []; sug.on = -1;
+  artists = dedupSugArtists(artists);
   const aList = artists || [], sList = songs || [];
   if (!aList.length && !sList.length && !loading && !q){ box.hidden = true; return; }
   const frag = document.createDocumentFragment();
@@ -5669,12 +5987,13 @@ function sugShowRich(artists, songs, q, head, loading, expanded){
     vb.type = 'button'; vb.setAttribute('role', 'option'); vb.tabIndex = -1;
     vb.style.marginTop = '0'; vb.style.marginBottom = '4px';
     vb.onmousedown = e => e.preventDefault();
-    vb.onclick = () => sugPick(idx);
+    { const itRef = sug.items[idx]; vb.onclick = () => sugPickItem(itRef); }
     frag.appendChild(vb);
   }
-  if (aList.length){
-    frag.appendChild(el('div', 'hd', '歌手'));
-    aList.forEach(a => {
+  const addArtists = (list, hd) => {
+    if (!list.length) return;
+    frag.appendChild(el('div', 'hd', hd || '歌手'));
+    list.forEach(a => {
       const idx = sug.items.length;
       sug.items.push(Object.assign({ kind: 'artist' }, a));
       const b = el('button', 'si'); b.type = 'button'; b.setAttribute('role', 'option'); b.tabIndex = -1;
@@ -5688,10 +6007,19 @@ function sugShowRich(artists, songs, q, head, loading, expanded){
       const badge = el('span', 'siBadge art', '歌手 ↗');
       b.append(img, info, badge);
       b.onmousedown = e => e.preventDefault();
-      b.onclick = () => sugPick(idx);
+      const itRef = sug.items[idx];
+      b.onclick = () => sugPickItem(itRef);
       frag.appendChild(b);
     });
-  }
+  };
+  // 12-18 想學唱歌的人（複評）：本機的歌先出來，約 1 秒後網路的「歌手」列插在最上面，整個清單往下推約 90 像素，點到歌手頁。
+  // 同一個搜尋字：歌第一次出現在畫面上時，上面有哪幾位歌手就固定那幾位；之後才到的歌手放在歌的下面，已經在畫面上的歌不動
+  const ak = a => normSearch((a && a.name) || '');
+  if (!sug.lay || sug.lay.q !== q) sug.lay = {q, top: null};
+  if (!sug.lay.top && sList.length) sug.lay.top = new Set(aList.map(ak));
+  const topSet = sug.lay.top;
+  const aTop = topSet ? aList.filter(a => topSet.has(ak(a))) : aList, aLate = topSet ? aList.filter(a => !topSet.has(ak(a))) : [];
+  addArtists(aTop);
   if (sList.length){
     frag.appendChild(el('div', 'hd', head || ('歌曲 · ' + sList.length)));
     let otherHd = '';
@@ -5738,15 +6066,17 @@ function sugShowRich(artists, songs, q, head, loading, expanded){
         const pb = el('span', 'siBadge prac', '練唱這首');
         pb.setAttribute('role', 'button'); pb.title = '進練唱頁唱這首（有音高線與評分）';
         pb.onmousedown = e => { e.preventDefault(); e.stopPropagation(); };
-        pb.onclick = e => { e.preventDefault(); e.stopPropagation(); sugPick(idx, {practice: true}); };
+        pb.onclick = e => { e.preventDefault(); e.stopPropagation(); sugPickItem(sug.items[idx], {practice: true}); };
         b.appendChild(pb);
       } else if (s.has_melody) b.appendChild(el('span', 'siBadge mel', '可練唱'));
       b.title = sugListenHere() ? '點一下直接播放' : '換成這首來練';
       b.onmousedown = e => e.preventDefault();
-      b.onclick = () => sugPick(idx);
+      const itRef = sug.items[idx];
+      b.onclick = () => sugPickItem(itRef);
       frag.appendChild(b);
     });
   }
+  addArtists(aLate, aTop.length ? '其他歌手' : '歌手');
   if (loading && !aList.length && !sList.length){
     frag.appendChild(el('div', 'hd', '搜尋「' + q + '」中…'));
   }
@@ -5756,7 +6086,7 @@ function sugShowRich(artists, songs, q, head, loading, expanded){
     const mb = el('button', 'siMore', '展開更多「' + q + '」相關歌曲與音樂影片 ↓');
     mb.type = 'button'; mb.setAttribute('role', 'option'); mb.tabIndex = -1;
     mb.onmousedown = e => e.preventDefault();
-    mb.onclick = () => sugPick(idx);
+    { const itRef = sug.items[idx]; mb.onclick = () => sugPickItem(itRef); }
     frag.appendChild(mb);
   }
   box.appendChild(frag);
@@ -5769,7 +6099,7 @@ function sugShow(items, head, artistBanner){
   sugShowRich(artists, items || [], '', head || '', false);
 }
 function sugHide(){
-  $('sug').hidden = true; sug.items = []; sug.on = -1; sug.seq++;
+  $('sug').hidden = true; sug.items = []; sug.on = -1; sug.seq++; sug.lay = null;
   clearTimeout(sug.timer);
   if (sug.abort){ try { sug.abort.abort(); } catch(e){} sug.abort = null; }
 }
@@ -5779,7 +6109,8 @@ function sugMark(k){
   rows.forEach((b, i) => { b.classList.toggle('on', i === k); if (i === k) b.scrollIntoView({block: 'nearest'}); });
 }
 // 首頁／歌單等非練唱畫面：點搜尋結果＝留在原頁直接播（跟首頁榜單一樣）；練唱頁裡搜尋＝換歌留在練唱頁
-function sugListenHere(){ return (ui.state === 'empty' || !!ui.other) && !ktv.rec; }
+// 首頁、其他頁、聽歌模式點搜尋結果：留在原頁直接播（12-18 評審：聽歌模式點了只載入不播，跟首頁不一致）
+function sugListenHere(){ return (ui.state === 'empty' || !!ui.other || (typeof isListenActive === 'function' && isListenActive())) && !ktv.rec; }
 // 搜尋排序：尊重後端全詞命中結果，將「歌名＋歌手／標題合起來命中所有查詢詞（含異體字與歌手別名、合唱與 Cover）」排最前面，絕不壓到 other
 function sugOrderSongs(list, q){
   const nq = normSearch(String(q || '').replace(/\s+/g, ''));
@@ -5819,9 +6150,10 @@ function sugOrderSongs(list, q){
   });
   return top.map(x => Object.assign({}, x, {_other: false})).concat(sameOther, relOther);
 }
-function sugPick(k, popts){
+function sugPick(k, popts){ return sugPickItem(sug.items[k], popts); }
+function sugPickItem(it, popts){
   popts = popts || {};
-  const it = sug.items[k]; if (!it) return;
+  if (!it) return;
   if (it.kind === 'artist' || it._artistOnly){
     const nm = it.name || it.song;
     sugHide(); setSearchOpen(false); openArtistPage(nm, it.browse_id || '');
@@ -5956,10 +6288,26 @@ if ($('kClear')){
     sugRecent();
   };
 }
+// 12-18 愛聽音樂的人（複評）：自動換歌後點搜尋框直接打字，字接在歌名後面（「我們停損吧abc」）。
+// 已經在框裡時再點一下不會有 focus（不會全選）、全選也可能被放開滑鼠那一下取消 → 改成：框裡的字是程式放的（換歌填的歌名，不是你打的），
+// 第一個字打下去之前先全選，直接取代。你自己打過的字照常編輯（dataset.typed＝你最後打出來的字）
+function kSongSelectIfAuto(e){
+  const inp = $('kSong');
+  if (!inp.value || inp.dataset.typed === inp.value || inp.selectionStart !== inp.selectionEnd) return;
+  if (e.type === 'keydown'){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key || '';
+    if (!(k.length === 1 || k === 'Process' || k === 'Unidentified' || k === 'Backspace' || k === 'Delete')) return;
+  }
+  inp.select();
+}
+$('kSong').addEventListener('keydown', kSongSelectIfAuto, true);
+$('kSong').addEventListener('beforeinput', kSongSelectIfAuto);
+$('kSong').addEventListener('input', () => { $('kSong').dataset.typed = $('kSong').value; });
 $('kSong').addEventListener('focus', () => {   // 點進來：字全選（直接打就取代），先列最近唱過的
   sugSyncClearBtn();
   const v = $('kSong').value.trim();
-  if (!v || norm(v) === norm(ktv.song || '')){ setTimeout(() => $('kSong').select(), 0); sugRecent(); }
+  if (!v || norm(v) === norm(ktv.song || '')){ const v0 = $('kSong').value; setTimeout(() => { if ($('kSong').value === v0 && document.activeElement === $('kSong')) $('kSong').select(); }, 0); sugRecent(); }   // 延遲期間你已經打字：不要再全選把你打的字蓋掉
   else {
     const hit = sug.cache.get(v.toLowerCase());
     if (hit && Date.now() - hit.ts < 300000){
@@ -6073,6 +6421,7 @@ function placeLyView(){
     if (bar && bar.parentNode !== dr) dr.insertBefore(bar, lv);
     slot.hidden = true;
   }
+  if (typeof fitBigList === 'function') requestAnimationFrame(fitBigList);
 }
 function setLyDrawer(open){
   const a = $('app'); if (!a) return; open = !!open;
@@ -6593,20 +6942,24 @@ function syncPlFiltNotice(shownCount, totalCount){
   const box = $('plFiltNotice');
   if (!box) return;
   const parts = plActiveFilterParts();
-  const show = parts.length > 0 && shownCount < totalCount;
+  // 12-18 評審2：只有真的藏了歌才顯示（以前沒藏任何歌也亮一顆藍色大膠囊，手機佔兩行、讓人以為有歌不見）；
+  // 沒藏歌時篩選狀態仍由「篩選」鈕旁的小字顯示，這裡完全不佔位
+  const hiddenN = (shownCount != null && totalCount != null) ? (totalCount - shownCount) : 1;
+  const show = parts.length > 0 && hiddenN > 0;
   box.textContent = '';
   box.hidden = !show;
   box.style.display = show ? 'inline-flex' : 'none';
   if (!show) return;
   box.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 9px;border-radius:999px;background:var(--accent-bg,rgba(124,155,255,.14));border:1px solid rgba(124,155,255,.28);color:var(--accent-fg,#c8d8ff);font-size:12px;font-weight:600;line-height:1.3;max-width:100%';
-  const lbl = el('span', 'plFiltNoticeTxt', '篩選中：' + parts.join('・'));
-  lbl.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px';
+  const cnt = (shownCount != null && totalCount != null) ? ('　' + shownCount + '／全部 ' + totalCount) : '';   // 12-18 評審：一眼看出「藏了幾首」
+  const lbl = el('span', 'plFiltNoticeTxt', '篩選中：' + parts.join('・') + cnt);
+  lbl.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(300px,60vw)';
   const clr = document.createElement('button');
   clr.type = 'button';
   clr.className = 'plFiltClearBtn';
   clr.textContent = '看全部';
   clr.title = '清除目前篩選，顯示此分類全部歌曲';
-  clr.style.cssText = 'height:22px;min-height:22px;padding:0 8px;border-radius:999px;border:1px solid rgba(124,155,255,.36);background:rgba(124,155,255,.18);color:#eef3ff;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1;white-space:nowrap';
+  clr.style.cssText = 'height:28px;min-height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(124,155,255,.36);background:rgba(124,155,255,.18);color:#eef3ff;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1;white-space:nowrap';
   clr.onclick = e => { e.stopPropagation(); plResetAllFilters(); };
   box.append(lbl, clr);
 }
@@ -7599,7 +7952,8 @@ $('drawerClose').onclick=closeFloats;
 })();
 $('kMore').onclick=(e)=>{ e.stopPropagation(); const m = $('menu'), open = m.hidden; closeFloats(); m.hidden = !open; document.body.classList.toggle('menuOpen', open); if (open) syncMenuNav(); };
 // 新手 12-04：右上一排只有圖示的按鈕，手機上沒有滑鼠移上去看說明 →「⋯」選單裡列出同樣的功能（有字），點了等於按那顆圖示
-function syncMenuNav(){ document.querySelectorAll('#menu .menuNav button[data-go]').forEach(b => { const t = $(b.dataset.go); b.hidden = !t || t.hidden || (t.offsetParent === null && !t.classList.contains('mHideTop')); }); }   // mHideTop＝手機頂列收進「⋯」的圖示，選單裡照樣要有
+function syncMenuNav(){ document.querySelectorAll('#menu .menuNav button[data-go]').forEach(b => { const t = $(b.dataset.go); b.hidden = !t || (b.dataset.always ? false : (t.hidden || (t.offsetParent === null && !t.classList.contains('mHideTop')))); }); }   // mHideTop＝手機頂列收進「⋯」的圖示，選單裡照樣要有
+if ($('homeMgrBtn')) $('homeMgrBtn').onclick = e => { e.stopPropagation(); openPl(); };   // 手機的「管理歌單」（data-always：頂列那顆藏起來時選單裡照樣要有）
 document.querySelectorAll('#menu .menuNav button[data-go]').forEach(b => { b.onclick = e => { e.stopPropagation(); $('menu').hidden = true; document.body.classList.remove('menuOpen'); const t = $(b.dataset.go); if (t) t.click(); }; });
 // E2：點頂列「標準音」標籤＝這首的標準音狀態＋重新抓（先問一次）；從「⋯」搬過來
 function openMelPanel(tip){
@@ -7672,6 +8026,8 @@ async function submitReport(){
     box.hidden = true;
     document.body.classList.remove('menuOpen');
     toast('已記下回報，謝謝提醒 ✓', 1800, 'now');
+    // 回報「歌詞」不準：這首立刻改顯示全部歌詞（之前是 08 包一層 submitReport，12-18 搬回這裡）
+    if (kind === 'lyrics' && typeof lyFullOnReport === 'function'){ try { lyFullOnReport(); } catch(e){ console.error(e); } }
     return true;
   } catch(e){
     toast('回報送出失敗：連不到練唱小幫手。', 4000, 'err');
@@ -7783,6 +8139,7 @@ $('kSyncReset').onclick=resetOffset;
 if ($('syncReopenBtn')){
   $('syncReopenBtn').onclick = () => {
     if (!ktv.videoId || !ktv.times || ktv.solo){ toast('這首歌沒有可調整的同步歌詞', 1600, 'now'); return; }
+    if (typeof lyFull === 'function' && lyFull()){ toast('現在是「全部歌詞」：歌詞不跟著時間跑，不用對時；要對時先按「跟唱」', 3200, 'now'); return; }
     ui.syncHintVid = ui.syncHintVid === ktv.videoId ? null : ktv.videoId;
     sset('sing-syncwarn-off', false);
     if (typeof renderSyncWarn === 'function') renderSyncWarn();

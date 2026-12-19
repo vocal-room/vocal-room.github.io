@@ -4166,6 +4166,16 @@ function guitarStrumChord(midis, opts) {
     if (!force && Math.abs(tAud - gSt.lastT) < 0.010 && Math.abs(t - (gSt.lastLyT || -1)) < 0.012) return;
     gSt.lastT = tAud;
     gSt.lastLyT = t;
+    // 效能（12-18）：最後「這句是不是被捲出畫面」要量位置。以前是這一幀改完字色之後才量，逼瀏覽器當場把整頁重排（每幀 0.6～3 ms）；
+    // 這一幀還沒改任何東西之前，上一幀的排版還是乾淨的，量起來不花時間。同一句時這一幀只改顏色、不移動位置，所以量到的一樣；
+    // 先量的說「跑出去了」才在改完後再量一次確認（跟以前一模一樣的判斷）。
+    let preRc = null;
+    if (!force && !preserveScroll && gSt._lastScrollRow && gSt._lastScrollRow.isConnected
+        && !(gSt.userScrollUntil && performance.now() < gSt.userScrollUntil)
+        && (performance.now() - (gSt._lastAutoScrollAt || 0)) > 480) {
+      const shPre = $g('gtrSheet');
+      if (shPre) preRc = { row: gSt._lastScrollRow, shEl: shPre, sh: shPre.getBoundingClientRect(), r: gSt._lastScrollRow.getBoundingClientRect() };
+    }
 
     const chords = gSt.data.chords;
     let ci = 0;
@@ -4197,7 +4207,11 @@ function guitarStrumChord(midis, opts) {
     const soon = ni >= 0 && (inNoChordGap || elapsed >= 0.25) && remain <= lookahead && remain >= -0.05;
     const chordChanged = force || ci !== gSt.curSegIdx || soon !== gSt.lastSoon;
     const vb = $g('gtrVocOnlyBtn');
-    if (vb) { const on = isVocalOnlyAccomp(); vb.classList.toggle('on', on); vb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (vb) {   // 每幀都會跑：只在真的變了才寫
+      const on = isVocalOnlyAccomp(), ap = on ? 'true' : 'false';
+      if (vb.classList.contains('on') !== on) vb.classList.toggle('on', on);
+      if (vb.getAttribute('aria-pressed') !== ap) vb.setAttribute('aria-pressed', ap);
+    }
 
     // 60fps 換指倒數（先切頁／高亮當前格，再同步驅動該格掃光與倒數，同一句內零跳格失焦！）
     const pkNow = getPlayKeyPc();
@@ -4579,16 +4593,18 @@ function guitarStrumChord(midis, opts) {
         }
       }
     }
+    const lyFullNow = typeof lyFull === 'function' && lyFull();   // 全部歌詞模式：時間不可信，不亮目前這列、不自動捲
     for (let i = 0; i < gSt.sheetNodes.length; i++) {
       const nd = gSt.sheetNodes[i];
-      const isCur = (i === curNodeIdx);
+      const isCur = (i === curNodeIdx) && !lyFullNow;
       const isPast = (curNodeIdx >= 0) ? (i < curNodeIdx) : (t >= nd.t1);
       nd.el.classList.toggle('cur', isCur);
       nd.el.classList.toggle('past', isPast);
       if (nd.lpBtn) {
         const isLp = !!(typeof ktv !== 'undefined' && ktv && ktv.lyLoop && ktv.lyLoop.locked && ktv.lyLoop.set && ktv.lyLoop.set.has(nd.line));
-        nd.lpBtn.classList.toggle('on', isLp);
-        nd.lpBtn.setAttribute('aria-pressed', isLp ? 'true' : 'false');
+        const ap = isLp ? 'true' : 'false';
+        if (nd.lpBtn.classList.contains('on') !== isLp) nd.lpBtn.classList.toggle('on', isLp);
+        if (nd.lpBtn.getAttribute('aria-pressed') !== ap) nd.lpBtn.setAttribute('aria-pressed', ap);
       }
       if (isCur) activeRow = nd.el;
       if (nd.words && nd.words.length) {
@@ -4646,6 +4662,7 @@ function guitarStrumChord(midis, opts) {
     if (backBtn && !userHolding && !backBtn.hidden) backBtn.hidden = true;
     const alignSheetToRow = (sheetEl, rowEl, instant) => {
       if (!sheetEl || !rowEl) return;
+      if (lyFullNow) return;
       const maxTop = Math.max(0, sheetEl.scrollHeight - sheetEl.clientHeight);
       const top = Math.max(0, Math.min(maxTop, Math.round(rowEl.offsetTop - 10)));
       gSt._lastAutoScrollAt = performance.now();
@@ -4663,10 +4680,10 @@ function guitarStrumChord(midis, opts) {
       const rowChanged = activeRow !== gSt._lastScrollRow;
       let driftedOut = false;
       if (!force && !rowChanged && (performance.now() - (gSt._lastAutoScrollAt || 0)) > 480) {
-        const shRc = sh.getBoundingClientRect();
-        const rRc = activeRow.getBoundingClientRect();
-        if (shRc.height > 80 && (rRc.top < shRc.top - 4 || rRc.bottom > shRc.bottom - 8)) {
-          driftedOut = true;
+        const isOut = (shRc, rRc) => shRc.height > 80 && (rRc.top < shRc.top - 4 || rRc.bottom > shRc.bottom - 8);
+        const pre = (preRc && preRc.row === activeRow && preRc.shEl === sh) ? preRc : null;
+        if (!pre || isOut(pre.sh, pre.r)) {
+          driftedOut = isOut(sh.getBoundingClientRect(), activeRow.getBoundingClientRect());
         }
       }
       if (force || rowChanged || driftedOut) {

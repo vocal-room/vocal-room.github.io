@@ -1,693 +1,238 @@
 /* =====================================================================
- * VocalRoom 歌姬桌寵 — 純 2D 零變形 Q 版多幀 Shimeji 桌面寵物
- * 嚴格隔離：所有節點直接掛載於 document.body（position: fixed），對 #app 0px 零位移
+ * VocalRoom 桌寵「小哼」— 跟著你的輸入動的向量桌寵（static/js/11-mascot.js）
+ * 全部掛在 body、position:fixed、固定大小＋contain:strict：不推動、不重排網站任何版面。
+ * 牠只坐在底下沒有字／按鈕／封面的空位（JS 每頁自己找）；整塊點擊穿透，只有身體可以點。
  * ===================================================================== */
 
-/* ---------- 主看板娘容器（全畫面地面行走／跑跳／爬牆／坐上封面＆CD） ---------- */
+/* ---------- 顏色（三種主題）：身體偏白帶淡紫、外框是品牌紫藍、觸角音符用品牌漸層 ---------- */
 #mcRoot{
-  --mc-accent:#b8a4ff;
-  --mc-glow:rgba(184,164,255,.36);
-  --mc-h:152px;
-  --mc-w:110px;
+  --mc-body:#f6f4ff;
+  --mc-shade:#d8d1fb;
+  --mc-hi:#ffffff;
+  --mc-rim:#8e9dff;
+  --mc-ink:#24213a;
+  --mc-mouth:#3a2348;
+  --mc-tongue:#ff8fb3;
+  --mc-cheek:#ff9cc2;
+  --mc-note-a:#83a5ff;
+  --mc-note-b:#c9b6ff;
+  --mc-desk:#191b24;
+  --mc-desk-top:#363c54;
+  --mc-pad:#7c9bff;
+  --mc-fx:#a9bdff;
+}
+:root[data-theme="midnight"] #mcRoot{
+  --mc-desk:#152036;
+  --mc-desk-top:#33456c;
+  --mc-pad:#82a2ff;
+}
+:root[data-theme="warm"] #mcRoot{
+  --mc-body:#f8f3fb;
+  --mc-shade:#e3d6ee;
+  --mc-rim:#9d9ef2;
+  --mc-desk:#211c17;
+  --mc-desk-top:#4a3e31;
+  --mc-pad:#d8a96e;
+  --mc-fx:#f2d4ad;
+}
+
+/* ---------- 外框：固定大小、看不到時完全不佔任何東西 ---------- */
+#mcRoot{
   position:fixed;
   left:0;
   top:0;
   z-index:62;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
+  width:120px;
+  height:102px;
+  contain:strict;
+  overflow:hidden;
   pointer-events:none;
   user-select:none;
   -webkit-user-select:none;
-  touch-action:none;
-  will-change:transform;
   font-family:var(--font);
+  opacity:0;
+  visibility:hidden;
+  transition:opacity .18s ease,visibility 0s linear .18s;
 }
 #mcRoot[hidden]{display:none !important}
-#mcRoot.mc-dragging .mcStage{cursor:grabbing}
-#mcRoot.mc-perched{z-index:66}
+#mcRoot.mc-on{opacity:1;visibility:visible;transition:opacity .18s ease}
+#mcRoot.mc-now{transition:none !important}   /* 腳下冒出按鈕／字：當下這一格就消失，不淡出 */
+.mcPoke{position:absolute;inset:0;transform-origin:50% 96%}
+.mcSvg{display:block;width:100%;height:100%;overflow:visible}
+.mcSvg g{transform-box:view-box}
 
-/* 舞台區 */
-.mcStage{
-  position:relative;
-  display:flex;
-  align-items:flex-end;
-  justify-content:center;
-  gap:2px;
-  pointer-events:auto;
-  cursor:grab;
-}
+/* ---------- 部件上色 ---------- */
+.mcFillBody{fill:var(--mc-body)}
+.mcFillShade{fill:var(--mc-shade);opacity:.7}
+.mcFillHi{fill:var(--mc-hi);opacity:.75}
+.mcRimLine{stroke:var(--mc-rim)}
+.mcFillInk{fill:var(--mc-ink)}
+.mcFillWhite{fill:#fff}
+.mcInkLine{stroke:var(--mc-ink)}
+.mcFillCheek{fill:var(--mc-cheek);opacity:.55}
+.mcFillMouth{fill:var(--mc-mouth)}
+.mcFillTongue{fill:var(--mc-tongue)}
+.mcNoteLine{stroke:url(#mcgNote)}
+.mcNoteFill{fill:url(#mcgNote)}
+.mcStopA{stop-color:var(--mc-note-a)}
+.mcStopB{stop-color:var(--mc-note-b)}
+.mcFillDesk{fill:var(--mc-desk)}
+.mcFillDeskTop{fill:var(--mc-desk-top)}
+.mcFillPad{fill:var(--mc-pad)}
+.mcToe{stroke:var(--mc-rim);opacity:.55}
 
-/* ---------- 零變形 1:1 2D 渲染單元 ---------- */
-.mcUnit{
-  position:relative;
-  display:flex;
-  align-items:flex-end;
-  justify-content:center;
-  height:var(--mc-h);
-  width:var(--mc-w);
-  pointer-events:auto;
-  overflow:visible;
+/* ---------- 呼吸（只動身體，桌子和手不動）：一秒只換 5 次，肉眼看不出、又省電 ---------- */
+.mcBreath{animation:mcBreath 4s steps(10) infinite}
+@keyframes mcBreath{
+  0%,100%{transform:scale(1,1)}
+  50%{transform:scale(1.012,.982)}
 }
-.mcAura{
+#mcRoot.mc-sleep .mcBreath{animation-duration:6.5s}
+
+/* ---------- 眼睛：眨眼、瞇眼笑、打瞌睡 ---------- */
+.mcEyesOpen{transition:transform .07s ease-out}
+.mcEyesHappy{visibility:hidden}
+#mcRoot.mc-blink .mcEyesOpen{transform:scaleY(.12)}
+#mcRoot.mc-sleep .mcEyesOpen{transform:scaleY(.3)}
+#mcRoot.mc-sleep.mc-blink .mcEyesOpen{transform:scaleY(.06);transition-duration:.25s}
+#mcRoot.mc-happy .mcEyesOpen{visibility:hidden}
+#mcRoot.mc-happy .mcEyesHappy{visibility:visible}
+
+/* ---------- 嘴巴：0 閉、1 小 o、2 張大（張大時 JS 再跟音量縮放） ---------- */
+.mcM1,.mcM2{visibility:hidden}
+#mcRoot[data-mouth="1"] .mcM0,#mcRoot[data-mouth="2"] .mcM0{visibility:hidden}
+#mcRoot[data-mouth="1"] .mcM1{visibility:visible}
+#mcRoot[data-mouth="2"] .mcM2{visibility:visible}
+
+/* ---------- 手：放著／舉起／拍下；墊子被拍到會亮 ---------- */
+.mcPaw{transition:transform .055s ease-out}
+#mcRoot.mc-pL-up .mcPawL{transform:translate(0,-10px) rotate(-14deg)}
+#mcRoot.mc-pR-up .mcPawR{transform:translate(0,-10px) rotate(14deg)}
+#mcRoot.mc-pL-tap .mcPawL,
+#mcRoot.mc-pR-tap .mcPawR{transform:translate(0,1.2px) scale(1.1,.82)}
+.mcPad{opacity:.26;transition:opacity .28s ease-out}
+#mcRoot.mc-pL-tap .mcPadL,
+#mcRoot.mc-pR-tap .mcPadR{opacity:.95;transition-duration:.04s}
+
+/* ---------- 小粒子（音符、愛心、z）：只在自己的框裡飄，不會飄到別的東西上 ---------- */
+.mcFx{position:absolute;inset:0;pointer-events:none}
+.mcFxP{
   position:absolute;
-  bottom:2px;
-  left:50%;
-  width:70%;
-  height:16px;
-  transform:translateX(-50%);
-  border-radius:999px;
-  background:radial-gradient(ellipse at center,var(--mc-glow) 0%,transparent 72%);
-  filter:blur(6px);
-  opacity:.58;
-  pointer-events:none;
-  transition:opacity .2s ease,transform .2s ease;
-}
-#mcRoot.mc-air .mcAura,
-#mcRoot.mc-climb .mcAura{
-  opacity:.12;
-  transform:translateX(-50%) scale(.62);
-}
-#mcRoot.mc-play.mc-high .mcAura,
-#mcRoot.mc-cheer .mcAura{
-  opacity:.95;
-  transform:translateX(-50%) scale(1.26);
-}
-#mcRoot.mc-sing-vocal .mcAura{
-  opacity:.82;
-  transform:translateX(-50%) scale(1.12);
-}
-
-.mcCanvas{
-  position:absolute;
-  left:50%;
-  bottom:0;
-  transform:translateX(-50%);
-  display:block;
-  pointer-events:none;
-  filter:drop-shadow(0 6px 14px rgba(0,0,0,.62)) drop-shadow(0 0 9px var(--mc-glow));
-  transition:filter .2s ease;
-}
-#mcRoot.mc-sleep .mcCanvas{
-  filter:drop-shadow(0 5px 10px rgba(0,0,0,.50)) brightness(.92);
-}
-#mcRoot.mc-play.mc-high .mcCanvas,
-#mcRoot.mc-cheer .mcCanvas{
-  filter:drop-shadow(0 7px 18px rgba(0,0,0,.64)) drop-shadow(0 0 14px var(--mc-glow));
-}
-.mcUnit.mc-blush .mcCanvas{
-  filter:drop-shadow(0 5px 14px rgba(255,142,188,.58));
-}
-
-.mcFallback{
-  display:none;
-  align-items:center;
-  justify-content:center;
-  width:64px;
-  height:64px;
-  border-radius:999px;
-  background:var(--pop-bg);
-  border:1px solid var(--mc-accent);
-  color:var(--fg);
-  font-size:15px;
-  font-weight:700;
-  box-shadow:var(--shadow-sm);
-}
-.mcUnit.mc-img-err .mcCanvas{display:none}
-.mcUnit.mc-img-err .mcFallback{display:flex}
-
-/* 臉紅光暈（摸頭／互動／追滑鼠害羞時） */
-.mcBlush{
-  position:absolute;
-  inset:16% 12% 36% 12%;
-  border-radius:50%;
-  background:radial-gradient(circle,rgba(255,142,188,.34) 0%,transparent 68%);
-  opacity:0;
-  pointer-events:none;
-  transition:opacity .2s ease;
-  z-index:2;
-}
-.mcUnit.mc-blush .mcBlush{opacity:1}
-
-/* 專屬手繪表情貼紙角標（rx_happy / rx_shock / rx_sleep — 外移避開雙馬尾／彩球與氣泡） */
-.mcRx{
-  position:absolute;
-  top:-6px;
-  right:-34px;
-  width:38px;
-  height:38px;
-  border-radius:999px;
-  background:var(--pop-bg);
-  border:1px solid var(--line2);
-  box-shadow:var(--shadow-sm);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  overflow:hidden;
-  pointer-events:none;
-  opacity:0;
-  transform:scale(.5) translateY(6px);
-  transition:opacity .18s ease,transform .22s cubic-bezier(.22,1,.36,1);
-  z-index:6;
-}
-#mcRoot.mc-edge-right .mcRx{
-  right:auto;
-  left:-34px;
-}
-#mcRoot.mc-edge-left .mcRx{
-  left:auto;
-  right:-34px;
-}
-.mcRx.show{opacity:1;transform:scale(1) translateY(0)}
-.mcRx img{
-  width:100%;
-  height:100%;
-  object-fit:cover;
-  object-position:50% 24%;
-  display:block;
-}
-.mcRxTxt{
-  font-size:13px;
-  font-weight:700;
-  color:var(--mc-accent);
-  letter-spacing:.02em;
-}
-
-/* 語音小氣泡（智慧避開螢幕上／左／右邊緣） */
-.mcBubble{
-  position:absolute;
-  bottom:calc(100% + 12px);
-  left:50%;
-  max-width:196px;
-  padding:5px 10px;
-  border-radius:11px;
-  background:var(--pop-bg);
-  border:1px solid var(--line2);
-  backdrop-filter:var(--blur-subtle);
-  -webkit-backdrop-filter:var(--blur-subtle);
-  color:var(--fg);
-  font-size:12px;
-  line-height:1.35;
-  white-space:nowrap;
-  box-shadow:var(--shadow-sm);
-  pointer-events:none;
-  opacity:0;
-  transform:translate(-50%,6px) scale(.94);
-  transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);
-  z-index:8;
-}
-.mcBubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
-#mcRoot.mc-edge-right .mcBubble{
-  left:auto;
-  right:4px;
-  border-radius:11px 11px 3px 11px;
-  transform:translate(0,6px) scale(.94);
-}
-#mcRoot.mc-edge-right .mcBubble.show{transform:translate(0,0) scale(1)}
-#mcRoot.mc-edge-left .mcBubble{
-  left:4px;
-  border-radius:11px 11px 11px 3px;
-  transform:translate(0,6px) scale(.94);
-}
-#mcRoot.mc-edge-left .mcBubble.show{transform:translate(0,0) scale(1)}
-#mcRoot.mc-edge-top .mcBubble{
-  bottom:auto;
-  top:10px;
-  left:calc(100% + 6px);
-  right:auto;
-  border-radius:11px 11px 11px 3px;
-  transform:translate(-4px,0) scale(.94);
-}
-#mcRoot.mc-edge-top .mcBubble.show{transform:translate(0,0) scale(1)}
-#mcRoot.mc-edge-top.mc-edge-right .mcBubble{
-  left:auto;
-  right:calc(100% + 6px);
-  border-radius:11px 11px 3px 11px;
-  transform:translate(4px,0) scale(.94);
-}
-#mcRoot.mc-edge-top.mc-edge-right .mcBubble.show{transform:translate(0,0) scale(1)}
-
-/* 懸停小控制膠囊（齒輪＋縮小，低存在感不搶戲） */
-.mcBar{
-  position:absolute;
-  top:4px;
-  left:4px;
-  display:flex;
-  align-items:center;
-  gap:4px;
-  opacity:0;
-  transform:translateY(4px);
-  transition:opacity .16s ease,transform .16s ease;
-  pointer-events:none;
-  z-index:9;
-}
-#mcRoot.mc-edge-top .mcBar{
-  top:auto;
-  bottom:2px;
-}
-#mcRoot:hover .mcBar,
-#mcRoot:focus-within .mcBar,
-#mcRoot.mc-pop-open .mcBar,
-#mcRoot.mc-touch-bar .mcBar{
-  opacity:1;
-  transform:translateY(0);
-  pointer-events:auto;
-}
-#mcRoot.mc-dragging .mcBar{
-  opacity:0 !important;
-  pointer-events:none !important;
-}
-.mcToolBtn{
-  width:24px;
-  height:24px;
-  padding:0;
-  border-radius:999px;
-  border:1px solid var(--line2);
-  background:var(--pop-bg);
-  color:var(--muted);
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  cursor:pointer;
-  box-shadow:var(--shadow-sm);
-  backdrop-filter:var(--blur-subtle);
-  -webkit-backdrop-filter:var(--blur-subtle);
-  transition:color .14s ease,border-color .14s ease,background .14s ease;
-}
-.mcToolBtn:hover{color:var(--fg);border-color:var(--mc-accent);background:var(--panel2)}
-.mcToolBtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-
-/* 飄浮音符／愛心／星光／飛淚／落地與腳步煙塵粒子（純 GPU transform + opacity） */
-.mcFxLayer{
-  position:absolute;
-  inset:-20px -16px -6px -16px;
-  pointer-events:none;
-  overflow:visible;
-  z-index:7;
-}
-.mcPt{
-  position:absolute;
-  left:50%;
-  bottom:66%;
   font-size:13px;
   line-height:1;
-  color:var(--mc-accent);
-  text-shadow:0 0 8px var(--mc-glow);
-  pointer-events:none;
-  will-change:transform,opacity;
-  animation:mcFloatUp 1.3s cubic-bezier(.2,.7,.3,1) forwards;
+  font-weight:700;
+  color:var(--mc-fx);
+  opacity:0;
+  animation:mcFloat 1.5s ease-out forwards;
 }
-.mcPt.heart{color:#ff8fb8;text-shadow:0 0 8px rgba(255,143,184,.58)}
-
-/* VPet 互動丟點心小星星 */
-.mcTreat{
-  position:fixed;
-  top:0;
-  left:0;
-  width:26px;
-  height:26px;
-  z-index:1145;
-  pointer-events:none;
-  color:#ffd978;
-  filter:drop-shadow(0 0 8px rgba(255,217,120,.72));
-  will-change:transform;
-}
-.mcTreat svg{width:100%;height:100%;fill:currentColor;stroke:#fff6d6;stroke-width:1.2}
-.mcPt.star{color:#ffe08a;text-shadow:0 0 10px rgba(255,224,138,.65)}
-.mcPt.dizzy{color:#ffd580;font-size:12px;animation:mcDizzyFloat 1.1s ease-out forwards}
-.mcPt.zzz{color:var(--muted);font-size:11px;font-weight:700;animation-duration:2.1s}
-.mcPt.tear{
-  bottom:72%;
-  width:7px;
-  height:10px;
-  border-radius:50% 50% 50% 50% / 65% 65% 35% 35%;
-  background:radial-gradient(circle at 35% 35%,#ffffff 0%,#88dcff 55%,#4ab6f5 100%);
-  box-shadow:0 0 6px rgba(136,220,255,.78);
-  text-shadow:none;
-  animation:mcTearFly .68s cubic-bezier(.2,.6,.4,1) forwards;
-}
-.mcPt.dust{
-  bottom:5px;
-  width:10px;
-  height:6px;
-  border-radius:999px;
-  background:rgba(215,222,240,.44);
-  filter:blur(2px);
-  text-shadow:none;
-  animation:mcDustPuff .44s cubic-bezier(.2,.8,.3,1) forwards;
-}
-.mcPt.stepDust{
-  bottom:4px;
-  width:7px;
-  height:4px;
-  border-radius:999px;
-  background:rgba(215,222,240,.34);
-  filter:blur(1.5px);
-  text-shadow:none;
-  animation:mcStepDust .34s cubic-bezier(.2,.8,.3,1) forwards;
+.mcFx-heart{color:var(--mc-cheek)}
+.mcFx-z{font-size:11px;color:var(--muted)}
+@keyframes mcFloat{
+  0%{opacity:0;transform:translate(0,8px) scale(.7)}
+  18%{opacity:1}
+  100%{opacity:0;transform:translate(var(--dx,0px),-22px) scale(1)}
 }
 
-/* ---------- 5 人迷你演唱會模式 ---------- */
-#mcRoot.mc-squad{
-  --mc-h:112px;
-  max-width:calc(100vw - 20px);
-}
-#mcRoot.mc-squad .mcStage{
-  gap:0;
-  padding:4px 8px 2px;
-  border-radius:16px;
-  background:radial-gradient(ellipse at 50% 100%,rgba(124,155,255,.14) 0%,transparent 72%);
-}
-#mcRoot.mc-squad .mcUnit{
-  width:64px;
-  margin:0 -6px;
-}
-#mcRoot.mc-squad .mcUnit[data-slot="0"],
-#mcRoot.mc-squad .mcUnit[data-slot="4"]{height:92px;z-index:1}
-#mcRoot.mc-squad .mcUnit[data-slot="1"],
-#mcRoot.mc-squad .mcUnit[data-slot="3"]{height:102px;z-index:2}
-#mcRoot.mc-squad .mcUnit[data-slot="2"]{height:118px;z-index:3}
-#mcRoot.mc-squad .mcUnit:hover{z-index:5}
-
-/* ---------- 縮小收起迷你頭像鈕 ---------- */
-#mcMiniFab{
-  --mc-accent:#b8a4ff;
-  position:fixed;
-  right:16px;
-  bottom:16px;
-  z-index:62;
-  width:42px;
-  height:42px;
-  padding:0;
-  border-radius:999px;
-  border:1px solid var(--line2);
-  background:var(--pop-bg);
-  box-shadow:var(--shadow-md);
-  backdrop-filter:var(--blur-subtle);
-  -webkit-backdrop-filter:var(--blur-subtle);
-  overflow:hidden;
-  cursor:pointer;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  transition:bottom .24s cubic-bezier(.22,1,.36,1),border-color .16s ease,transform .16s ease;
-}
-#mcMiniFab[hidden]{display:none !important}
-body.hasMiniDock #mcMiniFab{bottom:86px}
-#mcMiniFab:hover{border-color:var(--mc-accent);transform:translateY(-2px)}
-#mcMiniFab img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;pointer-events:none}
-#mcMiniFab .mcFabDot{
+/* ---------- 可以點的地方：只有身體；⋯ 設定鈕滑鼠移上去／鍵盤停在牠身上／手機點一下才出現 ---------- */
+.mcHit{
   position:absolute;
-  right:2px;
-  bottom:2px;
-  width:8px;
-  height:8px;
-  border-radius:999px;
-  background:var(--mc-accent);
-  border:1.5px solid var(--bg);
-}
-
-/* ---------- 隨機夥伴步行串門子（#mcCameo） ---------- */
-#mcCameo{
-  --mc-accent:#7ca8ff;
-  --mc-glow:rgba(124,168,255,.35);
-  position:fixed;
-  left:0;
-  top:0;
-  z-index:64;
-  display:flex;
-  align-items:flex-end;
-  justify-content:center;
-  pointer-events:none;
-  user-select:none;
-  -webkit-user-select:none;
-  will-change:transform;
-}
-#mcCameo[hidden]{display:none !important}
-#mcCameo .mcCameoBody{
-  position:relative;
-  display:flex;
-  align-items:flex-end;
-  justify-content:center;
-  height:112px;
-  width:78px;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  border-radius:46% 46% 34% 34%;
   pointer-events:auto;
   cursor:pointer;
-  overflow:visible;
+  -webkit-tap-highlight-color:transparent;
 }
-#mcCameo .mcCameoBub{
+.mcHit:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mcMore{
   position:absolute;
-  bottom:calc(100% + 5px);
-  left:50%;
-  transform:translate(-50%,5px) scale(.94);
-  padding:4px 9px;
-  border-radius:10px;
-  background:var(--pop-bg);
-  border:1px solid var(--line2);
-  backdrop-filter:var(--blur-subtle);
-  -webkit-backdrop-filter:var(--blur-subtle);
-  color:var(--fg);
-  font-size:11.5px;
-  line-height:1.3;
-  white-space:nowrap;
-  box-shadow:var(--shadow-sm);
-  pointer-events:none;
-  opacity:0;
-  transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);
-  z-index:8;
-}
-#mcCameo .mcCameoBub.show{
-  opacity:1;
-  transform:translate(-50%,0) scale(1);
-}
-#mcCameo.mc-blush .mcCanvas{
-  filter:drop-shadow(0 5px 14px rgba(255,142,188,.55));
-}
-
-/* ---------- 質感極簡黑控制彈窗（#mcPop） ---------- */
-#mcPop{
-  --mc-accent:#b8a4ff;
-  position:fixed;
-  z-index:118;
-  width:292px;
-  max-width:calc(100vw - 20px);
-  max-height:calc(100dvh - 36px);
-  overflow-y:auto;
-  scrollbar-gutter:stable;
-  padding:12px;
-  border-radius:14px;
-  background:var(--pop-bg);
-  border:1px solid var(--line2);
-  backdrop-filter:var(--blur-panel);
-  -webkit-backdrop-filter:var(--blur-panel);
-  box-shadow:var(--shadow-lg);
-  color:var(--fg);
-  font-size:12.5px;
-  line-height:1.4;
-  display:flex;
-  flex-direction:column;
-  gap:10px;
-}
-#mcPop[hidden]{display:none !important}
-.mcPopHead{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  padding-bottom:8px;
-  border-bottom:1px solid var(--line);
-}
-.mcPopTitleWrap{min-width:0;display:flex;flex-direction:column;gap:1px}
-.mcPopTitle{font-size:13.5px;font-weight:700;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mcPopSub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mcPopClose{
-  width:24px;
-  height:24px;
+  right:2px;
+  top:2px;
+  width:26px;
+  height:26px;
+  margin:0;
   padding:0;
-  border-radius:7px;
-  border:1px solid transparent;
-  background:transparent;
-  color:var(--muted);
-  font-size:13px;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  flex:none;
-  cursor:pointer;
-}
-.mcPopClose:hover{color:var(--fg);background:var(--surface-hover);border-color:transparent}
-
-.mcSec{display:flex;flex-direction:column;gap:6px}
-.mcSecHead{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:6px;
-  font-size:11.5px;
-  color:var(--muted);
-}
-
-/* 零抖動按鈕列（.on 嚴禁改 font-weight、字級或邊框寬度） */
-.mcModeRow{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.mcPill{
-  padding:5px 8px;
-  border-radius:8px;
-  border:1px solid var(--line);
-  background:var(--surface);
-  color:var(--muted);
-  font-size:12px;
-  font-weight:500;
-  line-height:1.25;
-  text-align:center;
-  cursor:pointer;
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  transition:background .14s ease,color .14s ease,border-color .14s ease;
-}
-.mcPill:hover{background:var(--surface-hover);color:var(--fg);border-color:var(--line2)}
-.mcPill.on{
-  background:var(--accent-bg);
-  color:var(--accent-fg);
-  border-color:var(--accent-line);
-}
-
-/* 5 位成員頭像列 */
-.mcRoster{
   display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
-  gap:5px;
-}
-.mcMemBtn{
-  padding:4px 2px 5px;
-  border-radius:10px;
-  border:1px solid var(--line);
-  background:var(--surface);
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  gap:3px;
-  cursor:pointer;
-  position:relative;
-  transition:background .14s ease,border-color .14s ease;
-}
-.mcMemBtn:hover{background:var(--surface-hover);border-color:var(--line2)}
-.mcMemBtn.on{background:var(--accent-bg);border-color:var(--accent-line)}
-.mcMemAva{
-  width:34px;
-  height:34px;
-  border-radius:999px;
-  overflow:hidden;
-  background:var(--panel2);
-  border:1px solid var(--line);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:11px;
-  color:var(--muted);
-}
-.mcMemAva img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
-.mcMemName{font-size:11px;color:var(--muted);line-height:1.1;font-weight:500}
-.mcMemBtn.on .mcMemName{color:var(--fg)}
-.mcDutyDot{
-  position:absolute;
-  top:3px;
-  right:3px;
-  width:6px;
-  height:6px;
-  border-radius:999px;
-  background:var(--good);
-  box-shadow:0 0 6px rgba(60,201,133,.6);
-}
-
-/* 髮型／服裝選擇膠囊 */
-.mcLookGrid{display:flex;flex-wrap:wrap;gap:5px}
-.mcLookBtn{
-  padding:4px 8px;
-  border-radius:8px;
-  border:1px solid var(--line);
-  background:var(--surface);
-  color:var(--muted);
-  font-size:11.5px;
-  font-weight:500;
-  cursor:pointer;
-  transition:background .14s ease,color .14s ease,border-color .14s ease;
-}
-.mcLookBtn:hover{background:var(--surface-hover);color:var(--fg);border-color:var(--line2)}
-.mcLookBtn.on{background:var(--accent-bg);color:var(--accent-fg);border-color:var(--accent-line)}
-
-/* 互動開關與即時動作按鈕 */
-.mcToggleRow{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  padding:3px 2px;
-  cursor:pointer;
+  place-items:center;
+  border-radius:50%;
+  border:1px solid var(--line2);
+  background:var(--pop-bg);
   color:var(--fg);
-  font-size:12px;
-}
-.mcToggleRow input{accent-color:var(--accent);cursor:pointer;margin:0}
-.mcActRow{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-
-/* 底部收合／重置列 */
-.mcFootRow{
-  display:flex;
-  align-items:center;
-  gap:5px;
-  padding-top:8px;
-  border-top:1px solid var(--line);
-}
-.mcFootRow button{
-  flex:1 1 0;
-  padding:5px 6px;
-  border-radius:8px;
-  font-size:11.5px;
-  font-weight:500;
-  color:var(--muted);
-  background:var(--surface);
-  border:1px solid var(--line);
   cursor:pointer;
-  transition:background .14s ease,color .14s ease,border-color .14s ease;
+  pointer-events:auto;
+  opacity:0;
+  visibility:hidden;
+  transition:opacity .15s ease,visibility 0s linear .15s;
 }
-.mcFootRow button:hover{color:var(--fg);background:var(--surface-hover);border-color:var(--line2)}
+.mcMore svg{width:16px;height:16px;fill:currentColor}
+.mcMore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#mcRoot.mc-more .mcMore,
+#mcRoot:focus-within .mcMore{opacity:1;visibility:visible;transition:opacity .15s ease}
+#mcRoot[data-size="tiny"] .mcMore{width:22px;height:22px;right:0;top:0}
 
-/* ---------- 粒子動畫 Keyframes ---------- */
-@keyframes mcFloatUp{
-  0%{opacity:0;transform:translate3d(var(--mc-dx,0px),6px,0) scale(.65)}
-  18%{opacity:1;transform:translate3d(var(--mc-dx,0px),-8px,0) scale(1)}
-  100%{opacity:0;transform:translate3d(calc(var(--mc-dx,0px) * 1.6),-48px,0) scale(.85)}
-}
-@keyframes mcTearFly{
-  0%{opacity:0;transform:translate3d(0,0,0) scale(.6)}
-  15%{opacity:.95;transform:translate3d(calc(var(--mc-dx,24px) * .3),-8px,0) scale(1)}
-  100%{opacity:0;transform:translate3d(var(--mc-dx,36px),22px,0) scale(.75)}
-}
-@keyframes mcDizzyFloat{
-  0%{opacity:0;transform:translate3d(var(--mc-dx,0px),0,0) rotate(0deg) scale(.7)}
-  25%{opacity:1;transform:translate3d(calc(var(--mc-dx,0px) * 1.2),-14px,0) rotate(160deg) scale(1)}
-  100%{opacity:0;transform:translate3d(calc(var(--mc-dx,0px) * 1.5),-32px,0) rotate(360deg) scale(.75)}
-}
-@keyframes mcDustPuff{
-  0%{opacity:.72;transform:translate3d(0,0,0) scale(.5)}
-  100%{opacity:0;transform:translate3d(var(--mc-dx,14px),-8px,0) scale(1.65)}
-}
-@keyframes mcStepDust{
-  0%{opacity:.55;transform:translate3d(0,0,0) scale(.45)}
-  100%{opacity:0;transform:translate3d(var(--mc-dx,10px),-5px,0) scale(1.35)}
-}
+/* ---------- 收成小頭像：同一隻，只畫頭 ---------- */
+#mcRoot.mc-mini .mcDesk,
+#mcRoot.mc-mini .mcPaw,
+#mcRoot.mc-mini .mcMore{display:none}
+#mcRoot.mc-mini .mcHit{left:0 !important;top:0 !important;width:100% !important;height:100% !important;border-radius:50%}
 
-/* ---------- 行動裝置響應式（不擋歌詞與播放列） ---------- */
-@media (max-width:700px){
-  #mcRoot{--mc-h:110px;--mc-w:80px}
-  #mcRoot.mc-squad{--mc-h:80px}
-  #mcRoot.mc-squad .mcUnit{width:48px;margin:0 -7px}
-  #mcRoot.mc-squad .mcUnit[data-slot="0"],
-  #mcRoot.mc-squad .mcUnit[data-slot="4"]{height:66px}
-  #mcRoot.mc-squad .mcUnit[data-slot="1"],
-  #mcRoot.mc-squad .mcUnit[data-slot="3"]{height:74px}
-  #mcRoot.mc-squad .mcUnit[data-slot="2"]{height:86px}
-  #mcCameo .mcCameoBody{height:84px;width:60px}
-  .mcBubble{font-size:11px;padding:4px 8px;max-width:154px}
-  .mcRx{width:34px;height:34px;right:-6px}
+/* ---------- 設定小面板 ---------- */
+#mcPop{
+  position:fixed;
+  left:0;
+  top:0;
+  z-index:var(--z-pop);
+  width:248px;
+  max-width:calc(100vw - 16px);
+  padding:10px 12px 12px;
+  border-radius:var(--r-md);
+  border:1px solid var(--line2);
+  background:var(--pop-bg);
+  -webkit-backdrop-filter:var(--blur-panel);
+  backdrop-filter:var(--blur-panel);
+  box-shadow:var(--shadow-md);
+  color:var(--fg);
+  font-family:var(--font);
+  font-size:var(--fs-sm);
+}
+#mcPop[hidden]{display:none}
+.mcPopHead{display:flex;align-items:center;justify-content:space-between;min-height:32px}
+.mcPopHead b{font-size:var(--fs-md)}
+.mcPopX{
+  width:32px;height:32px;margin:0;padding:0;display:grid;place-items:center;
+  border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);cursor:pointer;
+}
+.mcPopX:hover{background:var(--surface-hover);color:var(--fg)}
+.mcPopX svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mcPopTip{margin:2px 0 8px;color:var(--muted);font-size:var(--fs-xs);line-height:1.5}
+.mcPopRow{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.mcPopRow input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.mcPopBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mcPopBtn{
+  min-height:36px;margin:0;padding:0 8px;
+  border:1px solid var(--line2);border-radius:var(--r-sm);
+  background:var(--surface);color:var(--fg);font:inherit;cursor:pointer;
+}
+.mcPopBtn:hover{background:var(--surface-hover)}
+
+/* ---------- 系統「減少動態」：不呼吸、不飄粒子，手和嘴巴直接換 ---------- */
+@media (prefers-reduced-motion: reduce){
+  #mcRoot .mcBreath{animation:none}
+  #mcRoot .mcPaw,#mcRoot .mcPad,#mcRoot .mcEyesOpen{transition:none}
+  #mcRoot .mcFxP{display:none}
+}
+#mcRoot.mc-reduced .mcBreath{animation:none}
+
+/* ---------- 12-19：左欄留給小哼的固定座位（歌單分類再多也不會擠掉牠） ----------
+   只有開著小哼時才留位子；開關是使用者自己按的，不是切頁，不算跑位。
+   左欄收窄（播放／練唱／唱完）時本來就有空位，座位高度歸零。 */
+.anMascotSlot{flex:none;height:0;pointer-events:none}
+#app.mcSlotOn #appNav .anMascotSlot{height:112px}
+#app.mcSlotOn.mcSlotMini #appNav .anMascotSlot{height:52px}
+@media (min-width:1080px) and (orientation:landscape){
+  #app.listenMode:is([data-state=ready],[data-state=singing]):not(.other) #appNav .anMascotSlot,
+  #app:not([data-state=empty]):not(.other):not(.listenMode) #appNav .anMascotSlot,
+  #app[data-state=review]:not(.other) #appNav .anMascotSlot{height:0}
 }

@@ -569,9 +569,10 @@ function syncPipLyrics(){
   const rmSub = typeof romajiIsSubMode === 'function' && romajiIsSubMode();
   const rmMain = rmOn && !rmSub;
   const rmKey = rmOn ? (romajiEffMode() + ':' + (romajiSt.lines ? romajiSt.lines.length : 0)) : '0';
-  const hasWords = !!(show >= 0 && ktv.words && ktv.words[show] && ktv.words[show].length);
+  const lyFullNow = typeof lyFull === 'function' && lyFull();   // 歌詞時間不準：小窗不顯示「現在這句」
+  const hasWords = !lyFullNow && !!(show >= 0 && ktv.words && ktv.words[show] && ktv.words[show].length);
   const lineTxt = show >= 0 && L[show] ? (rmMain ? romajiLineText(show) : L[show]) : '';
-  const sig = [ktv.videoId || '', ktv.song || '', L.length, show, hasWords ? ktv.words[show].length : 0, rmKey, lineTxt].join('|');
+  const sig = [ktv.videoId || '', ktv.song || '', L.length, lyFullNow ? 'full' : show, hasWords ? ktv.words[show].length : 0, rmKey, lyFullNow ? '' : lineTxt].join('|');
   const sigChanged = sig !== pipSig;
   if (sigChanged){
     pipSig = sig;
@@ -583,7 +584,10 @@ function syncPipLyrics(){
       pipDom.cur.textContent = '尚未選擇歌曲';
     } else if (!L.length){
       pipDom.cur.className = 'empty';
-      pipDom.cur.textContent = '找不到歌詞';
+      pipDom.cur.textContent = lyLoadingNow() ? '歌詞載入中…' : '找不到歌詞';
+    } else if (lyFullNow){
+      pipDom.cur.className = 'empty';
+      pipDom.cur.textContent = '歌詞時間不準，請看網頁上的全部歌詞';
     } else if (show < 0){
       pipDom.cur.className = 'intro';
       pipDom.cur.textContent = ktv.song ? (ktv.artist ? ktv.song + ' — ' + ktv.artist : ktv.song) : '前奏中，準備進唱…';
@@ -640,7 +644,7 @@ function syncPipLyrics(){
     }
   }
 
-  const nk = show < 0 ? (L.length ? 0 : -1) : (show + 1 < L.length ? show + 1 : -1);
+  const nk = lyFullNow ? -1 : (show < 0 ? (L.length ? 0 : -1) : (show + 1 < L.length ? show + 1 : -1));
   const nextTxt = nk >= 0 && L[nk] ? (rmMain ? romajiLineText(nk) : L[nk]) : '';
   const nxtChanged = pipDom.next.textContent !== nextTxt;
   if (nxtChanged) pipDom.next.textContent = nextTxt;
@@ -1200,17 +1204,18 @@ function syncDesktopLyrics(force){
   const L = ktv.lines || [], T = ktv.times;
   const show = lyCurLine(lt);
   const song = ktv.song ? (ktv.artist ? ktv.song + ' — ' + ktv.artist : ktv.song) : '';
-  const cur = !ktv.song && !L.length ? '等待網頁播放歌曲…' : !L.length ? '找不到歌詞' : show < 0 ? '前奏中，準備進唱…' : String(L[show] || '');
-  const nk = show < 0 ? (L.length ? 0 : -1) : (show + 1 < L.length ? show + 1 : -1);
+  const lyFullNow = typeof lyFull === 'function' && lyFull();   // 歌詞時間不準：桌面歌詞不顯示「現在這句」
+  const cur = !ktv.song && !L.length ? '等待網頁播放歌曲…' : !L.length ? (lyLoadingNow() ? '歌詞載入中…' : '找不到歌詞') : lyFullNow ? '歌詞時間不準，請看網頁上的全部歌詞' : show < 0 ? '前奏中，準備進唱…' : String(L[show] || '');
+  const nk = lyFullNow ? -1 : (show < 0 ? (L.length ? 0 : -1) : (show + 1 < L.length ? show + 1 : -1));
   const next = nk >= 0 && L[nk] ? String(L[nk]) : '';
   const rec = !!(ktv.rec || ui.state === 'singing');
   const playing = rec ? !ktv.paused : pipIsPlaying();
   const shuffle = !!ui.listenShuffle;
-  const hasWords = !!(show >= 0 && ktv.words && ktv.words[show] && ktv.words[show].length);
+  const hasWords = !lyFullNow && !!(show >= 0 && ktv.words && ktv.words[show] && ktv.words[show].length);
   const micWarn = !!(rec && ktv.micSilentWarn);
   const words = hasWords ? ktv.words[show].map(w => [Math.round((+w[0] || 0) * 1000) / 1000, Math.round((+w[1] || 0.1) * 1000) / 1000, String(w[2] || '')])
     // 沒逐字時間的句子：送一個涵蓋「真正唱完長度」（句首 → lySingEnd，不含後面間奏）的字，桌面歌詞照同一公式整句線性掃色
-    : ((show >= 0 && T && T[show] != null && !ktv.solo && cur) ? [[Math.round(T[show] * 1000) / 1000, Math.round(Math.max(0.1, lySingEnd(show) - T[show]) * 1000) / 1000, cur]] : []);
+    : ((!lyFullNow && show >= 0 && T && T[show] != null && !ktv.solo && cur) ? [[Math.round(T[show] * 1000) / 1000, Math.round(Math.max(0.1, lySingEnd(show) - T[show]) * 1000) / 1000, cur]] : []);
   const sig = [song, show, cur, next, rec ? 1 : 0, playing ? 1 : 0, shuffle ? 1 : 0, micWarn ? 1 : 0, words.length].join('\u0001');
   const nowMs = performance.now();
   const jumped = (lt != null && dlLastLt != null && Math.abs((lt - dlLastLt) - (playing ? (nowMs - dlLastSyncMs) / 1000 : 0)) > 0.15);
@@ -1735,13 +1740,44 @@ function isDesktopListen(){
 function isListenActive(){
   return !!(ui.listenMode && (ui.state === 'ready' || ui.state === 'singing') && !ui.other && ktv.song);
 }
+// 頂列高亮的唯一依據（12-18 驗收2）：現在畫面是哪一個「檢視」，所有頂列按鈕與字都從這裡算，不再各處各自同步
+//   home 首頁／pl 我的歌單／hist 練習紀錄（含看某一次）／mv AI 素材／other 對音測驗／listen 聽歌舞台（歌詞、吉他譜）／practice 練唱（練唱分頁、唱完、練單句）
+function currentTopView(){
+  if (ui.other){
+    if ($('plView') && !$('plView').hidden) return 'pl';
+    if ($('histView') && !$('histView').hidden) return 'hist';
+    if ($('mvListView') && !$('mvListView').hidden) return 'mv';
+    return 'other';
+  }
+  if (!ktv.song || ui.state === 'empty') return 'home';
+  if (ui.state === 'review' && ktv.viewing) return 'hist';   // 從紀錄點「看這次」：算在紀錄裡
+  if (ui.state === 'review' || ui.state === 'drill' || ui.state === 'singing') return 'practice';
+  if (ui.listenMode){
+    const app = $('app');
+    if (app && app.classList.contains('gtrListenOn')) return 'listen';
+    const mainT = isListenSplitView() ? ui.listenMainTab : ui.listenTab;
+    return mainT === 'sing' ? 'practice' : 'listen';
+  }
+  return 'practice';
+}
+function syncTopNav(){
+  const v = currentTopView();
+  for (const [id, on] of [['kPlTop', v === 'pl'], ['kHist', v === 'hist'], ['kMvTop', v === 'mv']]){
+    const b = $(id); if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const b = $('listenModeBtn');
+  if (b){
+    const on = v === 'listen' || v === 'practice';
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const tl = b.querySelector('.tl');   // 「聽歌」「練唱」同寬，換字不會讓頂列跑位
+    const label = v === 'practice' ? '練唱' : '聽歌';
+    if (tl && tl.textContent !== label) tl.textContent = label;
+    b.title = v === 'practice' ? '回到練唱畫面' : (v === 'pl' ? '切回播放舞台（歌詞／練唱／吉他譜）' : '回到播放舞台（歌詞／練唱／吉他譜）');
+  }
+}
 function syncListenBtn(){
-  const b = $('listenModeBtn'); if (!b) return;
-  const inPl = !!($('plView') && !$('plView').hidden);
-  const on = isListenActive();
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.title = inPl ? '切回播放舞台（歌詞／練唱／吉他譜）' : '回到播放舞台（歌詞／練唱／吉他譜）';
+  syncTopNav();
 }
 function syncListenPlayerUI(){
   const disc = $('lmDisc'), wrap = $('lmVinylWrap'), art = $('lmArt');
@@ -1828,7 +1864,11 @@ function syncListenPlayerUI(){
   const isMobView = window.innerWidth <= 700;
   if (recRow) recRow.hidden = !!(ui.listenSingTab || portraitDock);
   if (tDr && tBtn){
-    const open = (ui.listenSingTab && !isMobView) ? !ui.lmSingTuneDismissed : (recNow || !!ui.lmTuneOpen);
+    // 手機練唱分頁：錄音按鈕在練唱面板裡（不在這個抽屜），混音／Key／倍速預設收起、按「混音 / 調音」展開／收起；
+    // 開始錄音那一刻自動收起，音高條才有空間（12-18：錄音時被強制打開、收不起來，音高條只剩約 230 px）
+    if (recNow && !ui._lmTuneRecWas) ui.lmSingTuneOpenM = false;
+    ui._lmTuneRecWas = !!recNow;
+    const open = ui.listenSingTab ? (isMobView ? !!ui.lmSingTuneOpenM : !ui.lmSingTuneDismissed) : (recNow || !!ui.lmTuneOpen);
     tDr.hidden = !open;
     tBtn.classList.toggle('on', open);
     tBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1909,12 +1949,34 @@ function syncShuffleDeck(baseItems, sig, curVid, opts){
   }
   return shuffleDeck.order.map(v => byVid.get(v)).filter(Boolean);
 }
+// 12-18 愛聽音樂的人（複評）：聽歌時從搜尋臨時點一首不在清單裡的歌，播完卻從分類第一首重新開始（一直重播〈我們停損吧〉）。
+// 換歌前（03 pickVersion）先記住「插歌前那首＋那份清單」；正在播的不在平常那份清單裡時，待播照插歌前那份、從那首的下一首接。
+function rememberQueueAnchor(newVid){
+  const cur = String(ktv.videoId || ''); if (!cur || cur === String(newVid || '')) return;
+  try {
+    const q = resolveListenQueue(), items = q.items || [];
+    if (items.length >= 2 && listenCurIdx(items) >= 0) ui.lmQueueAnchor = {vid: cur, q: Object.assign({}, resolveBaseListenQueue())};
+  } catch(e){}
+}
+// 「接下來」從清單第幾首開始：正在播的在清單裡＝它的下一首；臨時插播＝插歌前那首的下一首；都不是＝第一首
+function listenNextStart(items, curIdx){
+  if (curIdx >= 0) return curIdx + 1;
+  const a = ui.lmQueueAnchor; if (!a || !a.vid || !items || !items.length) return 0;
+  const i = items.findIndex(x => x && String(x.vid) === a.vid);
+  return i >= 0 && i + 1 < items.length ? i + 1 : 0;
+}
 function resolveBaseListenQueue(){
+  const q = resolveBaseListenQueue0(), a = ui.lmQueueAnchor;
+  if (a && a.q && Array.isArray(a.q.items) && a.q.items.length >= 2 && ktv.videoId && listenCurIdx(q.items || []) < 0 && listenCurIdx(a.q.items) < 0) return a.q;
+  return q;
+}
+function resolveBaseListenQueue0(){
   if (ui.plCatFilter === undefined) ui.plCatFilter = sget('sing-pl-cat', '') || '';
   if (ui.quickQueue && (ui.quickQueue.source === 'explore' || ui.quickQueue.source === 'unheard_hot' || ui.quickQueue.source === 'chart') && Array.isArray(ui.quickQueue.items) && ui.quickQueue.items.length){
     return ui.quickQueue;
   }
-  { const pq = ui.plPageQueue, cv = String(ktv.videoId || ''); if (pq && Array.isArray(pq.items) && pq.items.length >= 2 && (!cv || pq.items.some(x => x.vid === cv))) return pq; }
+  // 歌單頁點歌時記下的清單：正在播的歌用同一套找法（含同一首的其他影片版本、同歌名），影片換源也不會突然改成整份歌單從第一首播
+  { const pq = ui.plPageQueue, cv = String(ktv.videoId || ''); if (pq && Array.isArray(pq.items) && pq.items.length >= 2 && (!cv || listenCurIdx(pq.items) >= 0)) return pq; }
   const lid = String(ui.plCatFilter || ''), ak = plArtistKey(ui.plArtistFilter || ''), dk = String(ui.plDiffFilter || '');
   if (lid || ak || dk){
     const filtered = inlinePlaylistItems(pl.data, lid, ak, dk);
@@ -1931,6 +1993,27 @@ function resolveBaseListenQueue(){
   if (q && q.items && q.items.length) return q;
   if (recItems.length) return { source: 'recent', label: '最近聽過', items: recItems };
   return { source: 'empty', label: '', items: [] };
+}
+// 正在播的這首在待播清單第幾首（找不到＝-1）。待播畫面的「正在播放／接下來」、播完自動接下一首、按下一首都用這一個，
+// 不然畫面寫「接下來：蘭亭序」，播完卻跳回第一首（12-18 評審：從搜尋點的歌，影片 id 跟歌單裡那支不同）。
+// 先比影片 id → 同一首歌的其他影片版本（歌單裡合併成一列的）→ 正規化歌名（優先同歌手；YouTube 換源、搜尋點的別支影片）
+function listenCurIdx(items){
+  const cv = String(ktv.videoId || '').trim();
+  if (!cv || !Array.isArray(items) || !items.length) return -1;
+  let i = items.findIndex(x => x && x.vid === cv);
+  if (i >= 0) return i;
+  if (pl.data && typeof plSongVids === 'function'){
+    const alt = new Set(plSongVids(pl.data, cv));
+    if (alt.size > 1){ i = items.findIndex(x => x && alt.has(String(x.vid))); if (i >= 0) return i; }
+  }
+  if (ktv.song && typeof norm === 'function'){
+    const ns = norm(ktv.song), na = ktv.artist ? norm(ktv.artist) : '';
+    if (ns){
+      if (na) i = items.findIndex(x => x && norm(x.song || '') === ns && norm(x.artist || '') === na);
+      if (i < 0) i = items.findIndex(x => x && norm(x.song || '') === ns);
+    }
+  }
+  return i;
 }
 function resolveListenQueue(){
   const base = resolveBaseListenQueue();
@@ -2063,12 +2146,7 @@ function renderLmQueueScroll(scrollBox, q, pn){
   const isExp = !!(q && (q.source === 'explore' || q.source === 'unheard_hot'));
   const expCat = isExp ? (q.exploreCat || ui.lmExploreCat || 'mix_all') : '';
   const kw = String(ui.lmQSearch || '').trim().toLowerCase();
-  const items = kw
-    ? allItems.filter(it => {
-        const hay = [it.song, it.artist, it.title, it.tag].map(x => String(x || '').toLowerCase()).join(' ');
-        return hay.includes(kw);
-      })
-    : allItems;
+  const items = kw ? allItems.filter(it => textMatchesQuery([it.song, it.artist, it.title, it.tag], kw)) : allItems;   // 繁簡互通
   scrollBox.textContent = '';
 
   const curVid = String(ktv.videoId || '').trim();
@@ -2279,19 +2357,8 @@ function renderLmQueueScroll(scrollBox, q, pn){
     }
   };
 
-  let curIdx = -1;
-  if (!kw && curVid){
-    curIdx = items.findIndex(x => x.vid === curVid);
-    // 若 YouTube 內嵌自動換源換了替代影片 ID，改用正規化歌名（優先同歌手）精準找回隊列位置
-    if (curIdx < 0 && ktv && ktv.song && typeof norm === 'function'){
-      const nsCur = norm(ktv.song);
-      const naCur = ktv.artist ? norm(ktv.artist) : '';
-      if (nsCur){
-        if (naCur) curIdx = items.findIndex(x => norm(x.song || '') === nsCur && norm(x.artist || '') === naCur);
-        if (curIdx < 0) curIdx = items.findIndex(x => norm(x.song || '') === nsCur);
-      }
-    }
-  }
+  // 跟真的切下一首（listenStepSong）用同一個找法：畫面寫的「接下來」就是真的下一首
+  const curIdx = (!kw && curVid) ? listenCurIdx(items) : -1;
   // 本輪剛播過清單：優先取目前隊列中排在當前歌曲之前的項目；若剛切來源或仍在第 1 首，補上本趟剛聽過的 listenNavHistory（由舊到新，剛聽完的緊貼在正在播放上方）
   let playedItems = [];
   let playedStartIdx = 0;
@@ -2382,15 +2449,16 @@ function renderLmQueueScroll(scrollBox, q, pn){
       appendCurSection(liveCur, playedItems.length);
     }
     appendUpNext();
+    const st0 = !kw && curVid ? listenNextStart(items, -1) : 0;   // 臨時插播：「接下來」從插歌前那首的下一首（跟播完真的接的一樣）
     if (!kw){
       const hdU = el('div', 'lmQSecHead');
-      hdU.append(el('span', null, '接下來 · ' + items.length));
+      hdU.append(el('span', null, '接下來 · ' + (items.length - st0)));
       if (isShuf) hdU.appendChild(makeReshufBtn());
       scrollBox.appendChild(hdU);
     }
     const listWrap = el('div', 'lmQList');
     scrollBox.appendChild(listWrap);
-    appendProgressive(listWrap, items, 0, '');
+    appendProgressive(listWrap, st0 ? items.slice(st0) : items, st0, '');
   }
   if (!kw && isExp && typeof ExploreMod !== 'undefined'){
     const busyMore = ExploreMod.isLoading(expCat);
@@ -2402,14 +2470,32 @@ function renderLmQueueScroll(scrollBox, q, pn){
     moreExplore.onclick = () => { if (typeof openListenExplore === 'function') openListenExplore(expCat, { more: true }); };
     scrollBox.appendChild(moreExplore);
   }
-  if (nowAnchor && playedItems.length > 0){
-    const snapNow = () => {
-      if (!scrollBox.isConnected || !nowAnchor.isConnected) return;
-      scrollBox.scrollTop = Math.max(0, nowAnchor.offsetTop);
-    };
-    snapNow();
-    requestAnimationFrame(snapNow);
+  if (nowAnchor) lmQueueScrollToCur(scrollBox);
+}
+// 待播清單打開／重畫時，把「正在播放」那一列捲到清單中間（12-18 驗收2：打開停在分類開頭，看不到現在這首）。
+// 清單藏著時（display:none）量不到高度，所以切到這個分頁時要再呼叫一次
+function lmQueueScrollToCur(scrollBox){
+  const sc = scrollBox || ($('lmQueuePanel') && $('lmQueuePanel').querySelector('.lmQScroll'));
+  if (!sc) return;
+  const go = () => {
+    const row = sc.querySelector('.lmQCurWrap .lmQRow.cur') || sc.querySelector('.lmQRow.cur');
+    if (!sc.isConnected || !row || !sc.clientHeight) return;
+    const d = row.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+    sc.scrollTop = Math.max(0, sc.scrollTop + d - Math.max(0, (sc.clientHeight - row.offsetHeight) / 2));
+  };
+  if (!sc._lmUserBound){   // 自己滑過就不再自動捲（封面圖載入讓高度變動時會補捲幾次，只在沒動手時）
+    sc._lmUserBound = true;
+    for (const ev of ['wheel', 'touchstart', 'pointerdown']) sc.addEventListener(ev, () => { sc._lmUser = performance.now(); }, {passive: true});
   }
+  const t0 = performance.now();
+  go(); requestAnimationFrame(go);
+  for (const ms of [200, 600]) setTimeout(() => { if (!(sc._lmUser > t0)) go(); }, ms);
+}
+// 「待播歌單」分頁上的首數：一進聽歌就算好（12-18 愛聽音樂的人複評：手機沒點開前寫 0，看起來像沒有待播）
+function syncLmQueueBadge(){
+  const badge = $('lmQueueBadge'); if (!badge) return;
+  const q = resolveListenQueue(), pn = Array.isArray(playNextQueue) ? playNextQueue : [];
+  badge.textContent = String((q.items || []).length + pn.length);
 }
 function renderListenQueue(forceRebuild){
   const box = $('lmQueuePanel'), badge = $('lmQueueBadge'), srcTag = $('lmSourceTag');
@@ -3037,9 +3123,10 @@ function setListenTab(tab){
   }
   if ($('lmQueuePanel')) $('lmQueuePanel').hidden = !(split ? (side === 'queue') : isQ);
   if ($('lmRecentPanel')) $('lmRecentPanel').hidden = !(split ? (side === 'recent') : isR);
-  if (isQ) renderListenQueue();
+  if (isQ){ renderListenQueue(); lmQueueScrollToCur(); } else syncLmQueueBadge();
   if (isR) renderListenRecent();
   if (isLy) syncListenLyricsCur(true);
+  syncTopNav();
   if (typeof saveTabCur === 'function') saveTabCur();
   if (typeof renderAppSidebar === 'function') renderAppSidebar();
 }
@@ -3111,6 +3198,8 @@ function drillLineFromListen(k){
   else jumpTo(k, true);
   toast('已鎖定第 ' + (k + 1) + ' 句單句循環練唱', 2000, 'now');
 }
+// 手機一行工具列放不下四個字：「選句循環」被切成「選…」（12-18 驗收2）→ 手機寫「選句」，tooltip 還是完整說明
+function singLoopIdleLabel(){ return (window.matchMedia && window.matchMedia('(max-width:700px)').matches) ? '選句' : '選句循環'; }
 function ensureSingLoopBtn(){
   let btn = $('lmSingLoopBtn');
   if (btn) return btn;
@@ -3120,7 +3209,7 @@ function ensureSingLoopBtn(){
   btn.id = 'lmSingLoopBtn';
   btn.type = 'button';
   btn.hidden = true;
-  btn.textContent = '選句循環';
+  btn.textContent = singLoopIdleLabel();
   btn.setAttribute('aria-pressed', 'false');
   btn.setAttribute('aria-expanded', 'false');
   btn.title = '原地展開選取多句歌詞重複練習';
@@ -3309,10 +3398,11 @@ function syncSingLoopPopCur(scrollToCur){
   const rows = list.children;
   if (!rows.length) return;
   const cur = ktv.i >= 0 ? ktv.i : 0;
+  const lyFullNow = typeof lyFull === 'function' && lyFull();   // 歌詞時間不準：不標「現在這句」、不捲過去
   for (let k = 0; k < rows.length; k++){
-    if (rows[k].classList) rows[k].classList.toggle('cur', k === cur);
+    if (rows[k].classList) rows[k].classList.toggle('cur', !lyFullNow && k === cur);
   }
-  if (scrollToCur && rows[cur]){
+  if (scrollToCur && rows[cur] && !lyFullNow){
     const target = rows[cur];
     const top = Math.max(0, target.offsetTop - list.clientHeight * 0.36);
     try { list.scrollTo({ top, behavior: 'auto' }); } catch(e){ list.scrollTop = top; }
@@ -3411,7 +3501,7 @@ function syncSingLoopBtnUI(){
     btn.setAttribute('aria-pressed', 'false');
     btn.title = '展開選句面板，調整或開始循環這 ' + cnt + ' 句';
   } else {
-    btn.textContent = '選句循環';
+    btn.textContent = singLoopIdleLabel();
     btn.classList.remove('on', 'ready');
     btn.setAttribute('aria-pressed', 'false');
     btn.title = '原地展開選取多句歌詞重複練習';
@@ -3430,19 +3520,26 @@ function renderListenLyrics(){
   lmCurIdx = -1;
   const L = ktv.lines || [];
   if (!L.length){
-    box.appendChild(el('div', 'lm-empty', ktv.song ? '這首歌目前沒有同步歌詞，請盡情享受音樂' : '尚未選擇歌曲'));
+    box.appendChild(el('div', 'lm-empty', !ktv.song ? '尚未選擇歌曲' : lyLoadingNow() ? '歌詞載入中…' : '這首歌目前沒有同步歌詞，請盡情享受音樂'));
     syncListenLyLoopUI();
     return;
   }
   const rmOn = typeof romajiActive === 'function' && romajiActive();
   const rmSub = typeof romajiIsSubMode === 'function' && romajiIsSubMode();
   const rmMain = rmOn && !rmSub;
+  // 歌詞時間不準：最上面一行提示＋「全部歌詞／跟唱」（sticky），全部歌詞模式整首純文字、不拆字掃色
+  const lyFullNow = typeof lyFull === 'function' && lyFull();
+  box.classList.toggle('lmFull', lyFullNow);
+  if (typeof makeLyFullBar === 'function'){ box.appendChild(makeLyFullBar('lmFullBar')); if (typeof renderLyFullBars === 'function') renderLyFullBars(); }
   L.forEach((txt, k) => {
     const row = document.createElement('div');
     row.className = 'lm-line';
     row.dataset.idx = String(k);
     const lineT0 = (ktv.times && ktv.times[k] != null) ? (ktv.times[k] + ktv.offset) : 0;
-    if (ktv.words && ktv.words[k] && ktv.words[k].length){
+    if (lyFullNow){
+      row.appendChild(document.createTextNode(rmMain ? romajiLineText(k) : txt));
+      lmWordSpans[k] = null;
+    } else if (ktv.words && ktv.words[k] && ktv.words[k].length){
       const spans = ktv.words[k].map((w, wi) => {
         const sp = document.createElement('span');
         sp.className = 'w';
@@ -3627,6 +3724,8 @@ function applyRomajiToDOM(){
     renderKtv();
     if (typeof markList === 'function') markList(true);
   }
+  // 2b) 練唱時音高條下的整首歌詞大框（歌詞時間不可信的歌才有）
+  if (typeof buildBigList === 'function') buildBigList();
   // 3) 聽歌模式大歌詞同步重建（主位逐字 KTV 羅馬拼音 + 下方淡灰原歌詞）
   if (typeof renderListenLyrics === 'function' && (ktv.lines || []).length){
     renderListenLyrics();
@@ -3728,13 +3827,14 @@ function syncListenLyricsCur(forceScroll){
   const rows = lmLineRows.length ? lmLineRows : [...box.querySelectorAll('.lm-line')];
   if (!rows.length) return;
   const cur = ktv.i >= 0 ? ktv.i : 0;
+  const lyFullNow = typeof lyFull === 'function' && lyFull();   // 全部歌詞模式：不亮目前這句、不自動捲
   if (cur !== lmCurIdx || forceScroll){
     lmCurIdx = cur;
     for (let k = 0; k < rows.length; k++){
       const elRow = rows[k];
       if (!elRow) continue;
-      elRow.classList.toggle('cur', k === cur);
-      elRow.classList.toggle('past', k < cur);
+      elRow.classList.toggle('cur', !lyFullNow && k === cur);
+      elRow.classList.toggle('past', !lyFullNow && k < cur);
       if (k !== cur && lmWordSpans[k]){
         lmWordSpans[k].forEach(sp => {
           sp.className = k < cur ? 'w done' : 'w';
@@ -3742,7 +3842,7 @@ function syncListenLyricsCur(forceScroll){
         });
       }
     }
-    if (forceScroll || performance.now() >= lmScrollHold){
+    if (!lyFullNow && (forceScroll || performance.now() >= lmScrollHold)){
       const target = rows[cur];
       if (target){
         const top = target.offsetTop - box.clientHeight * 0.34;
@@ -3838,7 +3938,7 @@ function listenStepSong(delta, autoPlay, opts){
     const nextUp = playNextQueue.shift();
     if (nextUp && nextUp.vid){
       ui.listenAutoPlay = !!autoPlay;
-      switchToQuickItem(nextUp, {keepView: true});
+      switchToQuickItem(nextUp, {keepView: true, auto: !!opts.auto});
       if (typeof renderListenQueue === 'function') renderListenQueue();
       return true;
     }
@@ -3851,7 +3951,7 @@ function listenStepSong(delta, autoPlay, opts){
     return true;
   }
   const curVid = String(ktv.videoId || '').trim();
-  const curIdx = curVid ? items.findIndex(x => x.vid === curVid) : -1;
+  const curIdx = listenCurIdx(items);   // 跟待播畫面同一個找法（畫面寫的「接下來」＝真的下一首）
   // 按上一首：先沿著可視佇列（含已洗牌的「已播放」列）順暢往上走，絕不把上一首刪掉；已在第 0 首才退回跨頁歷史
   if (delta < 0){
     if (curIdx > 0){
@@ -3895,7 +3995,7 @@ function listenStepSong(delta, autoPlay, opts){
         nx = items[0];
       }
     } else {
-      nx = items[0];
+      nx = items[listenNextStart(items, curIdx)];   // 臨時插播的歌播完：回到插歌前那首的下一首
     }
   } else {
     if (opts.noWrap) return false;
@@ -3908,7 +4008,7 @@ function listenStepSong(delta, autoPlay, opts){
     return true;
   }
   ui.listenAutoPlay = !!autoPlay;
-  switchToQuickItem(nx, {keepView: true});
+  switchToQuickItem(nx, {keepView: true, auto: !!opts.auto});
   return true;
 }
 async function onListenEnded(){
@@ -3925,7 +4025,8 @@ async function onListenEnded(){
     try { await ensureFavLoaded(); } catch(e){}
   }
   // 列表循環 (all) 播完接回第一首；順序不循環 (off) 仍自動播下一首，播到最後一首才停
-  const stepped = listenStepSong(1, true, rep === 'off' ? { noWrap: true } : undefined);
+  // auto：播完自動換歌（不是使用者按的）→ 使用者正在搜尋框打字時不要改寫、不要搶走游標
+  const stepped = listenStepSong(1, true, rep === 'off' ? { noWrap: true, auto: true } : { auto: true });
   if (!stepped) syncListenPlayerUI();
 }
 function cycleListenRepeat(){
@@ -4230,6 +4331,16 @@ function syncMiniDockLyric(cur){
       }
       return;
     }
+    if (typeof lyFull === 'function' && lyFull()){
+      // 歌詞時間不準：不顯示「現在這句」（會是錯的），提示點一下到聽歌頁看全部歌詞
+      const sigF = '__full__' + String(ktv.videoId || '');
+      if (_miniLastLySig !== sigF){
+        _miniLastLySig = sigF;
+        cEl.classList.add('plainLive'); cEl.textContent = '歌詞時間不準'; nEl.textContent = '點一下看全部歌詞';
+        _miniLyWordSpans = null; _miniLyWordArr = null;
+      }
+      return;
+    }
     const tLy = (typeof cur === 'number' && isFinite(cur))
       ? (cur - (ktv.offset || 0))
       : ((typeof ltNow === 'function' ? ltNow({ micLag: false, visualLead: true }) : null)
@@ -4478,7 +4589,7 @@ var MiniQueueMod = (() => {
     const mkRow = (it, opts) => {
       opts = opts || {};
       const vid = String(it.vid || '').trim();
-      const isCur = !opts.isUpNext && vid && vid === curVid;
+      const isCur = opts.isCur != null ? !!opts.isCur : (!opts.isUpNext && vid && vid === curVid);
       const row = mk('div', 'mqRow' + (isCur ? ' cur' : ''));
       row.dataset.vid = vid;
       if (opts.isUpNext) row.dataset.upnext = '1';
@@ -4550,8 +4661,13 @@ var MiniQueueMod = (() => {
       }
       if (items.length){
         body.appendChild(mk('div', 'mqSecLbl', '正在播的清單：' + (q.label || '待播歌單') + '（' + items.length + ' 首）'));
-        items.slice(0, 80).forEach(it => body.appendChild(mkRow(it)));
-        if (items.length > 80) body.appendChild(mk('div', 'mqEmpty', '只列前 80 首，其餘照順序接著播'));
+        // 12-18 愛聽音樂的人（複評）：正在播的在第 70 首，打開卻停在第 1 首 → 用「正在播」那首（不同版本也認得）標出來，
+        // 清單太長時從它前面 10 首開始列 80 首；打開時捲到它（renderMiniQueuePop 的 mqScrollToCur）
+        const ci = typeof listenCurIdx === 'function' ? listenCurIdx(items) : -1, WIN = 80;
+        const start = items.length > WIN && ci > 10 ? Math.min(ci - 10, items.length - WIN) : 0, end = Math.min(items.length, start + WIN);
+        if (start > 0) body.appendChild(mk('div', 'mqEmpty', '前面還有 ' + start + ' 首（已經播過）'));
+        items.slice(start, end).forEach((it, j) => body.appendChild(mkRow(it, ci >= 0 ? {isCur: start + j === ci} : null)));
+        if (end < items.length) body.appendChild(mk('div', 'mqEmpty', '後面還有 ' + (items.length - end) + ' 首，照順序接著播'));
       }
       if (!totalN) body.appendChild(mk('div', 'mqEmpty', '目前沒有待播歌曲'));
     } else if (state.tab === 'pl'){
@@ -4559,7 +4675,8 @@ var MiniQueueMod = (() => {
         body.appendChild(mk('div', 'mqEmpty', '載入歌單中…'));
       } else {
         const lid = state.listId === '__all__' ? '' : state.listId;
-        const rows = typeof plRowsFor === 'function' ? plRowsFor(pl.data, lid) : [];
+        // 同一首歌的不同版本只列一次，首數才會跟上面分類膠囊（plListItemCount）一樣（12-18 評審：114 對 118 首）
+        const rows = typeof plRowsFor === 'function' ? plDedupRows(plRowsFor(pl.data, lid), pl.data) : [];
         totalN = rows.length;
         if (!rows.length) body.appendChild(mk('div', 'mqEmpty', '這個歌單裡還沒有歌曲'));
         else rows.slice(0, 120).forEach(it => body.appendChild(mkRow(it)));
@@ -4584,8 +4701,7 @@ var MiniQueueMod = (() => {
         if (!vid || seen.has(vid)) continue;
         const song = String(it.song || it.title || vid);
         const artist = String(it.artist || it.channel || '');
-        const hay = (song + ' ' + artist).toLowerCase();
-        if (tokens.every(tk => hay.includes(tk))){
+        if (textMatchesQuery([song, artist], raw)){   // 繁簡互通（間距／间距）
           seen.add(vid);
           out.push({ vid, song, artist, title: String(it.title || song), dur: it.dur != null ? it.dur : (it.duration || null), local: true });
           if (out.length >= 16) return;
@@ -4729,24 +4845,20 @@ function toggleMiniQueuePop(force){
   pop.hidden = !want;
   if (btn){ btn.classList.toggle('on', want); btn.setAttribute('aria-expanded', want ? 'true' : 'false'); }
   if (want){
-    renderMiniQueuePop(true);
-    MiniQueueMod.ensureData(() => renderMiniQueuePop(true));
+    if ($('mqBody')) mqWatchUserScroll($('mqBody'));
+    renderMiniQueuePop(true, true);
+    MiniQueueMod.ensureData(() => renderMiniQueuePop(true, true));
   }
 }
-function syncMiniQueuePopCur(){
-  const body = $('mqBody'); if (!body) return;
-  const curVid = String(ktv.videoId || '').trim();
-  miniQueueCurVid = curVid;
-  body.querySelectorAll('.mqRow').forEach(row => {
-    const vid = row.dataset.vid || '';
-    const isUp = row.dataset.upnext === '1';
-    const isCur = !isUp && !!vid && vid === curVid;
-    row.classList.toggle('cur', isCur);
-    const sEl = row.querySelector('.mqSong');
-    if (sEl && row.dataset.song != null){
-      sEl.textContent = (isCur ? '▶ ' : '') + row.dataset.song;
-    }
-  });
+// 待播清單捲到「正在播」那列（只捲清單自己，不動整個頁面）
+// 用排版位置（offsetTop）算，不用螢幕座標：彈窗打開時有過場動畫，量螢幕座標會捲過頭
+function mqScrollToCur(body){
+  if (!body || !body.clientHeight) return;
+  const row = body.querySelector('.mqRow.cur'); if (!row) return;
+  const op = row.offsetParent;
+  const y = op === body ? row.offsetTop : op && op === body.offsetParent ? row.offsetTop - body.offsetTop - body.clientTop : null;
+  if (y == null) return;
+  body.scrollTop = Math.max(0, y - Math.max(0, (body.clientHeight - row.offsetHeight) / 3));
 }
 function computeMiniQueueSig(tab, listId){
   const pn = Array.isArray(playNextQueue) ? playNextQueue.map(x => x && x.vid).join(',') : '';
@@ -4763,7 +4875,7 @@ function computeMiniQueueSig(tab, listId){
   const hist = typeof loadPlayHistory === 'function' ? loadPlayHistory() : [];
   return `r|${hist.length}|${hist[0] ? hist[0].vid : ''}|pn:${pn}`;
 }
-function renderMiniQueuePop(force){
+function renderMiniQueuePop(force, toCur){
   const pop = $('miniQueuePop'), body = $('mqBody'), cnt = $('mqCount'), sel = $('mqPlSel');
   if (!pop || pop.hidden || !body) return;
   const stObj = { tab: miniQueueTab, listId: miniQueueListId };
@@ -4780,17 +4892,31 @@ function renderMiniQueuePop(force){
   }
   const sig = computeMiniQueueSig(stObj.tab, stObj.listId);
   const curVid = String(ktv.videoId || '').trim();
-  if (force !== true && sig === miniQueueSig){
-    if (curVid !== miniQueueCurVid) syncMiniQueuePopCur();
-    return;
-  }
+  if (force !== true && sig === miniQueueSig && curVid === miniQueueCurVid) return;
+  const songChanged = curVid !== miniQueueCurVid, keep = body.scrollTop;   // 換歌：重畫並捲到新的那首；其他重畫（按＋插播）留在原本捲到的地方
   miniQueueSig = sig;
   miniQueueCurVid = curVid;
   MiniQueueMod.render(document, body, cnt, stObj, { onChanged: () => renderMiniQueuePop(true) });
+  // 打開後資料才到、清單重畫：你還沒自己捲過就再對準正在播的那首（實測：打開時先畫一次，資料到了又重畫一次，第二次會停在舊位置）
+  if (toCur || songChanged || !body._mqUserScrolled) mqScrollToCur(body); else body.scrollTop = keep;
+}
+function mqWatchUserScroll(body){
+  body._mqUserScrolled = false;
+  if (body._mqWatch) return;
+  body._mqWatch = true;
+  const mark = () => { body._mqUserScrolled = true; };
+  body.addEventListener('wheel', mark, {passive: true});
+  body.addEventListener('touchstart', mark, {passive: true});
+  body.addEventListener('pointerdown', mark);
+  body.addEventListener('keydown', mark);
+  // 彈窗打開時寬度有過場動畫：寬度變了每列換行高度跟著變，正在播那列會跑掉 → 寬高一變就再對一次（你捲過就不動）
+  if (typeof ResizeObserver === 'function'){
+    new ResizeObserver(() => { const pop = $('miniQueuePop'); if (pop && !pop.hidden && !body._mqUserScrolled) mqScrollToCur(body); }).observe(body);
+  }
 }
 if ($('miniQueuePop')){
   $('miniQueuePop').querySelectorAll('.mqTab').forEach(b => {
-    b.onclick = () => { miniQueueTab = b.dataset.mqt || 'queue'; renderMiniQueuePop(true); };
+    b.onclick = () => { miniQueueTab = b.dataset.mqt || 'queue'; if ($('mqBody')) mqWatchUserScroll($('mqBody')); renderMiniQueuePop(true, true); };
   });
 }
 if ($('mqPlSel')){
@@ -4914,6 +5040,7 @@ function setListenMode(on, opts){
   ui.listenMode = want;
   sset('sing-listen-mode', ui.listenMode);
   syncListenStage();
+  if (typeof fitBigList === 'function') requestAnimationFrame(fitBigList);   // 整首歌詞大框換了位置（聽歌分頁↔練唱頁）：重算高度
   if (typeof syncNavAriaPressed === 'function') syncNavAriaPressed();
   if (typeof renderAppSidebar === 'function') renderAppSidebar();
   if (typeof renderTitle === 'function') renderTitle();   // 頂列「D# 調」只在練唱頁顯示（聽歌模式不寫）
@@ -4948,8 +5075,10 @@ function toggleListenMode(){
     if (ui.state !== 'review' && ui.state !== 'drill') return setListenMode(true);
   }
   if (ui.state === 'review'){
+    const wantTab = currentTopView() === 'practice' ? 'sing' : 'lyrics';   // 頂列字寫「練唱」就回練唱分頁，寫「聽歌」就回歌詞
     if (typeof backToThisSong === 'function') backToThisSong();
-    return setListenMode(true);
+    setListenMode(true);
+    return setListenTab(wantTab);
   }
   if (ui.state === 'drill'){
     if (typeof exitDrill === 'function') exitDrill();
@@ -4978,6 +5107,7 @@ function setLmQueueFolded(on, opts){
     if ($('lmTabQueue')){ $('lmTabQueue').classList.toggle('on', isQ); $('lmTabQueue').setAttribute('aria-selected', isQ ? 'true' : 'false'); $('lmTabQueue').title = isQ ? '再次點擊收合待播歌單' : '展開待播歌單'; }
     if ($('lmTabRecent')){ $('lmTabRecent').classList.toggle('on', isR); $('lmTabRecent').setAttribute('aria-selected', isR ? 'true' : 'false'); $('lmTabRecent').title = isR ? '再次點擊收合最近播放' : '展開最近播放'; }
     if (isQ && $('lmQueuePanel') && !$('lmQueuePanel').children.length) renderListenQueue();
+    if (isQ) lmQueueScrollToCur();
     if (isR && $('lmRecentPanel') && !$('lmRecentPanel').children.length) renderListenRecent();
   }
   requestAnimationFrame(() => {
@@ -5289,7 +5419,7 @@ if (typeof paintRange === 'function'){
   paintRange($('railSeek')); paintRange($('lmSeek'));
 }
 if ($('lmTuneBtn')) $('lmTuneBtn').addEventListener('click', () => {
-  if (ui.listenSingTab) ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed;
+  if (ui.listenSingTab){ if (window.innerWidth <= 700) ui.lmSingTuneOpenM = !ui.lmSingTuneOpenM; else ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed; }
   else ui.lmTuneOpen = !ui.lmTuneOpen;
   syncListenPlayerUI();
 });

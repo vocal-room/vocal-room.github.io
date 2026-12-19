@@ -69,7 +69,10 @@ function setState(s){
   }
   if (s === 'empty') renderRecent();
   renderTransport(); renderTitle();
+  if (s === 'review' && ktv.ytErrVid && ktv.ytErrVid === ktv.videoId && typeof reviewYtErr === 'function') reviewYtErr(ktv.ytErrVid);   // 手機看這次：這支影片先前已報過不能播，頁面開好就直接縮成一行
   if (typeof syncListenStage === 'function') syncListenStage();
+  // 手機（一次只看一個分頁）：練唱面板開著，頂上分頁卻亮「歌詞」＝狀態沒同步，補上（12-18 評審）
+  if (ui.listenMode && ui.listenSingTab && typeof narrow === 'function' && narrow() && ui.listenTab !== 'sing' && typeof setListenTab === 'function') setListenTab('sing');
 }
 // 沒有標準音，或標準音是舊版（version < 10：10＝八度改全頻＋連續性決定、虛線不跟合音跳八度、紫線以音為錨、沒人聲的字不給音；尚未用伴奏聯合判調＋轉調複驗＋深顫音穩音升級）：開啟時背景自動重抓
 function needsMelody(){ const sm = ktv.melody && ktv.melody.summary; return !sm || !(sm.version >= 10) || !!sm.extras_error; }   // 9：伴奏精準調音＋伴奏聯合判調＋伴奏轉調複驗＋臨時升降音＋深顫音穩音保留；extras_error＝紫線／技巧沒做成，也重抓
@@ -1024,8 +1027,10 @@ function pickWorkLines(rows, n){
   return rows.slice().sort((a, b) => rv(a) - rv(b) || a.k - b.k).slice(0, n || 3).map(r => r.k).sort((a, b) => a - b);
 }
 function liveSummary(){
-  const rows = ktv.stats.map((s,k)=>({k, heard:s.heard, n:s.n, r: s.n ? s.ok/s.n : null})).filter(x => x.heard >= 40 && !lineSilent(x.k));   // 影片沒唱的句子不分析、不進「先練」
-  const tot = ktv.stats.reduce((a,s)=>a+s.n,0), ok = ktv.stats.reduce((a,s)=>a+s.ok,0);
+  // 在音上用「對好時間」的數字（慢一點點的句子不會因為每個音開頭對到上一個音被算成不準；見 03 ALIGN）
+  const okn = ktv.stats.map((s, k) => lineOkN(k));
+  const rows = ktv.stats.map((s,k)=>({k, heard:s.heard, n:okn[k].n, r: okn[k].n ? okn[k].ok/okn[k].n : null})).filter(x => x.heard >= 40 && !lineSilent(x.k));   // 影片沒唱的句子不分析、不進「先練」
+  const tot = okn.reduce((a,x)=>a+x.n,0), ok = okn.reduce((a,x)=>a+x.ok,0);
   const sl = ktv.stats.reduce((a,s)=>a+s.onBad,0), sn = ktv.stats.reduce((a,s)=>a+s.onN,0);
   rows.forEach(r => r.diag = diagnoseLine(r.k));
   // 最多 3 句：在音上最低的優先（量得到的句子先，開口滑上來、句尾只排在量不到在音上的句子之後）；照歌的順序顯示
@@ -1044,8 +1049,11 @@ function backToThisSong(){
   demoStopAudio();
   ktv.viewing = null;
   ui.listenMode = true;
+  // 12-18 驗收2：從「看這次」回來要落在「練唱」分頁（不是歌詞），不用再點一次練唱
+  ui.listenMainTab = 'sing'; ui.listenTab = 'sing';
   sset('sing-listen-mode', true);
   setState('ready');
+  if (typeof setListenTab === 'function') setListenTab('sing');
 }
 function openCurrentTakeReview(){
   if (!ktv.live && !ktv.lastOut){ toast('這首歌還沒錄過音，按「開始錄音練唱」唱完就能看分析'); return; }
@@ -1406,7 +1414,8 @@ function renderTeacher(){
     const c = out.coach;
     // (b) 結構化完整教唱：直接展開核心重點、原因與流行歌練法步驟，不折疊藏起來
     if (c.focus){
-      const titleTxt = String(c.focus.title || (coachGray(c.focus.kind) ? '這次量不到，沒辦法說好或不好' : ''));
+      const titleInfo = avgTitleInfo(String(c.focus.title || (coachGray(c.focus.kind) ? '這次量不到，沒辦法說好或不好' : '')));
+      const titleTxt = titleInfo.txt;
       const how = (c.focus.how || []).map(String).filter(Boolean);
       const doTxt = c.focus.do ? String(c.focus.do) : (how[0] || '');
       const steps = how.filter(h => h !== doTxt);
@@ -1418,6 +1427,10 @@ function renderTeacher(){
         tc.appendChild(nb);
       } else {
         if (titleTxt) tc.appendChild(ICO.set(el('div', 'focusBig'), 'target', titleTxt));
+        if (titleInfo.k != null){   // 標題點名第 N 句：一鍵把下面的音高圖與「我這次唱的」播放條帶到那一句（12-18 驗收2：標題說 12、播放條卻在 3）
+          const jb = btn('看第 ' + (titleInfo.k + 1) + ' 句（音高圖＋聽我唱的）', () => onLineClick(titleInfo.k), 'worstJumpBtn');
+          jb.title = '跳到這一句：看音高圖、聽我唱的'; tc.appendChild(jb);
+        }
         if (c.focus.why){
           const secWhy = el('div', 'tc-sec');
           secWhy.appendChild(el('div', 'tc-sec-hd', '原因'));
@@ -1618,6 +1631,39 @@ function biasTxt(c){
   if (a < 60) return dir + '一點（' + semisTxt(c) + '）';
   return '明顯' + dir + '（' + semisTxt(c) + '）';
 }
+// 總評「整體偏低（低了一點點）」只是整首的平均，旁邊某一句卻差約 2 個半音，看起來互相矛盾（12-18 評審）
+// → 寫清楚這是平均；找得到差最多的那一句就一起說（舊紀錄的標題也在顯示時改寫）
+function worstOffLine(dir){
+  let best = null;
+  (ktv.stats || []).forEach((s, k) => {
+    if (!s || s.heard < 30) return;
+    const d = diagnoseLine(k);
+    if (!d || d.type !== dir || !d.whole || !isNum(d.cents)) return;
+    if (!best || Math.abs(d.cents) > Math.abs(best.cents)) best = {k, cents: d.cents};
+  });
+  return best && Math.abs(best.cents) >= 70 ? best : null;
+}
+function avgTitleInfo(title){   // {txt: 顯示的標題, k: 標題點名的「差最多」那一句（沒有就 null）}
+  const m = /^整體(?:唱得|平均)(偏高|偏低)（(?:高|低)了(.+)）$/.exec(title);
+  if (!m) return {txt: title, k: null};
+  const dir = m[1] === '偏低' ? 'low' : 'high', small = /一點點|不到半個音/.test(m[2]);
+  const avg = '整體平均' + (small ? '只' : '') + m[1] + m[2];
+  let w = null; try { w = worstOffLine(dir); } catch (e) { w = null; }
+  return w ? {txt: avg + '，但第 ' + (w.k + 1) + ' 句差最多（' + semisTxt(w.cents) + '）', k: w.k} : {txt: avg + '（各句不一定一樣）', k: null};
+}
+function avgTitleTxt(title){ return avgTitleInfo(title).txt; }
+// 手機工具列一行橫滑：右邊還有東西就淡出右緣（只換遮罩，不改尺寸），看得出「還能滑」而不是被切掉（12-18 評審）
+function barFadeInit(){
+  const mark = bar => { const more = bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 4; if (bar.classList.contains('moreR') !== more) bar.classList.toggle('moreR', more); };
+  for (const id of ['lmSingRecBar', 'songJumpBar']){
+    const bar = document.getElementById(id); if (!bar || bar._fade) continue; bar._fade = true;
+    const f = () => mark(bar);
+    bar.addEventListener('scroll', f, {passive: true});
+    if (window.ResizeObserver) new ResizeObserver(f).observe(bar);
+    if (window.MutationObserver) new MutationObserver(f).observe(bar, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class']});
+    f();
+  }
+}
 const msTxt = ms => (Math.round(Math.abs(ms) / 10) * 10) + ' 毫秒';
 function renderRefCard(){
   const box = $('refCard'); if (!box) return; box.textContent = '';
@@ -1803,7 +1849,7 @@ function renderCards(live, opts){
   const ck = live && !live.past && !live.notStarted && live.rows.length ? JSON.stringify([workList(), takeUnreliable(), analyzed]) : String(live && (live.past ? 'past' : live.notStarted ? 'ns' : 'none'));
   if (opts.ifChanged && ck === ui.cardsKey) return;
   ui.cardsKey = ck;
-  const box = $('cards'); box.textContent = ''; ui.rest = [];
+  const box = $('cards'); box.textContent = ''; ui.rest = []; ui.lcDrillOwner = {};   // 卡片整批重畫：「哪張寫了練法」重新記
   const mb0 = $('moreBox'); if (mb0) mb0.textContent = '';
   if (live && live.notStarted){ box.appendChild(el('p','small', '這次還沒唱到歌詞（在前奏就結束了），所以沒有逐句結果。準備好了再唱一次。')); renderCaps(); return; }
   if (live && live.past){ box.appendChild(el('p','small', '這次是改版前唱的，當時沒有存逐句的結果。可以聽錄音、看上面的數字和老師的建議。')); renderCaps(); return; }
@@ -1837,7 +1883,8 @@ function classifyReviewLine(d, r, notSung, srv){
   if (t === 'good' || t === 'quiet' || t === 'uncertain') return 'other';
   if (t === 'line' || t === 'slide' || t === 'fall') return 'need';
   if (t === 'almost') return 'almost';
-  if (t === 'low' || t === 'high') return d && d.mag === '一點點' && r != null && r >= 0.55 ? 'almost' : 'need';
+  if (t === 'low' || t === 'high') return d && d.mag !== '明顯' && r != null && r >= 0.55 ? 'almost' : 'need';
+  if (t === 'late' || t === 'early') return 'almost';   // 音都對、只是慢／快：差一點
   if (t === 'shaky') return r != null && r >= 0.5 ? 'almost' : 'need';
   return r != null && r >= 0.55 ? 'almost' : 'need';
 }
@@ -1878,7 +1925,8 @@ function serverLineMap(){
 }
 function lineRatio(k){
   const m = serverLineMap(); if (m) return m.has(k) ? m.get(k) : null;
-  const s = ktv.stats && ktv.stats[k]; return s && s.n >= 30 ? s.ok / s.n : null;
+  const s = ktv.stats && ktv.stats[k]; if (!s) return null;
+  const v = lineOkN(k); return v.n >= 30 ? v.ok / v.n : null;   // 對好時間的數字（見 03 ALIGN）
 }
 function allLineNotSung(k){
   const ls = ktv.take && ktv.take.sync && ktv.take.sync.length && ktv.times ? lineSpan(k) : null;
@@ -2015,6 +2063,8 @@ const LINE_DRILL_DEFAULT = {
   shaky: {issue: '這句音有點晃', drill: '吐氣想像成一條細線，從頭到尾一樣大；做對時長音聽起來像一條直線。'},
   line: {issue: '這句旋律還沒記熟', drill: '先聽原唱兩遍，再用「嗯」哼旋律，哼得出來再加歌詞。'},
   almost: {issue: '這句差一點就全對', drill: '找出偏掉的那個字，單獨唱那個字三次再放回整句。'},
+  late: {issue: '這句音都對，只是比原唱慢了一點', drill: '前一句唱完就先吸好氣，看著歌詞變色的那一刻出聲：原唱一開口你就開口。'},
+  early: {issue: '這句音都對，只是比原唱搶快了一點', drill: '先聽原唱這一句，等歌詞變色再出聲，不用急著唱。'},
   quiet: {issue: '這句聲音太小，量不到', drill: '嘴巴靠近麥克風一個拳頭，用比說話大一點的聲音唱。'},
   uncertain: {issue: '原唱這句滑音、輕聲比較多，只看開頭和結尾', drill: '先聽原唱怎麼開口、怎麼收，把第一個字和最後一個字唱穩就好。'},
   good: {issue: '這句唱得很穩', drill: '記住這句唱起來的感覺，當成整首的標準。'}
@@ -2022,19 +2072,29 @@ const LINE_DRILL_DEFAULT = {
 function lineCoachTip(d, notSung, wTxt){
   if (notSung) return {issue: '這次錄音還沒唱到這句', drill: '先按「▶ 先聽原唱」聽這句怎麼唱，再練這一句。'};
   const X = wTxt ? '「' + wTxt.slice(0, 3) + '」' : '';
-  const t = (d && d.type) || 'line';
+  const t0 = (d && d.type) || 'line';
+  const t = t0 === 'line' && d && d.dir ? d.dir : t0;   // 大部分的音都偏低／偏高（沒站穩）：說方向，練法照偏低／偏高
   const ld = ktv.lastOut && ktv.lastOut.coach && ktv.lastOut.coach.line_drills;
   const src = (ld && ld[t] && ld[t].issue) ? ld[t] : (LINE_DRILL_DEFAULT[t] || {issue: (d && d.short) || '這句音還不夠穩', drill: LINE_DRILL_DEFAULT.line.drill});
   let issue = String(src.issue || '');
+  if (t !== t0) issue = '這句大部分的音都比原唱' + (t === 'low' ? '低' : '高') + '，音還沒站穩';
+  else if (t0 === 'line' && d && d.mix) issue = '這句前面的字比原唱' + (d.mix.first === 'low' ? '低' : '高') + '、後面的字比原唱' + (d.mix.second === 'low' ? '低' : '高') + '，音還沒站穩';
   if (X && ['low', 'high', 'slide', 'fall', 'shaky'].includes(t)) issue += '（注意' + X + '）';
-  return {ok: t === 'good', type: t, issue, drill: String(src.drill || '')};
+  else if (t === t0 && (t === 'low' || t === 'high') && d && d.whole && d.mag === '明顯' && isNum(d.cents)) issue += offAmt(d.cents).replace('（約', '（整句差約');   // 差多少：低 85 音分不是「一點點」
+  const tm = d && d.timing;
+  if (tm && (t === 'late' || t === 'early')) issue += '（約 ' + tm.sec + ' 秒）';
+  // 音不準又慢／快：當成第二件事另外一行（跟唱歌中的結論、練這一句的回饋同一個判斷）
+  const timing = tm && t !== 'late' && t !== 'early' ? (tm.dir === 'late' ? '每個字都比原唱慢了約 ' + tm.sec + ' 秒：原唱一開口你就開口。' : '每個字都比原唱早了約 ' + tm.sec + ' 秒：等歌詞變色再出聲。') : '';
+  return {ok: t === 'good', type: t, issue, drill: String(src.drill || ''), timing};
 }
-// 同一種問題的練法只在第一張卡片寫（新手 12-04：好幾張卡片練法一字不差，看起來像罐頭）
+// 同一種問題的練法只在第一張卡片寫（新手 12-04：好幾張卡片練法一字不差，看起來像罐頭）；回傳「寫了練法的那張」是第幾句
+// 12-18 想學唱歌的人：老師挑句換掉（錄音對照表晚到、第 35 句被剔除）後，第 17 句唯一一張卡片卻寫「練法跟前面…一樣」
+// → 記錄在 renderCards 重畫時清掉；記著的那張卡片已經不在畫面上（換掉、收起來）就由這張接手寫練法
 function lineDrillOwner(type, k){
-  if (ui.lcDrillOut !== ktv.lastOut){ ui.lcDrillOut = ktv.lastOut; ui.lcDrillOwner = {}; }
   const o = ui.lcDrillOwner || (ui.lcDrillOwner = {});
-  if (o[type] == null) o[type] = k;
-  return o[type] === k;
+  const cur = o[type];
+  if (cur == null || cur === k || !document.getElementById('card-' + cur)) o[type] = k;
+  return o[type];
 }
 function lineCard(k){
   const d = diagnoseLine(k), r = lineRatio(k), cut = lineCutOff(k);
@@ -2054,12 +2114,14 @@ function lineCard(k){
   const r1 = el('div', 'lc-row');
   r1.append(el('span', 'lc-tag ' + (tip.ok ? 'good' : 'issue'), tip.ok ? '表現' : '哪裡不準'), el('span', 'lc-txt', tip.issue));
   coachBox.append(r1);
-  if (tip.drill && (notSung || lineDrillOwner(tip.type, k))){
+  if (tip.timing){ const rt = el('div', 'lc-row'); rt.append(el('span', 'lc-tag issue', '時間'), el('span', 'lc-txt', tip.timing)); coachBox.append(rt); }
+  const own = tip.drill && !notSung ? lineDrillOwner(tip.type, k) : k;
+  if (tip.drill && own === k){
     const r2 = el('div', 'lc-row');
     r2.append(el('span', 'lc-tag drill', '怎麼練'), el('span', 'lc-txt', tip.drill));
     coachBox.append(r2);
   } else if (tip.drill){
-    coachBox.append(el('div', 'small lc-same', '練法跟前面同一種問題的卡片一樣'));
+    coachBox.append(el('div', 'small lc-same', '練法跟第 ' + (own + 1) + ' 句的卡片一樣'));
   }
   card.appendChild(coachBox);
   const pc = el('canvas', 'lc-pitch'); pc.setAttribute('aria-label', '這一句：格子＝標準音（實心框會判斷、虛線框不判斷），你的線：綠準、黃差一點、紅差很多、白不判斷'); card.appendChild(pc);
@@ -2194,7 +2256,8 @@ async function keepTake(blob, id, sync){
   if (ui.state === 'review'){
     renderTakeRow();
     // 對照表到了才知道哪幾句「這次沒唱到」：要練的句子、整首其他句子的分類重排一次（看舊紀錄時錄音比畫面晚到）
-    if (ktv.live && take.sync.length){ renderCards(ktv.live, {ifChanged: true}); if (ui.cap && ui.cap.more) fillMore(); renderCaps(); }
+    // 底部主按鈕「練第 N 句」跟著換（12-18：上面只剩第 17 句，底部還寫練第 35 句）
+    if (ktv.live && take.sync.length){ renderCards(ktv.live, {ifChanged: true}); if (ui.cap && ui.cap.more) fillMore(); renderCaps(); renderTransport(); }
   }
   try { take.buffer = await ensureCtx().decodeAudioData(await blob.arrayBuffer()); } catch(e){ take.decodeFailed = true; }
   if (ktv.take === take && ui.state === 'review') renderTakeRow();   // now the bar knows the length
@@ -2329,7 +2392,7 @@ function drillPhaseStart(){
   st.run = null; st.silentEdge = performance.now();          // a note held across the jump back belongs to no pass
   d.roundT0 = performance.now();
   if (d.phase !== 'listen'){
-    if (!d.keep) d.keep = {s: ktv.stats[d.k], ws: ktv.wstats[d.k]};   // the line's last real numbers, put back if this pass is cut off
+    if (!d.keep) d.keep = {s: ktv.stats[d.k], ws: ktv.wstats[d.k], fr: ktv.lfr && ktv.lfr[d.k]};   // the line's last real numbers, put back if this pass is cut off
     resetLine(d.k); d.cur = []; d.curPts = [];
     d.blind = d.phase === 'sing' && !!d.blindNext && !d.done;
     // 新手 12-04：麥克風沒開（被擋、拔掉）時不要停在「換你唱！」乾等：直接說要怎麼做
@@ -2386,11 +2449,13 @@ function drillWatch(d){
     }, 2500);
   }, 2500);
 }
+// 叫人按哪顆：觸控（手機、平板）沒有空白鍵 → 寫畫面上那顆按鈕的名字（12-18 想學唱歌的人複評：手機叫人「按空白鍵」）
+function pressAgain(name){ return noKeys() ? '按「' + (name || '再唱一次') + '」' : '按空白鍵'; }
 function drillPause(){   // 練這一句：空白鍵＝暫停（這一輪沒唱完的不算），再按一次從「先聽」接著練
   const d = ktv.drill; if (!d || d.paused) return;
   drillRecStop(true); restoreDrillLine(); d.cur = []; d.curPts = []; d.preroll = false; d.blind = false;
   d.paused = true; d.userPaused = true; d.armed = false; pauseSong(); demoStopAudio(); if (drillAudio) drillAudio.pause();
-  clearLiveCues(); d.instr = true; drillMsg('暫停中。按空白鍵或「▶ 繼續練這句」接著練。'); renderTransport();
+  clearLiveCues(); d.instr = true; drillMsg(noKeys() ? '暫停中。按「繼續練這句」接著練。' : '暫停中。按空白鍵或「▶ 繼續練這句」接著練。'); renderTransport();
 }
 function resumeDrill(){
   const d = ktv.drill; if (!d) return;
@@ -2403,8 +2468,8 @@ function resumeDrill(){
   d.instr = true; drillMsg(phaseCopy(d));
   drillPhaseStart();
 }
-function resetLine(k){ ktv.stats[k] = newStat(k); ktv.wstats[k] = []; }
-function restoreDrillLine(){ const d = ktv.drill; if (d && d.keep){ ktv.stats[d.k] = d.keep.s; ktv.wstats[d.k] = d.keep.ws; d.keep = null; } }
+function resetLine(k){ ktv.stats[k] = newStat(k); ktv.wstats[k] = []; if (ktv.lfr) ktv.lfr[k] = []; }
+function restoreDrillLine(){ const d = ktv.drill; if (d && d.keep){ ktv.stats[d.k] = d.keep.s; ktv.wstats[d.k] = d.keep.ws; if (ktv.lfr) ktv.lfr[d.k] = d.keep.fr || []; d.keep = null; } }
 function drillMsg(t){ $('drillMsg').textContent = t + (ktv.drill && !refLine(ktv.drill.k) && !lineHasNotes(ktv.drill.k) ? '（這一句還沒有標準音，現在只看音有沒有站穩。）' : ''); }
 function drillPassEnd(){
   const d = ktv.drill; if (!d) return;
@@ -2465,7 +2530,8 @@ function drillPassEnd(){
       else if (same && res.ratio != null && prev.ratio != null && res.ratio - prev.ratio >= 0.05) msg = '比上一次好（在音上 '+pctTxt(prev.ratio)+' → '+pctTxt(res.ratio)+'）。再一次。';
       else if (res.diag.type === 'slide' || res.diag.type === 'fall') msg = '在音上 ' + pctTxt(res.ratio) + '，還差一點（' + pctTxt(res.ref ? 0.6 : 0.65) + ' 就過關）。先聽原唱，把每個字的音唱到格子上。再一次。';   // 沒過是因為音不在格子上，不拿開口／句尾當理由
       else msg = res.diag.text + '再一次。';
-      if (res.ok && !res.blind && (res.slide || res.fall)) msg += (res.slide ? '　小提醒：開口是從下面滑上來的，下次先在心裡哼到這個音再開口。' : '') + (res.fall ? '　小提醒：句尾往下掉了，音還在的時候就收。' : '');   // 過關後才提開口、句尾（整條判斷鏈之後才加，不蓋掉過關訊息）
+      if (res.ok && !res.blind && (res.slide || res.fall)) msg += (res.slide ? '　小提醒：開口是從下面滑上來的，下次先在心裡哼到這個音再開口。' : '') + (res.fall ? '　小提醒：句尾往下掉了，音還在的時候就收。' : '');
+      if (res.ok && !res.blind && res.timing) msg += res.timing.dir === 'late' ? '　小提醒：每個字都比原唱慢了約 ' + res.timing.sec + ' 秒，原唱一開口你就開口。' : '　小提醒：每個字都比原唱早了約 ' + res.timing.sec + ' 秒，等歌詞變色再出聲。';   // 過關後才提開口、句尾（整條判斷鏈之後才加，不蓋掉過關訊息）
       if (!res.ok && res.diag.w != null) d.focusWord = wordOf(d.k, res.diag.w);
     }
     d.instr = !!d.forceListen;
@@ -2475,7 +2541,7 @@ function drillPassEnd(){
       d.capped = true; setMapStates([d.k], 'tomorrow');
       drillMsg('這一句今天先練到這裡（可點「聽我剛剛唱的」聽回放）。練太多次喉嚨會累，明天再唱通常會更順。');
     } else if (!d.done && !res.nosound){
-      drillMsg(msg.replace(/再一次。$/, '') + '可以先點「聽我剛剛唱的」對比「聽原唱這一句」，抓到感覺再按空白鍵重唱。');
+      drillMsg(msg.replace(/再一次。$/, '') + '可以先點「聽我剛剛唱的」對比「聽原唱這一句」，抓到感覺再' + pressAgain('再唱一次') + '重唱。');
     } else {
       drillMsg(msg);
     }
@@ -2501,8 +2567,8 @@ function evalPass(k){
     const solid = own.filter(n => n.conf === 'high').length;
     return {ok: false, unmeasured: true, why: own.length && solid * 2 >= own.length ? 'quiet' : 'dashed', ratio: null, diag: dg, ref: s.ref, slide, fall};
   }
-  const ratio = s.n ? s.ok / s.n : 0;
-  return {ok: s.n >= 30 && ratio >= (s.ref ? 0.60 : 0.65), ratio, diag: dg, ref: s.ref, slide, fall};
+  const v = lineOkN(k), ratio = v.n ? v.ok / v.n : 0;   // 對好時間的數字：音都對、只是慢 0.15 秒也算過關（慢了另外提醒）
+  return {ok: v.n >= 30 && ratio >= (s.ref ? 0.60 : 0.65), ratio, diag: dg, ref: s.ref, slide, fall, timing: dg.timing || null};
 }
 function renderDots(){
   const box = $('rdDots'); box.textContent = ''; const d = ktv.drill; if (!d) return;
@@ -2539,7 +2605,7 @@ function drillPlayMine(){
   drillRecStop(true); d.paused = true; d.previewOrig = false; pauseSong();
   if (drillAudio) drillAudio.pause();
   drillAudio = new Audio(d.lastUrl); drillAudio.play().catch(()=>{});
-  d.instr = true; drillMsg('正在播你剛剛唱的。可以再點「聽原唱這一句」A/B 對比，或按空白鍵再唱。');
+  d.instr = true; drillMsg('正在播你剛剛唱的。可以再點「聽原唱這一句」A/B 對比，或' + pressAgain('再唱一次') + '再唱。');
   renderTransport();
 }
 function drillPlayOriginal(){
@@ -2548,7 +2614,7 @@ function drillPlayOriginal(){
   if (drillAudio) drillAudio.pause();
   d.paused = true; d.previewOrig = true;
   seekPlay(d.a, true);
-  d.instr = true; drillMsg('正在播原唱這一句（播完自動停）。可再點「聽我剛剛唱的」對比，或按空白鍵再唱。');
+  d.instr = true; drillMsg('正在播原唱這一句（播完自動停）。可再點「聽我剛剛唱的」對比，或' + pressAgain('再唱一次') + '再唱。');
   renderTransport();
 }
 function nextDrillLine(k){

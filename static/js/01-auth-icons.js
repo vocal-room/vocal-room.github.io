@@ -767,7 +767,21 @@ async function showPicker(switching){
   const me = U.me || {};
   const list = ((r.j && r.j.users) || []).filter(u => !u.disabled);
   const last = uParseId(ss.get('sing-user')) || uParseId(ls.get('sing-user'));
-  list.sort((a, b) => (b.id === last) - (a.id === last));
+  // 排序：上次選的 → 主人 → 有練過的（最近的在前）→ 還沒練過的（依加入時間）；不動任何使用者資料，只改顯示順序
+  const rank = u => (u.id === last ? 0 : u.role === 'owner' ? 1 : u.takes ? 2 : 3);
+  list.sort((a, b) => (rank(a) - rank(b)) || (rank(a) === 2 ? String(b.last_recorded || '').localeCompare(String(a.last_recorded || '')) : 0) || String(a.created || '').localeCompare(String(b.created || '')));
+  // 同暱稱的人：只在這個本機選人畫面加「・MM/DD 加入」讓人分得出來
+  const nameCnt = {}; list.forEach(u => { const k = String(u.name || u.id).trim().toLowerCase(); nameCnt[k] = (nameCnt[k] || 0) + 1; });
+  const nmKey = u => String(u.name || u.id).trim().toLowerCase();
+  const day = u => (String(u.created || '').match(/^\d{4}-(\d\d)-(\d\d)/) || []);
+  const dayCnt = {}; list.forEach(u => { const k = nmKey(u) + '|' + day(u).slice(1).join('/'); dayCnt[k] = (dayCnt[k] || 0) + 1; });
+  const dispName = u => {
+    const n = u.name || u.id; if (nameCnt[nmKey(u)] < 2) return n;
+    const d = day(u); if (!d[1]) return n + '（' + String(u.id).slice(-4) + '）';
+    const t = (String(u.created).match(/(\d\d:\d\d)/) || [])[1];
+    return n + '（' + Number(d[1]) + '/' + Number(d[2]) + (dayCnt[nmKey(u) + '|' + d.slice(1).join('/')] > 1 && t ? ' ' + t : '') + '）';
+  };
+  const dupNote = u => (nameCnt[nmKey(u)] > 1 && /^\d{4}-/.test(String(u.created || ''))) ? '同名・' + String(u.created).slice(0, 16) + ' 加入・' : '';
   const owner = list.find(u => u.role === 'owner');
   const nodes = [uMk('h2', {text: '誰要唱？'})];
   if (me.owner_needs_setup && owner){
@@ -780,8 +794,8 @@ async function showPicker(switching){
   if (!r.ok) nodes.push(uMk('p', {cls: 'uErr', text: authErrMsg(r.status, r.j)}));
   const cards = uMk('div', {cls: 'uCards'});
   list.forEach((u, i) => cards.appendChild(uMk('button', {type: 'button', cls: 'uCard' + (u.id === last ? ' last' : ''), 'data-focus': i === 0 || null,
-    'aria-label': (u.name || u.id) + '：' + lastTxt(u) + (u.role === 'owner' ? '・主人' : '') + (u.id === last ? '（上次選的）' : ''),
-    onclick: () => pickUser(u.id)}, [uMk('b', {text: u.name || u.id}), uMk('span', {cls: 'small', text: lastTxt(u) + (u.role === 'owner' ? '・主人' : '')})])));
+    'aria-label': dispName(u) + '：' + lastTxt(u) + (u.role === 'owner' ? '・主人' : '') + (u.id === last ? '（上次選的）' : ''),
+    onclick: () => pickUser(u.id)}, [uMk('b', {text: dispName(u)}), uMk('span', {cls: 'small', text: (u.id === last ? '上次選的・' : '') + dupNote(u) + lastTxt(u) + (u.role === 'owner' ? '・主人' : '')})])));
   nodes.push(cards);
   if (list.length) nodes.push(uMk('p', {cls: 'small', text: uTouch() ? '點你的名字開始（有外框的是上次選的）' : '按 Enter／空白鍵＝選第一個（有外框的是上次選的）'}));
   const row = uMk('div', {cls: 'uBtns'}, [uMk('button', {type: 'button', text: '＋ 新增使用者', onclick: () => showAddUser(id => pickUser(id), () => showPicker(switching))})]);

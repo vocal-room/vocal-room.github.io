@@ -160,6 +160,9 @@ select{background:var(--panel);border:1px solid var(--line2);border-radius:9px;p
 .fcpNew button{flex:none;height:32px;min-height:32px;padding:0 12px;font-size:12.5px;font-weight:700;border-radius:8px;border:none;background:rgba(255,255,255,.92);color:#0b0d13;cursor:pointer;transition:background .13s,transform .1s}
 .fcpNew button:hover{background:#fff}
 .fcpNew button:active{transform:scale(.96)}
+.fcpDoneRow{display:flex;justify-content:flex-end;padding-top:8px}
+.fcpDone{min-height:36px;height:36px;min-width:88px;padding:0 16px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--fg);font-size:13px;font-weight:700;cursor:pointer}
+.fcpDone:hover{background:rgba(255,255,255,.12)}
 #stepChip{color:var(--muted)} #stepChip b{color:var(--fg)}
 #melChip{cursor:pointer} #melChip.mel-none{color:var(--muted)} #melChip.mel-old{color:var(--warn);border-color:var(--warn)}
 #melChip.mel-busy{color:var(--accent);border-color:var(--accent);animation:melpulse 1.4s ease-in-out infinite}

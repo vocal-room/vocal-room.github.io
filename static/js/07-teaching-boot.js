@@ -167,10 +167,21 @@ async function renderDrillMap(song){
   const by = {}; for (const x of dl.lines){ const k = same ? mapLine(x.line, x.line_t0) : x.line; if (k != null) by[k] = x; }
   if (!n){ return; }
   box.hidden = false;
-  txt.textContent = '綠＝學會了、黃＝練習中、紅＝要複習、灰＝還沒練。' + (isNum(dl.today_minutes) ? '今天單句練了 ' + Math.round(dl.today_minutes) + ' 分鐘。' : '') + '點一句就直接練那句。';
+  // 老師建議先練的句子（最近一次有老師建議的練習）：整片灰的時候，新手才知道先按哪一格（12-18 想學唱歌的人）
+  const sug = new Set(), takes0 = ui.hist && ui.hist.takes ? ui.hist.takes : [];
+  { const t0 = takes0.find(h => h && h.coach && h.coach.focus && Array.isArray(h.coach.focus.lines) && h.coach.focus.lines.length) || takes0.find(h => h && h.ref && Array.isArray(h.ref.worst_lines) && h.ref.worst_lines.length);
+    if (t0){
+      const fl = t0.coach && t0.coach.focus && Array.isArray(t0.coach.focus.lines) ? t0.coach.focus.lines : [];
+      if (fl.length && same){ fl.forEach(t => { const k = mapLine(-1, +t); if (k != null) sug.add(k); }); }
+      else (t0.ref && t0.ref.worst_lines || []).forEach(k => { if (Number.isInteger(k) && k >= 0 && k < n) sug.add(k); });
+    }
+    [...sug].filter(k => (by[k] && by[k].status === 'learned') || (same && lineOut(k))).forEach(k => sug.delete(k));   // 學會了、超出你的音域的不推薦
+    [...sug].slice(3).forEach(k => sug.delete(k)); }
+  const sugTxt = [...sug].sort((a, b) => a - b).map(k => '第 ' + (k + 1) + ' 句').join('、');
+  txt.textContent = (sug.size ? '老師建議先練：' + sugTxt + '（亮框「從這裡開始」），點一句就直接練那句。' : '點任何一句就直接練那句，練過會變色。') + ' 綠＝學會了、黃＝練習中、紅＝要複習、灰＝還沒練。' + (isNum(dl.today_minutes) ? '今天單句練了 ' + Math.round(dl.today_minutes) + ' 分鐘。' : '');
   for (let k = 0; k < n; k++){
-    const x = by[k], stt = x && DSTAT[x.status], b = el('button', stt ? stt[0] : (lineOut(k) && same ? 'st-out' : null));
-    b.append(el('b', null, '第 ' + (k + 1) + ' 句'), el('small', null, x ? (x.status_text || (stt ? stt[1] : '')) : (same && lineOut(k) ? '超出音域' : '還沒練')));
+    const x = by[k], stt = x && DSTAT[x.status], go = sug.has(k), b = el('button', [stt ? stt[0] : (lineOut(k) && same ? 'st-out' : null), go ? 'st-start' : null].filter(Boolean).join(' ') || null);
+    b.append(el('b', null, '第 ' + (k + 1) + ' 句'), el('small', null, x ? (x.status_text || (stt ? stt[1] : '')) : (same && lineOut(k) ? '超出音域' : go ? '從這裡開始' : '還沒練')));
     b.title = (same && ktv.lines[k] ? ktv.lines[k] + '\n' : '') + (x && x.to_learn ? '還差：' + x.to_learn : '') + (x && x.due ? '\n下次複習：' + x.due : '') + (x && onsetTxt(x.onset) ? '\n' + onsetTxt(x.onset) : '');
     b.onclick = () => drillFromMap(song, k, x ? x.line_t0 : null);
     grid.appendChild(b);
@@ -412,6 +423,7 @@ function bootPing(attempt){
           if (cur.listenSingTab){
             ui.listenMainTab = 'sing';
             ui.listenSingTab = true;
+            if (!ui.listenTab || ui.listenTab === 'lyrics') ui.listenTab = 'sing';   // 練唱面板開著、分頁卻亮「歌詞」（12-18 評審）
           }
         } else if (wantView === 'sing'){
           ui.listenMode = true;
@@ -503,6 +515,7 @@ try {
     if (o && o.song && o.v && o.v.id) sset('sing-recent', [{song: o.song, artist: o.artist || '', mode: IS_KARAOKE.test(o.v.title || '') ? 'kara' : 'orig', v: {id: o.v.id, title: o.v.title, duration: o.v.duration, channel: o.v.channel}, d: today}]);
   }
 } catch(e){}
+try { barFadeInit(); } catch(e){}
 setState('empty');
 renderRecent();
 $('app').classList.remove('booting');

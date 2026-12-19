@@ -14,7 +14,8 @@ function _melAlive(snap){
 async function loadMelody(){
   const snap = _melSnap(), myVid = snap.vid;
   ktv.melody = null; ktv.melLines = null; ktv.melAny = null; ktv.autoOct = 0; ktv.octShift = 0; ktv.melShift = 0; ktv.audioCached = false;
-  if ($('autoOctBtn')) $('autoOctBtn').hidden = true;
+  if ($('autoOctBtn')) $('autoOctBtn').hidden = true;   // 換歌：舊歌的導唱鈕先關掉（下一行起要等新標準音）
+  if (typeof mixUpdateBtn === 'function') mixUpdateBtn();
   if (ktv.server && myVid && ktv.song){
     const q = 'vid='+encodeURIComponent(myVid)+'&song='+encodeURIComponent(ktv.song) + (ktv.lyricsId != null ? '&lid='+encodeURIComponent(ktv.lyricsId) : '&artist='+encodeURIComponent(ktv.artist||'')+(ktv.videoDur ? '&dur='+ktv.videoDur : ''));
     try {
@@ -363,6 +364,8 @@ function setMelody(j){
   updAutoOctBtn();
   $('noRefChip').hidden = true; updTechLegend(); renderMelBuildCard();
   if (ui.state === 'ready') renderTransport();
+  // 標準音到了「導唱」才按得下去：混音列（左欄、聽歌模式）跟著亮起來（12-18：藍條出來了導唱還是灰的，要先動一下 Key 才亮）
+  if (typeof mixUpdateBtn === 'function') mixUpdateBtn();
 }
 function updAutoOctBtn(){
   const b = $('autoOctBtn'); if (!b) return;
@@ -883,6 +886,7 @@ function _ktvBandTxt(k, wi, origTxt, hasWords, rmOn, rmSub){
 }
 function drawLaneKtvBand(g, o){
   const T = ktv.times; if (!T || !T.length || !ktv.lines) return;
+  if (typeof lyFull === 'function' && lyFull()) return;   // 全部歌詞模式：時間不可信，音高條底部不畫「目前這句」
   const { W, H, padL, lyBand, dpr, font, small, fs, origFs, yb, ltLy, rmOn, rmSub, marks, MK, col } = o;
   const bandTop = H - lyBand;
   g.save(); g.globalAlpha = col.bgAlpha; g.fillStyle = col.bg; g.fillRect(padL, bandTop, W - padL, lyBand); g.restore();
@@ -1019,7 +1023,7 @@ function drawLaneKline(now){
   g.fillRect(0, 0, W, H);
   const d0 = ui.state === 'drill' ? ktv.drill : null;
   const [lo, hi] = d0 ? drillRange(d0.k) : [ktv.laneLo, ktv.laneHi], rows = Math.max(1, hi - lo + 1);
-  const cssW = W / dpr, small = cssW < 560, lyOn = !!(ktv.times && !ktv.solo);
+  const cssW = W / dpr, small = cssW < 560, lyOn = !!(ktv.times && !ktv.solo) && !(typeof lyFull === 'function' && lyFull());   // 全部歌詞模式底部不畫目前這句：不留空白帶
   const lyFs = (small ? 18 : 26) * dpr, lyBand = lyOn ? lyFs + 18*dpr : 0;
   const volBand = Math.round(Math.max(24*dpr, (H - lyBand) * 0.16));
   const topPad = (small ? 28 : 32) * dpr;
@@ -1355,13 +1359,49 @@ function laneCore(){
   }
   return (ktv._laneCore = { key, mel, lo, hi });
 }
+// 效能（12-18）：音高條每一幀都要找「畫面附近的音」，以前每次把整首（最多 700 多個音）從頭掃 3 遍。
+// 音符載入時就依開始時間排好、之後不再改時間，所以先算一次「到第 i 個音為止最晚的結束時間」，
+// 用二分搜尋找出時間窗 [a, b] 可能碰到的那一段 [i0, i1)：前面的音一定在 a 之前就結束、後面的一定在 b 之後才開始，
+// 原本的條件（n.t + n.d < a || n.t > b 就跳過）照樣在迴圈裡判斷，所以畫出來完全一樣。資料沒排好就退回整段掃。
+const _noteWinCache = new WeakMap();
+function _noteWinIdx(ns){
+  const len = ns.length;
+  let c = _noteWinCache.get(ns);
+  if (c && c.len === len && c.first === ns[0] && c.last === ns[len - 1]) return c;
+  const endMax = new Float64Array(len);
+  let ok = true, mx = -Infinity, prevT = -Infinity;
+  for (let i = 0; i < len; i++){
+    const n = ns[i];
+    if (!n || typeof n.t !== 'number' || typeof n.d !== 'number' || !isFinite(n.t) || !isFinite(n.d) || n.t < prevT){ ok = false; break; }
+    prevT = n.t;
+    const e = n.t + n.d; if (e > mx) mx = e;
+    endMax[i] = mx;
+  }
+  c = { len, first: ns[0], last: ns[len - 1], ok, endMax };
+  _noteWinCache.set(ns, c);
+  return c;
+}
+function noteWin(ns, a, b){
+  const len = ns ? ns.length : 0;
+  if (!len) return [0, 0];
+  const c = _noteWinIdx(ns);
+  if (!c.ok || !isFinite(a) || !isFinite(b)) return [0, len];
+  let lo = 0, hi = len;
+  while (lo < hi){ const mid = (lo + hi) >> 1; if (c.endMax[mid] >= a) hi = mid; else lo = mid + 1; }
+  const i0 = lo;
+  hi = len;
+  while (lo < hi){ const mid = (lo + hi) >> 1; if (ns[mid].t > b) hi = mid; else lo = mid + 1; }
+  return [i0, lo];
+}
 function laneNeed(lt, now){
   const P = LANE_VIEW, core = laneCore(), okLo = core.lo - 12, okHi = core.hi + 12;
   let ms = [], near = [];
   const soft = [], mel = core.mel;
   if (mel && lt != null){
     const sh = ktv.melShift || 0, a = lt - P.past, b = lt + P.ahead;
-    for (const n of mel.notes){
+    const [w0, w1] = noteWin(mel.notes, a, b);
+    for (let wi = w0; wi < w1; wi++){
+      const n = mel.notes[wi];
       if (!n || n.t + n.d < a || n.t > b) continue;
       const m = n.midi + sh;
       if (typeof m !== 'number' || !isFinite(m) || m <= okLo || m >= okHi) continue;   // 離主音域一個八度（含）以上：不拉範圍
@@ -1529,7 +1569,7 @@ function drawLane(now){
   // 顯示範圍可以是小數（平滑緩動中）：y 用小數範圍，迴圈／判斷用完整看得到的整數格 lo～hi
   let [vLo, vHi] = d0 ? drillRange(d0.k) : laneView(lt, now), rows = vHi - vLo + 1;
   // E2：底部歌詞放大成主要歌詞（桌機 30 px、手機 20 px），留一條自己的位置，不蓋到最下面的格子
-  const cssW = W / dpr, small = cssW < 560, lyOn = !!(ktv.times && !ktv.solo);
+  const cssW = W / dpr, small = cssW < 560, lyOn = !!(ktv.times && !ktv.solo) && !(typeof lyFull === 'function' && lyFull());   // 全部歌詞模式底部不畫目前這句：不留空白帶
   const rmOnLane = typeof romajiActive === 'function' && romajiActive();
   const lyFs = (small ? 20 : 30) * dpr, lyBand = lyOn ? lyFs + (rmOnLane ? 34 : 20)*dpr : 0;
   const topPad = (small && (H - lyBand) >= 140*dpr) ? 24*dpr : 0;
@@ -1725,7 +1765,8 @@ function drawLane(now){
     // 收集畫面範圍內（含前後 0.6s 緩衝防切斷）的高把握音符，分組為連續樂句；同時記錄虛線參考音與字標
     // 過濾幽靈虛線格：同一個字拆出來的額外低把握尾段／前段（無字標、多為換氣或間奏殘響），以及在原唱音高線裡幾乎無聲的低把握格一律不畫
     const wordHasHigh = new Set();
-    for (let i = 0; i < ns.length; i++){
+    const [hw0, hw1] = noteWin(ns, t0 - 0.8, t1 + 0.8);
+    for (let i = hw0; i < hw1; i++){
       const n = ns[i];
       if (n.t + n.d < t0 - 0.8 || n.t > t1 + 0.8) continue;
       if (n.conf === 'high') wordHasHigh.add(n.line + ':' + n.word);
@@ -1746,7 +1787,9 @@ function drawLane(now){
       if (!wCell || wCell[2] == null) return false;
       return String(wCell[2]).replace(/[\s,.;:!?~·、，。！？…—\-()（）「」『』\[\]]+/g, '').length > 0;
     };
-    for (let i = 0; i < ns.length; i++){
+    const [dw0, dw1] = noteWin(ns, t0 - 0.6, t1 + 0.6);
+    if (dw0 > 0) prevW = ns[dw0 - 1].line + ':' + ns[dw0 - 1].word;   // 跟從頭掃一樣：「是不是這個字的第一個音」看前一個音
+    for (let i = dw0; i < dw1; i++){
       const n = ns[i];
       const wkey = n.line+':'+n.word, firstOfWord = wkey !== prevW; prevW = wkey;
       if (n.t + n.d < t0 - 0.6 || n.t > t1 + 0.6) continue;
@@ -2973,7 +3016,9 @@ function mixUpdateBtn(){
     if (rg){
       rg.disabled = !hasMel;
       rg.className = 'rmBtn' + (mix.guideOn ? ' on' : '');
-      rg.innerHTML = MIX_ICO.piano + '<span>' + (mix.guideOn ? '導唱中' : '導唱') + '</span>';
+      // 12-18 想學唱歌的人（複評）：「導唱」→「導唱中」字變多、按鈕變寬，把整排擠成兩行 → 字不變，開著就亮（跟原唱／伴奏一樣）
+      rg.innerHTML = MIX_ICO.piano + '<span>導唱</span>';
+      rg.setAttribute('aria-pressed', mix.guideOn ? 'true' : 'false');
     }
     if (ra){
       ra.hidden = !mix.aiHasModel;

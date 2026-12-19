@@ -10,11 +10,11 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=95b7268c">
-<link rel="stylesheet" href="/static/css/views.css?v=6edfbc66">
-<link rel="stylesheet" href="/static/css/modes.css?v=7c23d386">
+<link rel="stylesheet" href="/static/css/base.css?v=82f24600">
+<link rel="stylesheet" href="/static/css/views.css?v=e72708cb">
+<link rel="stylesheet" href="/static/css/modes.css?v=054f3305">
 <link rel="stylesheet" href="/static/css/chords.css?v=eee86c57">
-<link rel="stylesheet" href="/static/css/mascot.css?v=14758497">
+<link rel="stylesheet" href="/static/css/mascot.css?v=1ee1b8d4">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
 <link rel="icon" href="/static/img/favicon.ico?v=fbe8b979" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/static/img/icon-192.png?v=23963734">
@@ -40,6 +40,7 @@
       <div class="anSecHead"><span>我的歌單</span><button id="navPlAdd" class="anAddBtn" type="button" title="新增歌單分類" aria-label="新增歌單分類">＋</button></div>
       <div id="appNavPlList" class="anPlList" role="list"></div>
     </div>
+    <div id="anMascotSlot" class="anMascotSlot" aria-hidden="true"></div>
     <div class="anFoot">
       <button id="navUserBtn" class="anUserBtn" type="button" title="切換帳號／管理"><span id="navUserAva" class="anAva">我</span><span id="navUserName" class="anUserName">我</span></button>
       <div class="anFootActs">
@@ -203,6 +204,7 @@
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
             <span>隨機聽歌</span>
           </button>
+          <button id="homeMgrBtn" type="button" title="改分類、多選整理、刪掉重複分類" aria-label="管理歌單"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 15l2 2 3-4"/></svg><span>管理歌單</span></button>
           <button id="homeViewToggle" type="button" title="切換封面牆／列表檢視" aria-label="切換顯示方式"></button>
           <button id="homeRangeToggle" type="button" aria-expanded="false" aria-controls="homeMetaDrawer" title="查看音域與每週重測">
             <span class="hrtDot" id="homeRangeDot" hidden></span>
@@ -288,6 +290,7 @@
         <div id="kPrevRow"><span class="lyLab">上一句</span><span id="kPrev"></span><span class="verdict" id="kVerdict" hidden></span></div>
         <div id="kNextRow"><span class="lyLab">下一句</span><span id="kNext"></span><span class="relNote" id="kNextRel" hidden></span></div>
       </div>
+      <div id="lyBigList" role="group" aria-label="整首歌詞（點一句就從那句開始唱）"></div>
       <div id="syncWarn" hidden></div>
       <div id="kCur"></div>
       <div id="kCurRomaji" hidden></div>
@@ -418,7 +421,7 @@
         <button id="reviewBackTop" type="button">← 回到這首歌</button>
         <button id="reviewReportBtn" type="button"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg>回報不準</button>
       </div>
-      <div class="card"><div id="takeRow"></div></div>
+      <div class="card" id="takeCard"><div id="takeRow"></div></div>
       <div class="card teacher" id="teacherCard"></div>
       <div id="capRow" class="caps"></div>
       <div class="card" id="refCard" hidden></div>
@@ -516,12 +519,14 @@
       </div>
       <div id="plCatWrap">
         <div id="plCatBar" role="tablist" aria-label="歌單與自訂分類"></div>
+        <div id="plSearchLine">
         <div id="plSearchRow">
           <svg class="ico plSearchIco" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="plSearchInp" type="search" placeholder="搜尋這個歌單內的歌名或歌手…" aria-label="搜尋歌單內歌曲" autocomplete="off">
           <button id="plSearchClr" type="button" hidden aria-label="清除歌單搜尋">✕</button>
         </div>
         <div id="plCatActions" hidden></div>
+        </div>
         <div id="plCatForm" hidden>
           <input id="plCatInp" type="text" maxlength="30" placeholder="輸入分類名稱…" aria-label="分類名稱" autocomplete="off">
           <button id="plCatOk" type="button" class="primary">確定</button>
@@ -602,14 +607,14 @@
   <div id="artistModal" hidden role="dialog" aria-modal="true" aria-label="歌手熱門歌與專輯"></div>
   <div id="sug" class="float" hidden role="listbox" aria-label="建議的歌"></div>
   <div id="menu" class="float" hidden>
-    <div class="menuNav" role="group" aria-label="右上角圖示的文字選單"><button type="button" data-go="kHist">練習紀錄（進步曲線）</button><button type="button" data-go="kPlTop">我的歌單</button><button type="button" data-go="micChip">麥克風開／關</button><button type="button" data-go="kMvTop">AI 聲音素材</button><button type="button" data-go="listenModeBtn">聽歌模式</button><button type="button" data-go="kSettings">設定</button><button type="button" data-go="kTour">操作教學</button><button type="button" data-go="userChip">切換使用者</button></div>
+    <div class="menuNav" role="group" aria-label="右上角圖示的文字選單"><button type="button" data-go="kHist">練習紀錄（進步曲線）</button><button type="button" data-go="kPlTop" data-always="1">管理歌單（分類・多選）</button><button type="button" data-go="micChip">麥克風開／關</button><button type="button" data-go="kMvTop">AI 聲音素材</button><button type="button" data-go="listenModeBtn">聽歌模式</button><button type="button" data-go="kSettings">設定</button><button type="button" data-go="kTour">操作教學</button><button type="button" data-go="userChip">切換使用者</button></div>
     <button id="mSolo">● 清唱錄音（不放歌）</button>
     <button id="mPaste"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>自己貼歌詞</button>
     <button id="mMatch"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>對音練習</button>
     <button id="mTest"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg>1 分鐘測驗</button>
     <button type="button" id="mReport"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11.5l-2 4.5 2 4.5H5"/></svg>回報標準音／歌詞不準</button>
     <button id="mKline" type="button">台股 K 棒（彩蛋）：關</button>
-    <button id="mMascot" type="button">歌姬桌寵：開</button>
+    <button id="mMascot" type="button">桌寵小哼：開</button>
   </div>
   <aside id="drawer" class="float" hidden>
     <div class="row" style="justify-content:space-between"><b>設定</b><button id="drawerClose">關閉</button></div>
@@ -627,7 +632,7 @@
       <div class="prefRow"><span>清單密度</span><div class="prefSeg" id="prefDensitySeg" role="radiogroup" aria-label="清單密度"><button type="button" data-val="comfy" class="on">舒展</button><button type="button" data-val="compact">精實</button></div></div>
       <div class="prefRow"><span>歌詞字體</span><div class="prefSeg" id="prefLySizeSeg" role="radiogroup" aria-label="歌詞字體"><button type="button" data-val="md" class="on">標準</button><button type="button" data-val="lg">偏大</button><button type="button" data-val="xl">特大</button></div></div>
       <div class="prefRow"><span>封面樣式</span><div class="prefSeg" id="prefCoverSeg" role="radiogroup" aria-label="封面樣式"><button type="button" data-val="cover">專輯封面</button><button type="button" data-val="sleeve" class="on">黑膠封套</button><button type="button" data-val="vinyl">黑膠唱片</button></div></div>
-      <label class="row" title="在角落顯示每日輪班歌姬看板娘，會跟音樂節奏互動、切吉他譜自動換裝，偶爾還會有夥伴偷偷亂入或爬上 Logo／黑膠 CD"><input type="checkbox" id="optMascot" checked> <span>顯示歌姬桌寵（看板娘＆夥伴亂入）</span></label>
+      <label class="row" title="小哼只坐在不擋字、按鈕、封面的空位：你唱歌牠跟著張嘴歪頭，放歌時跟著拍子拍墊子，按鍵盤也會拍一下"><input type="checkbox" id="optMascot" checked> <span>顯示桌寵小哼（跟著你唱歌、拍子動）</span></label>
     </fieldset>
     <fieldset><legend>畫面</legend>
       <label title="有標準音時，偏差多少音分內算唱準">音準寬鬆度<select id="tolSel"><option value="50" selected>寬鬆：半個半音內</option><option value="30">普通：1/3 半音內</option><option value="20">嚴格：1/5 半音內</option></select></label>
@@ -795,16 +800,16 @@
 <!-- ======== 多使用者（P3）：登入、選人、改暱稱密碼 ======== -->
 <div id="uGate" hidden role="dialog" aria-modal="true" aria-label="使用者"><div id="uBox"></div></div>
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
-<script src="/static/js/01-auth-icons.js?v=67f3e48d"></script>
+<script src="/static/js/01-auth-icons.js?v=61e5117c"></script>
 <script src="/static/js/02-pitch-core.js?v=7ede3bb8"></script>
-<script src="/static/js/03-player-lyrics.js?v=fd96acd3"></script>
-<script src="/static/js/04-take-review.js?v=4a63dca7"></script>
-<script src="/static/js/05-melody-mix.js?v=209a223e"></script>
-<script src="/static/js/06-home-records.js?v=d7c0f747"></script>
-<script src="/static/js/07-teaching-boot.js?v=b25c3fe5"></script>
-<script src="/static/js/08-modes-bridge.js?v=67c253cf"></script>
+<script src="/static/js/03-player-lyrics.js?v=3a10c10e"></script>
+<script src="/static/js/04-take-review.js?v=45646341"></script>
+<script src="/static/js/05-melody-mix.js?v=49b0969c"></script>
+<script src="/static/js/06-home-records.js?v=5ef1bc5f"></script>
+<script src="/static/js/07-teaching-boot.js?v=75f54b77"></script>
+<script src="/static/js/08-modes-bridge.js?v=ea7ca325"></script>
 <script src="/static/js/09-tour.js?v=f21f356a"></script>
-<script src="/static/js/10-guitar-chords.js?v=7c5fac57"></script>
-<script src="/static/js/11-mascot.js?v=2bf62fbd"></script>
+<script src="/static/js/10-guitar-chords.js?v=b5c549a0"></script>
+<script src="/static/js/11-mascot.js?v=ba1ceed5"></script>
 </body>
 </html>

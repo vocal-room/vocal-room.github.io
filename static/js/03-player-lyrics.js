@@ -365,6 +365,11 @@ function openPop(msg){
   if (!ktv.results.length) p.appendChild(el('div', 'small', '（還沒搜尋：在歌名欄按 Enter 會列出其他版本）'));
   p.hidden = false;
 }
+// 使用者正在頂部搜尋框打字（游標在歌名／歌手欄）：自動換歌時不要改寫、不要搶游標（12-18 評審 D20）
+function searchBoxInUse(){
+  const ae = document.activeElement;
+  return !!(ae && (ae.id === 'kSong' || ae.id === 'kArtist'));
+}
 async function pickVersion(v, mode, opts){
   opts = opts || {};
   if (ktv.beginning) return;
@@ -383,6 +388,7 @@ async function pickVersion(v, mode, opts){
   let song0 = ktv.searchSong || ktv.song; let artist = ktv.searchArtist != null ? ktv.searchArtist : ktv.artist;
   ktv.mode = mode || ktv.uiMode || ktv.mode; setVersionUI(ktv.mode);
   if (ktv.resumePos && String(ktv.resumePos.vid) !== String(v.id)) ktv.resumePos = null;
+  if (typeof rememberQueueAnchor === 'function') rememberQueueAnchor(v.id);   // 臨時插播一首：記住插歌前聽到哪（播完接回去，見 08）
   ktv.song = song0; ktv.artist = artist; ktv.videoId = v.id; ktv.videoDur = v.duration || null; ktv.vtitle = v.title; ktv.vchan = v.channel || '';
   if (typeof mixResetForVideo === 'function') mixResetForVideo(v.id);
   ktv.melFail = null;   // E7（RE4 M1）：上一首「這次沒抓到」不能留到新的歌
@@ -394,8 +400,12 @@ async function pickVersion(v, mode, opts){
   ktv.today = null; ktv.dmap = null; ktv.fit = null; ktv.preferFull = null; ktv.fitOut = null; if (!opts.keepRetest) ktv.retestReady = null; renderFit();
   ktv.live = null; ktv.take = null; ktv.lastOut = null; ktv.pts = []; ktv.drillLog = {}; ktv.takeSeq++;
   ktv.melody = null; ktv.melLines = null; ktv.melAny = null; ktv.pendingMelody = null; ktv.audioCached = false; ktv.pendingAutoSync = null; ktv.syncBusy = false; ktv.hold = null; ktv.seeking = null; ktv.pin = null; ui.pendingVerdict = null; ui.melCardDismissed = null;
-  const ae = document.activeElement; if (ae && (ae.id === 'kSong' || ae.id === 'kArtist')) ae.blur();   // so Space reaches the page
-  if (typeof setSearchOpen === 'function') setSearchOpen(false);
+  // 自動換歌（播完接下一首、影片不能嵌入自動換版本）時使用者正在搜尋框打字：不搶走游標、不收搜尋框、不改寫他打的字（12-18 評審 D20）
+  const keepSearch = !!((opts.auto || opts.autoFallback) && searchBoxInUse());
+  if (!keepSearch){
+    const ae = document.activeElement; if (ae && (ae.id === 'kSong' || ae.id === 'kArtist')) ae.blur();   // so Space reaches the page
+    if (typeof setSearchOpen === 'function') setSearchOpen(false);
+  }
   loadVideo(v.id);
   updCdDeck(v.id);
   if (typeof syncPlPlayingRow === 'function') syncPlPlayingRow(v.id);
@@ -405,6 +415,7 @@ async function pickVersion(v, mode, opts){
   }
   // 若由背景自動連播／歌單切歌帶 keepView 且目前停在首頁或其他分頁，不強拉進練唱頁
   const stayHere = !!(opts.keepView && (ui.state === 'empty' || ui.other));
+  ktv.lyFetchT = performance.now();   // 歌詞還在抓：畫面寫「歌詞載入中…」，不先寫「沒有同步歌詞」（lyLoadingNow）
   setLyrics([], null, null);
   if (!stayHere){ setState('ready'); placeLyView(); renderTitle(); }
   else {
@@ -423,7 +434,7 @@ async function pickVersion(v, mode, opts){
   await new Promise(res => setTimeout(res, 100));
   if (!isAlive()) return;
   let song = await canonSong(song0); if (!isAlive()) return;
-  ktv.song = song; if (song !== song0 && !stayHere) $('kSong').value = song;
+  ktv.song = song; if (song !== song0 && !stayHere && !(keepSearch && searchBoxInUse())) $('kSong').value = song;
   // 先抓逐字歌詞並完成歌名／歌手清洗與 lyricsId 鎖定，再查標準音（杜絕並行搶跑塞進別支影片的錯標準音）
   const isBgmNow = isBgmTrack(song0, artist, (v.title||'')+' '+(v.channel||''));
   let wl = isBgmNow ? null : await fetchWordLyrics(song0, artist, v.duration, (v.title||'')+' '+(v.channel||''), v.id); if (!isAlive()) return;
@@ -431,9 +442,10 @@ async function pickVersion(v, mode, opts){
   // 換成另一個歌名（小幫手拆開的、lrclib 的、影片標題的）：歌名欄／歌手欄、ktv.song 都跟著改（紀錄、最近唱過、標準音都用同一個名字）
   const useName = async (s2, a2) => {
     song0 = s2; ktv.searchSong = s2; ktv.searchWl = null; ktv.searchLrc = null;
-    if (a2 && !String(artist || '').trim()){ artist = a2; ktv.searchArtist = a2; $('kArtist').value = a2; }
+    const typing = keepSearch && searchBoxInUse();
+    if (a2 && !String(artist || '').trim()){ artist = a2; ktv.searchArtist = a2; if (!typing) $('kArtist').value = a2; }
     song = await canonSong(s2); if (!isAlive()) return;
-    ktv.song = song; ktv.artist = artist; if (!stayHere) $('kSong').value = song;
+    ktv.song = song; ktv.artist = artist; if (!stayHere && !(keepSearch && searchBoxInUse())) $('kSong').value = song;
   };
   if (wl && wl.split && wl.split.song && norm(wl.split.song) !== norm(song0)){ await useName(wl.split.song, wl.split.artist); if (!isAlive()) return; }
   // 歌手欄是猜的（影片頻道、歌單欄位，例如〈特別的人〉寫成「大寶」）而小幫手認定原唱是別人（記住的原唱／標準音用的版本）：
@@ -441,7 +453,7 @@ async function pickVersion(v, mode, opts){
   const _fbArtistSafe = !!(wl && wl.artist && String(wl.artist).trim().length >= 2 && !(wl.artist_fallback && v.duration && wl.duration && Math.abs(wl.duration - v.duration) > 12));
   if (_fbArtistSafe && (wl.artist_fallback || (!String(artist || '').trim() && (wl.artist_how === 'lock' || wl.artist_how === 'melody'))) && norm(wl.artist) !== norm(artist || '')){
     artist = String(wl.artist); ktv.artist = artist; ktv.searchArtist = artist;
-    if (!stayHere) $('kArtist').value = artist;
+    if (!stayHere && !(keepSearch && searchBoxInUse())) $('kArtist').value = artist;
     renderTitle();
   }
   let lrc = (!isBgmNow && ktv.searchSong === song0 && ktv.searchLrc) ? ktv.searchLrc : null;
@@ -501,6 +513,7 @@ async function pickVersion(v, mode, opts){
     }
   }
   let src = '', diff = null;
+  ktv.lyFetchT = 0;   // 抓完了（有或沒有）：下面的 setLyrics 重畫時照實寫
   ktv.lyricsId = wl && wl.id != null ? wl.id : null; ktv.lyricsSynced = !!(wl && wl.synced); ktv.lyricsPending = null; ktv.pendingSyncOffset = null; ktv.pendingSyncOffsetVid = null; ktv.pendingSyncOffsetSeq = null;
   if (wl){ setLyrics(wl.lines.map(l=>l.text), wl.lines.map(l=>l.t), wl.lines.map(l=>l.words)); setLineMeta(wl); src = 'word'; diff = v.duration && wl.duration ? Math.abs(wl.duration - v.duration) : null; }
   else if (lrc && lrc.length){
@@ -549,7 +562,7 @@ async function pickVersion(v, mode, opts){
     autoSync(pas.v, pas.my, pas.song0, pas.artist, pas.mySeq);
   }
   if (isAlive() && !deferMelodyDownload()) autoMelody();   // 沒有標準音或是舊版：自動下載原唱聲音、在背景抓（不用等唱完）   // refresh the capture hint and the no-reference chip
-  if (!sget('sing-keyhint', false)){ sset('sing-keyhint', true); setTimeout(()=>toast('快捷鍵：空白鍵＝主按鈕、Esc＝結束／返回、← →＝上一句／下一句、L＝聽原唱、M＝聽我的', 9000), 7500); }
+  if (!noKeys() && !sget('sing-keyhint', false)){ sset('sing-keyhint', true); setTimeout(()=>toast('快捷鍵：空白鍵＝主按鈕、Esc＝結束／返回、← →＝上一句／下一句、L＝聽原唱、M＝聽我的', 9000), 7500); }
 }
 function currentTabView(){
   if (ui.other){
@@ -808,10 +821,12 @@ function setLyrics(lines, times, words){
   ktv.words = ktv.times && words && words.length===lines.length ? sanitizeWordTimings(words) : null;
   ktv.i = ktv.times ? -1 : (lines.length ? 0 : -1); ktv.sing = -1;
   ktv.lineRel = null; ktv.lineSil = null; ktv.syncInfo = null;   // 對時可信度：setLineMeta 再填
+  lyTrustSet(null);   // 頁面自己拿的整句歌詞（lrclib、沒逐字）＝不可信；小幫手的歌詞由 setLineMeta 換成 sync_ok
   ktv.lyLoop = {set: new Set(), locked: false, lastJump: 0, segIdx: 0};
   if (typeof ui !== 'undefined') ui.lmSingLoopOpen = false;
   resetStats(); buildList(); renderKtv(); renderSyncWarn(); placeLyView();
   if (typeof renderListenLyrics === 'function') renderListenLyrics();
+  syncLyFullUI();
 }
 // E2：小幫手 /api/lyrics 的對時可信度（A2）：每句 reliable（0＝時間可能不準）、silent（這個影片多半沒唱這句）、整首 sync.score
 function setLineMeta(wl){
@@ -820,9 +835,188 @@ function setLineMeta(wl){
   ktv.lineRel = L && ktv.times && known ? L.map(l => l && l.reliable === 0 ? 0 : 1) : null;
   ktv.lineSil = L && ktv.times ? L.map(l => !!(l && l.silent)) : null;
   ktv.syncInfo = wl && wl.sync && typeof wl.sync === 'object' ? wl.sync : null;
+  lyTrustSet(wl);
   resetStats(); buildList(); renderKtv(); renderSyncWarn(); placeLyView();
   if (typeof renderListenLyrics === 'function') renderListenLyrics();
+  syncLyFullUI();
 }
+// ===== 全部歌詞模式（歌詞時間不可信時）=====
+// 小幫手 /api/lyrics 回 sync_ok=false（有人回報這份歌詞對不上還沒處理、對時檔過期或不可信、只有整句時間、
+// 還沒對過時間而影片跟歌詞長度差 ≥3 秒…，原因在 sync_why）或頁面自己拿到的是沒逐字的整句歌詞：
+// 歌詞區不跟著時間跑（不逐字變色、不亮目前這句、不自動捲動），整首照樣亮度顯示、可以捲。
+// 「全部歌詞／跟唱」切換每首歌記住（sing-lyfull:<歌名>，sget 會加使用者前綴）。音高判斷完全不受影響（照樣用歌詞時間對標準音）。
+const LY_TRUST_LINE_ONLY = {ok: false, reason: 'line_only', why: ['只有整句的時間，還沒用原唱對過']};
+function lyTrustSet(wl){
+  const t = wl && typeof wl.sync_ok === 'boolean'
+    ? {ok: wl.sync_ok, reason: String(wl.sync_reason || ''), why: Array.isArray(wl.sync_why) ? wl.sync_why.map(String) : []}
+    : (ktv.times && !ktv.words ? LY_TRUST_LINE_ONLY : null);
+  ktv.lyTrust = t;
+  lyFullRecalc();
+  ktv.lyBarOn = lyFullTimed() && (!!(t && t.ok === false) || lyFullPref() === 'full');   // 這首要不要有那一行提示（換歌才變，切換時不跑位）
+}
+function lyFullKey(){ return 'sing-lyfull:' + norm(ktv.song || ''); }
+function lyFullPref(){ const p = ktv.song ? sget(lyFullKey(), null) : null; return p === 'full' || p === 'follow' ? p : null; }
+function lyFullTimed(){ return !!(ktv.times && !ktv.solo && ktv.lines && ktv.lines.length); }
+function lyFullRecalc(){
+  const p = lyFullPref();
+  ktv.lyFullOn = lyFullTimed() && (p === 'full' || (p !== 'follow' && !!(ktv.lyTrust && ktv.lyTrust.ok === false)));
+  return ktv.lyFullOn;
+}
+// 每一格都會問（逐字變色、換句、捲動）：只讀記住的結果，狀態改變時才 lyFullRecalc
+function lyFull(){ return !!ktv.lyFullOn && lyFullTimed(); }
+const _lyFullBars = {};
+function makeLyFullBar(id){
+  let b = $(id) || _lyFullBars[id];   // 聽歌模式重畫歌詞會清空容器：同一個元件拿回來用
+  if (b) return b;
+  b = el('div', 'lyFullBar'); b.id = id; b.hidden = true;
+  const tx = el('span', 'lfTxt');
+  const seg = el('div', 'lfSeg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', '歌詞顯示方式');
+  const mk = (m, txt, tip) => { const x = el('button', 'lfBtn', txt); x.type = 'button'; x.dataset.m = m; x.title = tip; x.setAttribute('aria-pressed', 'false'); x.onclick = e => { e.stopPropagation(); setLyFullPref(m); }; return x; };
+  seg.append(mk('full', '全部歌詞', '整首歌詞一次列出來，不跟著時間跑'), mk('follow', '跟唱', '照時間逐字變色、自動捲到現在這句'));
+  b.append(tx, seg);
+  _lyFullBars[id] = b;
+  return b;
+}
+// 左欄（電腦）／播放條下（手機）的提示列永遠緊貼在 #lyView 上面（#lyView 會被搬來搬去）
+// 手機全部歌詞模式：整首歌詞改用音高條下面的大框（#lyBigList），提示列跟著貼在大框上面
+function lyBigMob(){ const a = $('app'); return !!(a && a.classList.contains('lyBarMode') && window.matchMedia && window.matchMedia('(max-width:700px)').matches); }
+function placeLyFullBar(){
+  const b = makeLyFullBar('lyFullBar');
+  const big = $('lyBigList'), lv = $('lyView');
+  const anchor = lyBigMob() && big && big.parentNode ? big : lv;
+  if (!anchor || !anchor.parentNode) return;
+  if (b.parentNode !== anchor.parentNode || b.nextSibling !== anchor) anchor.parentNode.insertBefore(b, anchor);
+}
+// 12-18 想學唱歌的人（複評）：手機全部歌詞模式，音高條下面一塊空白、整首歌詞在播放條下面，要往下捲半個畫面才看得到。
+// 改成：大框直接接在音高條下面，高度補滿到畫面底（底部播放條上面）。只在換歌／換狀態／轉向時算，唱歌中不動
+function fitBigList(){
+  const v = $('lyBigList'); if (!v) return;
+  const on = lyBigMob() && !ui.other && (ui.state === 'ready' || ui.state === 'singing') && !v.closest('#lmSingHost');
+  if (!on){ if (v.style.getPropertyValue('--lyBigH')) v.style.removeProperty('--lyBigH'); return; }
+  const r = v.getBoundingClientRect(); if (!r.height) return;
+  // 以「音高條那張卡（含開始／結束鈕那排）捲到畫面最上面」為準：那時音高條＋整首歌詞剛好一個畫面，唱歌中不用上下捲
+  const stage = $('stripRow'), sr = stage && !stage.hidden ? stage.getBoundingClientRect() : null;
+  let top;
+  if (sr && sr.height && sr.top < r.top) top = r.top - sr.top;
+  else {
+    top = r.top + (window.scrollY || 0);   // 沒有音高條卡：用捲到最上面時大框的上緣
+    for (let p = v.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) top += p.scrollTop || 0;
+  }
+  let bottom = window.innerHeight;
+  const dock = $('miniDock');
+  if (dock && !dock.hidden && dock.offsetParent !== null && getComputedStyle(dock).position === 'fixed'){
+    const dr = dock.getBoundingClientRect(); if (dr.height && dr.top > window.innerHeight / 2) bottom = Math.min(bottom, dr.top);
+  }
+  const h = Math.max(160, Math.round(bottom - top - 8));
+  const old = parseFloat(v.style.getPropertyValue('--lyBigH')) || 0;
+  if (Math.abs(old - h) >= 2) v.style.setProperty('--lyBigH', h + 'px');
+}
+function renderLyFullBars(){
+  const on = !!ktv.lyBarOn && lyFullTimed(), full = lyFull(), tr = ktv.lyTrust;
+  const txt = full ? (tr && tr.ok === false ? '歌詞時間不準，先顯示全部' : '已改成顯示全部歌詞') : '歌詞時間可能不準，僅供參考';
+  const tip = (tr && tr.why && tr.why.length ? tr.why.join('；') : txt);
+  for (const id of ['lyFullBar', 'lmFullBar']){
+    const b = $(id); if (!b) continue;
+    if (b.hidden !== !on) b.hidden = !on;
+    if (!on) continue;
+    const t = b.querySelector('.lfTxt'); if (t){ if (t.textContent !== txt) t.textContent = txt; t.title = tip; }
+    for (const x of b.querySelectorAll('.lfBtn')){
+      const isOn = (x.dataset.m === 'full') === full;
+      x.classList.toggle('on', isOn); x.setAttribute('aria-pressed', String(isOn));
+    }
+  }
+}
+// 只換外觀狀態（setLyrics／setLineMeta 已經重畫過清單）
+function syncLyFullUI(){
+  const full = lyFull(), bar = !!ktv.lyBarOn && lyFullTimed();
+  const lv = $('lyView'); if (lv) lv.classList.toggle('lyFull', full);
+  const app = $('app'); if (app){ app.classList.toggle('lyFullMode', full); app.classList.toggle('lyBarMode', bar); }
+  const lb = $('listenLyrics'); if (lb) lb.classList.toggle('lmFull', full);
+  placeLyFullBar(); renderLyFullBars();
+  const bl = $('lyBigList'); if (bl){ if (bar && !bl.childElementCount) buildBigList(); else if (!bar && bl.childElementCount) buildBigList(); else markBigList(true); }
+  requestAnimationFrame(fitBigList);
+}
+// ===== 練唱時音高條下面的「整首歌詞」大框（只有歌詞時間不可信、出現「全部歌詞／跟唱」那一行的歌才有）=====
+// 12-18 想學唱歌的人：全部歌詞模式練唱時，中間大框空白、整首擠在左下小框（只看得到兩句）、聽歌模式的練唱分頁完全沒有歌詞。
+// 改成：這種歌在音高條下面固定一塊可捲動的整首歌詞（有沒有這塊、多大，換歌時就決定；「全部歌詞／跟唱」切換只換亮法，不跑版）。
+//  全部歌詞：整首一樣亮、不逐字變色，只把「大約唱到這裡」那句稍微提亮（時間不準，只是大概）；跟唱：亮目前這句。
+//  兩種都會輕輕捲到那句附近；自己捲過或點過，4 秒內不搶。點一句＝從那句開始唱（跟左邊歌詞清單一樣）。
+let bigListHold = 0;
+function buildBigList(){
+  const v = $('lyBigList'); if (!v) return;
+  v.textContent = ''; v.dataset.cur = '-1';
+  if (!(ktv.lyBarOn && lyFullTimed())) return;
+  const rmOn = typeof romajiActive === 'function' && romajiActive();
+  const rmSub = rmOn && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
+  ktv.lines.forEach((t, k) => {
+    const orig = String(t || ''), rm = rmOn && typeof romajiLineText === 'function' ? romajiLineText(k) : '';
+    const swap = !!(rm && rm !== orig);
+    const d = el('button', 'lbRow' + (lineSilent(k) ? ' silent' : ''));
+    d.type = 'button'; d.dataset.k = String(k); d.title = '從這句開始唱';
+    d.appendChild(el('span', 'lbTxt', swap && !rmSub ? rm : orig));
+    if (swap) d.appendChild(el('span', 'lbSub', rmSub ? rm : orig));
+    d.onclick = () => { bigListHold = performance.now() + 4000; onLineClick(k); };
+    v.appendChild(d);
+  });
+  if (!v._holdBound){
+    v._holdBound = true;
+    const hold = () => { bigListHold = performance.now() + 4000; };
+    v.addEventListener('wheel', hold, {passive: true}); v.addEventListener('touchstart', hold, {passive: true});
+    v.addEventListener('pointerdown', e => { if (e.target === v) hold(); });   // 拖捲軸
+  }
+  markBigList(true);
+}
+function markBigList(force){
+  const v = $('lyBigList'); if (!v || !v.firstChild) return;
+  const k = ktv.i, prev = +(v.dataset.cur || -1);
+  if (k === prev && !force) return;
+  const full = lyFull();
+  if (prev >= 0 && v.children[prev]) v.children[prev].classList.remove('cur', 'near');
+  const row = k >= 0 ? v.children[k] : null;
+  if (row) row.classList.add(full ? 'near' : 'cur');
+  v.dataset.cur = String(k);
+  if (!row || performance.now() < bigListHold || !v.clientHeight) return;
+  const top = row.offsetTop, h = v.clientHeight, st0 = v.scrollTop;
+  if (top < st0 + h * 0.12 || top + row.offsetHeight > st0 + h * 0.82) v.scrollTo({top: Math.max(0, top - h * 0.3), behavior: force ? 'auto' : 'smooth'});
+}
+// 切換或狀態改變：重畫所有會跟著時間跑的歌詞面
+function applyLyFull(){
+  lyFullRecalc();
+  syncLyFullUI();
+  renderSyncWarn();
+  markList(true);
+  if (!lyFull()){ listHold = 0; scrollListTo(ktv.i); }
+  if (typeof renderListenLyrics === 'function') renderListenLyrics();
+  if (typeof _miniLastLySig !== 'undefined') _miniLastLySig = '';
+  if (typeof syncMiniDockLyric === 'function') syncMiniDockLyric();
+  if (typeof pipSig !== 'undefined') pipSig = '';
+  if (typeof syncPipLyrics === 'function') syncPipLyrics();
+  if (typeof dlOpen !== 'undefined' && dlOpen && typeof syncDesktopLyrics === 'function') syncDesktopLyrics(true);
+  if (typeof syncSingLoopPopCur === 'function') syncSingLoopPopCur(false);
+}
+function setLyFullPref(m){
+  if (!ktv.song || (m !== 'full' && m !== 'follow')) return;
+  sset(lyFullKey(), m);
+  applyLyFull();
+}
+// 使用者剛送出「歌詞」類的回報不準：這首立刻改成顯示全部歌詞（小幫手之後的回應也會帶 reported，直到回報處理完）
+function lyFullOnReport(){
+  if (!lyFullTimed()) return;
+  ktv.lyTrust = {ok: false, reason: 'reported', why: ['你剛回報這首歌詞時間對不上']};
+  if (ktv.song && lyFullPref() === 'follow') sset(lyFullKey(), null);
+  ktv.lyBarOn = true;
+  applyLyFull();
+}
+// #lyView 被 placeLyView 搬到手機播放條下或搬回左欄時，提示列跟著過去
+_onReady(() => {
+  let fitT = 0;
+  const refit = () => { clearTimeout(fitT); fitT = setTimeout(() => { placeLyFullBar(); fitBigList(); }, 120); };
+  window.addEventListener('resize', refit, {passive: true});
+  window.addEventListener('orientationchange', refit, {passive: true});
+  if (typeof MutationObserver !== 'function') return;
+  const mo = new MutationObserver(() => { if (_lyFullBars.lyFullBar || ktv.lyBarOn) placeLyFullBar(); });
+  for (const id of ['lyDrawer', 'mobLySlot']){ const n = $(id); if (n) mo.observe(n, {childList: true}); }
+});
 const lineSilent = k => !!(ktv.lineSil && ktv.lineSil[k]);
 const lineUnsure = k => !!(ktv.lineRel && ktv.lineRel[k] === 0 && !lineSilent(k));
 const UNSURE_TXT = '這句歌詞時間可能不準';   // 只當清單的滑鼠提示；畫面上整首只留 #syncWarn 一個小提示
@@ -835,7 +1029,9 @@ function renderSyncWarn(){
   const vid = ktv.videoId || '', live = !!vid && ui.syncHintVid === vid;
   const adjusted = !!vid && sget(ktv.offKey || ('sing-off:' + vid), null) != null;
   const autoShow = ((sc != null && sc < 0.8) || nUn > 0) && !sget('sing-syncwarn-off', false) && !adjusted;
-  const show = !!ktv.times && !ktv.solo && !!vid && (live || autoShow);
+  // 歌詞時間不可信（有「全部歌詞／跟唱」那一行）：不再自動跳出 ±0.5 秒微調（版本對不上調秒數救不了，兩種說法也會打架）；
+  // 全部歌詞模式連「調對時」打開的也不顯示（歌詞本來就不跟時間跑）
+  const show = !!ktv.times && !ktv.solo && !!vid && (live ? !lyFull() : (autoShow && !ktv.lyBarOn));
   e.hidden = !show; e.textContent = '';
   if (!show) return;
   const off = ktv.offset ? '歌詞' + (ktv.offset > 0 ? '晚' : '早') + ' ' + Math.abs(ktv.offset).toFixed(1) + 's' : '目前 0.0s';
@@ -864,7 +1060,9 @@ function lineHasNotes(k){ return !!(ktv.melody && !ktv.solo && k >= 0 && ktv.mel
 // wt: this take is measured word by word (word timing and the song's clock); otherwise slides/falls are counted per line
 function newStat(k){ return {n:0, ok:0, heard:0, onN:0, onBad:0, offN:0, offBad:0, firstOn:null, lastOff:null, ref: refLine(k) || lineHasNotes(k),
   wt: !!(ktv.times && !ktv.solo && ktv.words && ktv.words[k] && ktv.words[k].length)}; }
-function resetStats(){ ktv.stats = ktv.lines.map((_, k) => newStat(k)); ktv.wstats = []; }
+// 換歌後歌詞還在抓（最多等 20 秒；被別的換歌蓋掉也不會一直寫「載入中」）
+function lyLoadingNow(){ return !!(ktv.lyFetchT && performance.now() - ktv.lyFetchT < 20000); }
+function resetStats(){ ktv.stats = ktv.lines.map((_, k) => newStat(k)); ktv.wstats = []; ktv.lfr = []; ktv.lfrAt = []; ktv.lfrCalc = []; }
 
 // ---- YouTube player ----
 function ytApi(){
@@ -938,7 +1136,7 @@ function kickAutoPlay(vid, attempt){
       ktv.resumePos = null;
       try { if (ktv.player && ktv.ready && rt > 1) ktv.player.seekTo(rt, true); } catch(e){}
       showPlayMusicBtn();
-      toast('已回到 ' + mmss(rt) + '，按空白鍵或點播放續播', 2800, 'now');
+      toast('已回到 ' + mmss(rt) + (noKeys() ? '，點播放續播' : '，按空白鍵或點播放續播'), 2800, 'now');
     }
     return;
   }
@@ -1161,7 +1359,16 @@ function pickFallbackYt(results, badIds, curId, targetDur, mode, targetSong){
     return da - db;
   })[0];
 }
+// 手機看這次：影片放不出來時，影片區縮成一行小字＋「換版本」，老師建議才不會被擠到兩個畫面以下（12-18 想學唱歌的人）
+function reviewYtErr(vid){
+  const rail = $('rail'), b = $('ytAltBox'); if (!rail || !b || !narrow()) return;
+  b.textContent = '';
+  b.appendChild(el('span', 'small', '這個版本不能在這裡播放'));
+  b.appendChild(btn('換版本', e => { e.stopPropagation(); openVersionList(); }));
+  b.hidden = false; rail.classList.add('ytErrCol');
+}
 function hideYtAltBox(){
+  const rc = $('rail'); if (rc) rc.classList.remove('ytErrCol');
   const b = $('ytAltBox');
   if (b){ b.hidden = true; b.textContent = ''; }
   const t = $('toast');
@@ -1228,7 +1435,8 @@ async function _tryRescueYtWithLocalStems(curId, seq){
 }
 async function handleYtEmbedError(code){
   const curId = ktv.videoId;
-  if (curId) ktv.badYtIds.add(curId);
+  if (curId){ ktv.badYtIds.add(curId); ktv.ytErrVid = curId; }   // 記住哪支影片壞了：看這次畫面開好時（setState review）也能照這個縮起來，不靠錯誤事件剛好在那一刻到
+  const inReview = () => ui.state === 'review' || !!ktv.viewing || !!ui.openingPast;
   if (ktv.rec || ktv.beginning){
     if (typeof mixStemsPlayable === 'function' && mixStemsPlayable()) return;
     showYtAltBox(curId);
@@ -1241,6 +1449,7 @@ async function handleYtEmbedError(code){
   const seq = ktv.ytAutoSeq;
   // 最高優先：若本機已有這首歌的分離音軌（原唱／伴奏），直接無縫切本機音軌播放，絕不把歌單原曲換成 YouTube 隨機別首歌！
   if (embedBlocked && curId && await _tryRescueYtWithLocalStems(curId, seq)){
+    if (inReview()) reviewYtErr(curId);   // 本機音軌接手播了，但 YouTube 自己的「無法播放這部影片」框還在：手機看這次要縮成一行
     return;
   }
   if (seq !== ktv.ytAutoSeq || curId !== ktv.videoId) return;
@@ -1279,7 +1488,10 @@ async function handleYtEmbedError(code){
     }
   }
   // 正在看歷史回顧頁時（使用者在聽自己的錄音與卡片）靜默略過背景影片嵌入錯誤，避免紅框蓋住「回報不準」
-  if (ui.state === 'review' || ktv.viewing || ui.openingPast) return;
+  if (ui.state === 'review' || ktv.viewing || ui.openingPast){
+    reviewYtErr(curId);   // 本機音軌能播也一樣縮：YouTube 的紅框還在 iframe 裡
+    return;
+  }
   // 若本機分離音軌（原唱／伴奏）已就緒，直接由本機音軌播放，不彈嚇人的 YouTube 150 紅框
   if (typeof mixStemsPlayable === 'function' && mixStemsPlayable()) return;
   showYtAltBox(curId);
@@ -1635,6 +1847,7 @@ function buildList(){
   });
   markList();
   renderLyLoopUI();
+  buildBigList();   // 換歌／歌詞換版本：音高條下的整首歌詞一起換（沒有「全部歌詞／跟唱」那一行的歌會清空）
   if (typeof onLyricsLoadedRomaji === 'function') onLyricsLoadedRomaji();
 }
 // ---- 歌詞區間選取與固定重複練（支援單點不連續多選 ＋ 按住拖曳連續選）----
@@ -1791,6 +2004,7 @@ function markList(forceRebuild){
   const rmOn = typeof romajiActive === 'function' && romajiActive();
   const rmSub = typeof romajiIsSubMode === 'function' && romajiIsSubMode();
   const rmMain = rmOn && !rmSub;
+  const full = lyFull();   // 全部歌詞模式：不亮目前這句、不拆字掃色（整首同樣亮度）
   // 還原前一句的逐字 span，確保整份歌詞清單永遠只有當前 1 句拆字（零額外 DOM 負擔）
   const prevIdx = ktv.lyListIdx;
   if (prevIdx != null && prevIdx >= 0 && (prevIdx !== ktv.i || forceRebuild) && rows[prevIdx]){
@@ -1803,10 +2017,11 @@ function markList(forceRebuild){
     ktv.lyListSpans = null;
   }
   rows.forEach((d,k)=>{
-    const isCur = k === ktv.i;
+    const isCur = !full && k === ktv.i;
     d.classList.toggle('cur', isCur);
     const s = lineScore(k);
-    d.firstChild.className = 'dot' + (s ? ' '+s : (map[k]==='learned' ? ' good' : ''));
+    const dotCls = 'dot' + (s ? ' '+s : (map[k]==='learned' ? ' good' : ''));
+    if (d.firstChild.className !== dotCls) d.firstChild.className = dotCls;   // 沒變就不寫（跟 syncLyDot 一樣；每換一句少 50 次屬性改寫）
     if (isCur && (k !== prevIdx || forceRebuild)){
       const txtEl = d.children[1];
       if (txtEl && ktv.words && ktv.words[k] && ktv.words[k].length){
@@ -1829,7 +2044,7 @@ function markList(forceRebuild){
 }
 function lineScore(k){
   const s = ktv.stats[k]; if (!s || s.heard < 30) return '';
-  const d = diagnoseLine(k); return d.type==='good' ? 'good' : d.type==='line' ? 'bad' : (d.type==='quiet' || d.type==='uncertain') ? '' : 'warn';
+  return diagSev(diagnoseLine(k, true));   // 唱這句的途中：對時間最多每 0.5 秒重算一次
 }
 function syncLyDot(k){
   const v = $('lyView'); if (!v || k < 0) return;
@@ -1840,7 +2055,7 @@ function syncLyDot(k){
   if (row.firstChild.className !== cls) row.firstChild.className = cls;
 }
 function scrollListTo(k){
-  if (performance.now() < listHold) return;
+  if (performance.now() < listHold || lyFull()) return;   // 全部歌詞模式不自動捲（讓人自己看整首）
   const v = $('lyView'), c = v.children[k]; if (!c) return;
   const top = c.offsetTop, bot = top + c.offsetHeight, vt = v.scrollTop, vb = vt + v.clientHeight;
   if (top < vt || bot > vb - c.offsetHeight) v.scrollTo({top: Math.max(0, top - v.clientHeight/3), behavior:'smooth'});
@@ -1892,12 +2107,12 @@ function renderKtv(){
     if (rmOn && romajiLineText(i) !== L[i]){
       cur.appendChild(el('span', 'kCurOrigSub', rmSub ? romajiLineText(i) : L[i]));
     }
-  } else if (!L.length) cur.textContent = ktv.song ? '找不到歌詞' : '';
+  } else if (!L.length) cur.textContent = ktv.song ? (lyLoadingNow() ? '歌詞載入中…' : '找不到歌詞') : '';
   const nk = ktv.i < 0 && ktv.times && !ktv.solo ? 0 : (i >= 0 ? i + 1 : 0);   // 還沒開始：大字歌詞不畫（在音高條底部），「下一句」就是第一句
   $('kNext').textContent = lineDisp(nk); $('kNextRow').classList.toggle('none', !L[nk]);
   $('kNextRel').hidden = !(L[nk] && lineSilent(nk)); $('kNextRel').textContent = '（影片沒唱這句）';   // 時間不準不再每句標（整首只留 #syncWarn）
   $('kBarWrap').hidden = !(ktv.times && !ktv.words && i>=0);
-  markList(); scrollListTo(ktv.i);
+  markList(); scrollListTo(ktv.i); markBigList();
   if (typeof syncCurRomaji === 'function') syncCurRomaji(i);
   if (typeof syncPipLyrics === 'function') syncPipLyrics();
   if (typeof syncListenLyricsCur === 'function') syncListenLyricsCur();
@@ -2129,7 +2344,7 @@ function lyShowAt(lt, nowMs){
 // 沒有逐字時間的句子：整句從句首到 lineEnd(k) 線性掃過（wi 不論多少都回傳整句進度）。
 function lyWordFrac(k, wi, lt){
   const T = ktv.times;
-  if (!T || k == null || k < 0 || k >= T.length || lt == null || !isFinite(lt)) return 0;
+  if (!T || k == null || k < 0 || k >= T.length || lt == null || !isFinite(lt) || lyFull()) return 0;   // 全部歌詞模式：所有歌詞面都不掃色
   const ws = ktv.words && ktv.words[k];
   if (ws && ws.length){
     const w = ws[wi]; if (!w) return 0;
@@ -2155,7 +2370,7 @@ function lySingEnd(k){
 }
 function lyLineFrac(k, lt){
   const T = ktv.times;
-  if (!T || k == null || k < 0 || k >= T.length || lt == null || !isFinite(lt)) return 0;
+  if (!T || k == null || k < 0 || k >= T.length || lt == null || !isFinite(lt) || lyFull()) return 0;
   const s0 = T[k], e = lySingEnd(k);
   if (lt <= s0) return 0;
   return e > s0 ? Math.min(1, (lt - s0) / (e - s0)) : 1;
@@ -2182,7 +2397,7 @@ function lyCurLine(lt){
 function lyLinePct(k, lt){ return lyLineFrac(k, lt) * 100; }
 // 左欄歌詞清單當前句：有逐字時間就逐字填色（.lyw），只有逐句時間就整句掃色（.lySweep --lp）
 function lyListFill(show, ltLy){
-  if (document.hidden || show < 0 || !ktv.times || ltLy == null) return;
+  if (document.hidden || show < 0 || !ktv.times || ltLy == null || lyFull()) return;
   const ws = ktv.words && ktv.words[show], lsps = ktv.lyListSpans;
   if (lsps && ws){
     ws.forEach((w, k) => {
@@ -2219,6 +2434,13 @@ function lyPauseTick(m, now){
 // judging while singing
 // =====================================================================
 function wstat(k, w){ if (!ktv.wstats[k]) ktv.wstats[k] = []; return ktv.wstats[k][w] || (ktv.wstats[k][w] = {n:0, ok:0, h:0, err:0, slide:0, fall:0, conf:false}); }
+// 每句記下有聲的每一格（歌詞秒、你唱的音、這格是「開口滑上來」不判斷＝1）：這句唱完先小範圍對時間再判音準（見 ALIGN）
+function lfrPush(fr, midi, slide){
+  if (!fr || fr.k < 0 || fr.flt == null || midi == null || !isFinite(midi)) return;
+  const L = ktv.lfr || (ktv.lfr = []);
+  (L[fr.k] || (L[fr.k] = [])).push([fr.flt, midi, slide ? 1 : 0]);
+  (ktv.lfrAt || (ktv.lfrAt = []))[fr.k] = performance.now();
+}
 // 沒按錄音（ready 待機跟唱）只要開了麥克風且音樂在播也即時評分、即時點亮左邊歌詞圓點（按「開始練唱」錄音時 beginTake 會自動 resetStats 不會互混）
 function scoring(){ return (ui.state === 'singing' && !ktv.paused) || (ui.state === 'ready' && !ui.other && st.started && ktv.playing && !ktv.paused && !ktv.seeking) || (ui.state === 'drill' && ktv.drill && ktv.drill.phase !== 'listen' && !ktv.drill.paused && !ktv.drill.onset); }
 // ===== 即時提示防閃（CUE-BEGIN：純函式，測試會抽出來）=====
@@ -2231,21 +2453,27 @@ function cueMedian(buf, now, m){
   if (!v.length || v.length * 2 < buf.length) return null;   // 一半以上的格沒聲：不判斷
   v.sort((x, y) => x - y); const h = v.length >> 1; return v.length % 2 ? v[h] : (v[h-1] + v[h]) / 2;
 }
-// s＝{shown, shownAt, cand, candSince, silentSince}；key＝要顯示的提示（null＝沒聲音）；回傳現在該顯示的 key
+// s＝{shown, shownAt, cand, candDur, lastT, silentSince}；key＝「提示字\u0001顏色」（null＝沒聲音或這裡不判斷）；回傳現在該顯示的 key
+// 12-18 想學唱歌的人：整整 40 秒穩穩偏低，「偏低・往上」只跳 1～2 次。兩個原因一起修：
+// (1) 同一句提示只是顏色在黃／紅之間換（低 60 和低 80 音分）以前被當成換提示、重新計時 → 現在只比提示字，顏色跟著換、不重新計時；
+// (2) 每個音的收尾、虛線框、換字的空檔（不判斷）以前會把計時歸零，一個音只判得到 0.2～0.3 秒永遠湊不滿 0.4 秒
+//     → 現在「連續成立」只算有判斷的時間，中間不判斷的空檔不到 0.5 秒（沒聲音清掉提示的同一條線）不打斷。
+const cueTxt = k => k == null ? null : String(k).split('\u0001')[0];
 function cueStep(s, now, key, bad){
+  const dt = s.lastT ? Math.min(100, Math.max(0, now - s.lastT)) : 0; s.lastT = now;
   if (key == null){
-    if (!s.silentSince) s.silentSince = now; s.cand = null;
-    if (s.shown != null && now - s.silentSince >= CUE.clear){ s.shown = null; s.shownAt = now; }
+    if (!s.silentSince) s.silentSince = now;
+    if (now - s.silentSince >= CUE.clear){ s.cand = null; s.candDur = 0; if (s.shown != null){ s.shown = null; s.shownAt = now; } }
     return s.shown;
   }
   s.silentSince = 0;
-  if (key === s.shown){ s.cand = null; return s.shown; }
-  if (key !== s.cand){ s.cand = key; s.candSince = now; }
-  if (now - s.candSince >= (bad ? CUE.badHold : CUE.okHold) && (s.shown == null || now - s.shownAt >= CUE.minShow)){ s.shown = key; s.shownAt = now; s.cand = null; }
+  if (cueTxt(key) === cueTxt(s.shown)){ s.shown = key; s.cand = null; s.candDur = 0; return s.shown; }   // 同一句提示：只跟著換顏色
+  if (cueTxt(key) !== cueTxt(s.cand)){ s.cand = key; s.candDur = 0; } else { s.cand = key; s.candDur += dt; }
+  if (s.candDur >= (bad ? CUE.badHold : CUE.okHold) && (s.shown == null || now - s.shownAt >= CUE.minShow)){ s.shown = key; s.shownAt = now; s.cand = null; s.candDur = 0; }
   return s.shown;
 }
 // ===== CUE-END =====
-function cueNew(){ return {shown: null, shownAt: 0, cand: null, candSince: 0, silentSince: 0}; }
+function cueNew(){ return {shown: null, shownAt: 0, cand: null, candDur: 0, lastT: 0, silentSince: 0}; }
 ui.cue = cueNew(); ui.cueBuf = [];
 // 這一格（或平滑後的音高）該怎麼判：回傳 {judged, cls, err, shown, fold, txt, tc, tgtTxt, tgt}
 function ktvJudge(midi, now, fr){
@@ -2339,7 +2567,7 @@ function ktvFrame(midi, now, fr){
   else if (!fold){ if (ui.octSign !== 0){ ui.octSign = 0; ui.octSince = now; } if (now - ui.octSince > 1200) $('octChip').hidden = true; }
   ktv.pts.push({t:now, lt: flt, m:shown, fold: fold || 0, cls: listen ? 'neutral' : V.cls, tgt: judged && tgt ? tgt.midi + ktv.melShift : null}); trimPts(now);
   if (ui.state === 'singing' && flt != null) (ktv.takePts || (ktv.takePts = [])).push({lt: flt, m: shown, cls: judged || cls === 'tail' || cls === 'slide' ? cls : 'neutral'});
-  if (scoring()) ktvScore(fr, judged, cls === 'good', err, !!(tgt && tgt.conf === 'high'));
+  if (scoring()){ lfrPush(fr, midi, cls === 'slide'); ktvScore(fr, judged, cls === 'good', err, !!(tgt && tgt.conf === 'high')); }
 }
 function trimPts(now){ while (ktv.pts.length && now - ktv.pts[0].t > 12000) ktv.pts.shift(); }
 function ktvScore(fr, judged, ok, err, confWord){
@@ -2351,6 +2579,8 @@ function ktvScore(fr, judged, ok, err, confWord){
     return;
   }
   s.n++; if (ok) s.ok++;
+  // 整句偏多少的分布（每 25 音分一格、−300～+300）：唱完分得出「整句穩穩偏低」還是「音在晃」（只記有把握的音）
+  if (confWord && isFinite(err)){ const eh = s.eh || (s.eh = new Array(25).fill(0)); eh[Math.max(0, Math.min(24, Math.round(err / 25) + 12))]++; }
   if (fr.w >= 0){ const w = wstat(k, fr.w); w.n++; if (ok) w.ok++; w.err += err; if (confWord) w.conf = true; }
   if (s.heard === 30 || (s.heard > 30 && s.heard % 12 === 0)) syncLyDot(k);
   if (ktv.drill && ktv.drill.phase !== 'listen') ktv.drill.cur.push({lt: fr.flt, ok});
@@ -2380,19 +2610,196 @@ const COPY = {
   line:   {short:'音在晃', text:()=>'這一句大部分的音都還沒站穩，通常是旋律還不夠熟。', fix:'先不要唱歌詞：聽一次 → 用「啦」跟著哼一次 → 再唱歌詞。慢慢來，這一步最值得花時間。'},
   slide:  {short:'開口滑上來', text:X=>(X ? '「'+X+'」' : '這一句的開頭')+'是從下面滑上去的，不是一開口就在音上。', fix:'開口前先在心裡把這個音哼出來，嘴巴一張開就要在那個音上。先用「嗯」哼這個字一次，再唱歌詞。'},
   fall:   {short:'句尾掉了', text:X=>(X ? '「'+X+'」' : '最後一個字')+'唱到最後，音往下掉了。', fix:'唱到最後一刻都維持一樣高。要停的時候直接吸氣把聲音收掉，不要讓聲音慢慢洩掉。'},
-  low:    {short:X=>'『'+X+'』偏低', text:(X,size)=>'「'+X+'」唱得'+size+'偏低。', fix:'先按「聽原唱」只注意這個字，跟著哼一次。再唱的時候先在心裡聽到那個音再出聲；下巴放鬆、不要壓喉嚨。'},
-  high:   {short:X=>'『'+X+'』偏高', text:(X,size)=>'「'+X+'」唱得'+size+'偏高。', fix:'這個字不用用力推。肩膀和下巴放鬆，把聲音「放」在音上，不是往上頂。先小聲唱一次。'},
+  // X 空白＝整句一起偏（線的高低走向對了，只是整句往下／往上移）：不是旋律不熟。size＝「一點點／有點／明顯」，明顯時後面帶「（約 3/4 個半音）」
+  low:    {short:X=>X ? '『'+X+'』偏低' : '整句偏低', text:(X,size,amt)=>X ? '「'+X+'」唱得'+size+'偏低'+amt+'。' : '這一句旋律的高低走對了，只是整句都'+size+'偏低'+amt+'，'+(size === '明顯' ? '整句往上提，把音想高一點。' : '整句往上提一點。'),
+           fix:X=>X ? '先按「聽原唱」只注意這個字，跟著哼一次。再唱的時候先在心裡聽到那個音再出聲；下巴放鬆、不要壓喉嚨。' : '先按「聽原唱」跟著哼這一句，第一個字就對準原唱的高度，再整句往上提一點唱；下巴放鬆、不要壓喉嚨。'},
+  high:   {short:X=>X ? '『'+X+'』偏高' : '整句偏高', text:(X,size,amt)=>X ? '「'+X+'」唱得'+size+'偏高'+amt+'。' : '這一句旋律的高低走對了，只是整句都'+size+'偏高'+amt+'，'+(size === '明顯' ? '整句往下放，把音想低一點。' : '整句往下放一點。'),
+           fix:X=>X ? '這個字不用用力推。肩膀和下巴放鬆，把聲音「放」在音上，不是往上頂。先小聲唱一次。' : '整句不用往上推。音量收小一點、肩膀和下巴放鬆，把聲音「放」在音上。先小聲唱一次。'},
   shaky:  {short:'音在晃', text:X=>(X ? '「'+X+'」這個字' : '這一句有一個地方')+'的音在晃，還沒站穩。', fix:'把這個字單獨拉長唱 3 秒，看著線變平再放掉。'},
   almost: {short:'再穩一點', text:()=>'這一句差一點就穩了，有幾個地方還在飄。', fix:'先聽原唱這一句，再用「嗯～」跟著哼一次，哼穩了再唱歌詞。'},
+  // 音都對、只是整句比原唱慢／快（ALIGN 挪過時間才對上）：單獨一種結果，不算音不準
+  late:   {short:'慢了一點', text:(X,size)=>'這一句的音都唱對了，只是每個字都比原唱慢了約 '+size+' 秒。', fix:'原唱一開口你就開口：前一句唱完就先吸好氣，看著歌詞變色的那一刻出聲。'},
+  early:  {short:'搶快了一點', text:(X,size)=>'這一句的音都唱對了，只是每個字都比原唱早了約 '+size+' 秒。', fix:'先聽原唱這一句，等歌詞變色再出聲，不用急著唱。'},
   good:   {short:'✓ 穩', text:()=>'這一句很穩，開口和收尾都乾淨。記住剛剛唱的感覺。', fix:''}
 };
-function diag(type, w, k, size){
-  const c = COPY[type], X = w != null ? wordOf(k, w) : '';
-  return {type, w, short: typeof c.short === 'function' ? c.short(X) : c.short, text: c.text(X, size), fix: c.fix};
+// 偏多少的說法（音分；100＝1 個半音）：低 85 音分快一個半音了，不能說「一點點」（12-18 想學唱歌的人複評）
+// <45 一點點、45～70 有點、≥70 明顯（明顯的另外寫大約幾個半音，讓人知道要把音想高多少）
+function offSize(c){ const a = Math.abs(c); return a >= 70 ? '明顯' : a >= 45 ? '有點' : '一點點'; }
+function offAmt(c){
+  const a = Math.abs(c); if (!(a >= 70)) return '';
+  const q = Math.round(a / 25) / 4;
+  // 1.5 要寫「1.5 個半音」：以前寫「1 個半」再接「半音」變成「1 個半半音」（12-18 評審）
+  return '（約 ' + (q === 0.75 ? '3/4 個' : q === 1 ? '1 個' : q === 1.25 ? '1 又 1/4 個' : (Math.round(q * 2) / 2) + ' 個') + '半音）';
 }
-function diagnoseLine(k){
-  const s = ktv.stats[k], ws = ktv.wstats[k] || [];
+function diag(type, w, k, size, off){
+  const c = COPY[type], X = w != null ? wordOf(k, w) : '';
+  const amt = (type === 'low' || type === 'high') && size === '明顯' && off && isFinite(off.c) ? offAmt(off.c) : '';
+  return {type, w, short: typeof c.short === 'function' ? c.short(X) : c.short, text: c.text(X, size, amt), fix: typeof c.fix === 'function' ? c.fix(X) : c.fix,
+    mag: size || null, whole: !!(off && off.whole !== false), cents: off ? Math.round(off.c) : null};
+}
+// 這一句的燈號（左邊歌詞圓點、上一句旁的結論共用）：整句明顯偏高／偏低跟「音在晃」一樣是紅燈
+function diagSev(d){
+  if (!d || d.type === 'quiet' || d.type === 'uncertain') return '';
+  return d.type === 'good' ? 'good' : (d.type === 'line' || (d.whole && d.mag === '明顯')) ? 'bad' : 'warn';
+}
+// ===== OFFSET-BEGIN：整句穩穩偏高／偏低（純函式，測試會抽出來）=====
+// 大部分有把握的音都在同一邊、而且彼此差不多（中間一半的音擠在一個半音內）＝線的形狀對了、只是整句移了，不是旋律不熟。
+// eh＝每 25 音分一格的直方圖（−300～+300，第 12 格＝0）；舊紀錄沒有 eh 時用每個字的平均 words＝[[平均音分, 格數], ...]（至少 2 個字）。
+// tol＝綠色帶（音分）。回傳 {c: 中位數（負＝低）, iqr: 中間一半的寬度, same: 在同一邊的比例} 或 null
+// 12-18 複評：原唱有滑音／快音的句子，穩穩低 85 音分的人同一邊只有 74%（差 1% 就掉到「音在晃」）→ 同一邊 ≥65% 就算
+// （真的亂跑的音，同一邊只有一半左右、中間一半也擠不進一個半音，照樣交給「音在晃」）
+const OFFSET = {minN: 30, spread: 100, same: 0.65};
+function steadyOffset(eh, words, tol){
+  const pts = [], useEh = Array.isArray(eh) && eh.length === 25;
+  if (useEh) eh.forEach((c, i) => { if (c > 0) pts.push([(i - 12) * 25, c]); });
+  else if (Array.isArray(words)) for (const w of words) if (w && isFinite(w[0]) && w[1] > 0) pts.push([+w[0], +w[1]]);
+  let tot = 0; for (const p of pts) tot += p[1];
+  if (tot < OFFSET.minN || (!useEh && pts.length < 2)) return null;
+  pts.sort((a, b) => a[0] - b[0]);
+  const q = f => { let acc = 0; for (const p of pts){ acc += p[1]; if (acc >= f * tot) return p[0]; } return pts[pts.length - 1][0]; };
+  const c = q(0.5), iqr = q(0.75) - q(0.25);
+  if (!(Math.abs(c) >= (tol || 50)) || iqr > OFFSET.spread) return null;
+  let same = 0; for (const p of pts) if (p[0] !== 0 && Math.sign(p[0]) === Math.sign(c)) same += p[1];
+  same /= tot;
+  return same >= OFFSET.same ? {c, iqr, same} : null;
+}
+// 不是「整句穩穩偏」（音散得開）、但綠色帶外的音大部分在同一邊：回傳 'low'／'high'，不然 null（真的沒有固定方向才說旋律不熟）
+// 12-18 評審：在音上 29% 只寫「旋律還沒記熟」，其實大部分音都偏低
+function errDirection(eh, words, tol){
+  const t0 = tol || 50; let lo = 0, hi = 0;
+  if (Array.isArray(eh) && eh.length === 25) eh.forEach((c, i) => { const e = (i - 12) * 25; if (e < -t0) lo += c; else if (e > t0) hi += c; });
+  else if (Array.isArray(words)) for (const w of words) if (w && isFinite(w[0]) && w[1] > 0){ if (w[0] < -t0) lo += w[1]; else if (w[0] > t0) hi += w[1]; }
+  const n = lo + hi;
+  if (n < 15) return null;
+  return lo / n >= 0.7 ? 'low' : hi / n >= 0.7 ? 'high' : null;
+}
+// 沒有「大部分同一邊」，但是前面的字偏低、後面的字偏高（或反過來），而且兩邊分得開（不是高低交錯）：回傳 {first, second}，不然 null
+// 12-18 驗收2：第 8 句在音上 29%，前面一個長字低 80 音分、最後一個長字高 67 音分，卻只寫「旋律還沒記熟」＝沒有方向可練
+// words＝依字的順序的 [這個字的平均誤差(音分), 格數]；每個字只看綠色帶外的
+function errSplit(words, tol){
+  if (!Array.isArray(words)) return null;
+  const t0 = tol || 50; let lo = 0, hi = 0, loMax = -1, loMin = 1e9, hiMax = -1, hiMin = 1e9;
+  words.forEach((w, i) => {
+    if (!w || !isFinite(w[0]) || !(w[1] > 0)) return;
+    if (w[0] < -t0){ lo += w[1]; loMax = Math.max(loMax, i); loMin = Math.min(loMin, i); }
+    else if (w[0] > t0){ hi += w[1]; hiMax = Math.max(hiMax, i); hiMin = Math.min(hiMin, i); }
+  });
+  const n = lo + hi;
+  if (n < 15 || lo / n < 0.3 || hi / n < 0.3) return null;
+  if (loMax < hiMin) return {first: 'low', second: 'high'};
+  if (hiMax < loMin) return {first: 'high', second: 'low'};
+  return null;   // 高低交錯：真的沒固定模式
+}
+// ===== OFFSET-END =====
+// ===== ALIGN-BEGIN：每句先小範圍對時間再判音準（純函式，測試會抽出來）=====
+// 12-18 想學唱歌的人（複評）：音全對、只是慢 0.15 秒 → 每個音的開頭都對到上一個音，在音上掉到 3～51%，診斷混著「旋律沒記熟／偏高／偏低」；
+// 低 85 音分＋慢 0.15 秒 → 8 句有 6 句說「音在晃」。
+// 改成：一句唱完，把你的線前後挪 −0.3～+0.3 秒（每 0.03 秒試一次），挑「你的線跟標準音形狀最貼」的位置再判音準。
+// 形狀用「有幾成的格，誤差離這句誤差的中位數不到綠色帶」量（fit）：整句一起低 85 音分不影響挑位置（偏低照樣說偏低）。
+// 挑位置時連音的收尾（最後 25%，判音準時不算）也一起比：不然收尾那段空著，慢 0.15～0.25 秒看起來都一樣貼，會挑錯。
+// 只有明顯更貼（對不上的格少掉兩成以上、而且 fit 多 5 個百分點）才挪，判得到的格不能少掉超過四分之一；挪了 ≥0.09 秒另外說「慢了／搶快了」。
+const ALIGN = {max: 0.3, step: 0.03, gain: 0.8, minUp: 0.05, keep: 0.75, minFr: 30, timing: 0.09};
+function alignMed(v){ if (!v.length) return 0; const a = v.slice().sort((x, y) => x - y), h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }
+// fr＝[[歌詞秒, 你唱的音(midi), 開口滑上來不判斷(1/0)], ...]；refAt(t)＝null（沒有格子）／{conf:false}（虛線框）／{tm 目標音, ra 原唱這一刻的音或 null, tail 收尾不判斷, past 已經過了這個音}；
+// wAt(t)＝這一刻是第幾個字（-1＝不在字上）；tol＝綠色帶（音分）。挪 s 秒＝拿你在 t 唱的去比標準音在 t−s 的音（s＞0＝你比較慢）
+// 判法跟唱歌中每一格一樣（ktvJudge）：真唱高低八度才折八度、跟目標音和原唱那一刻的音取比較近的
+function alignJudge(fr, s, refAt, wAt, tol){
+  const errs = [], shape = [], eh = new Array(25).fill(0), ws = [];
+  let n = 0, ok = 0;
+  for (const f of fr){
+    if (f[2]) continue;
+    const t = f[0] - s, r = refAt(t);
+    if (!r || r.conf === false || r.past) continue;
+    const m = f[1], diff = m - r.tm;
+    let fold = 0; if (Math.abs(diff) >= 9){ const q = Math.round(diff / 12); if (Math.abs(diff - 12 * q) <= 3.5) fold = q; }
+    const sh = m - 12 * fold; let e = (sh - r.tm) * 100;
+    if (r.ra != null){ const e2 = (sh - r.ra) * 100; if (Math.abs(e2) < Math.abs(e)) e = e2; }
+    shape.push(e);
+    if (r.tail) continue;   // 收尾：只拿來挑位置，不算音準
+    const good = Math.abs(e) <= tol;
+    n++; if (good) ok++; errs.push(e);
+    eh[Math.max(0, Math.min(24, Math.round(e / 25) + 12))]++;
+    const w = wAt ? wAt(t) : -1;
+    if (w >= 0){ const x = ws[w] || (ws[w] = {n: 0, ok: 0, err: 0, conf: true}); x.n++; if (good) x.ok++; x.err += e; }
+  }
+  const med = alignMed(errs), sm = alignMed(shape);
+  let fit = 0; for (const e of shape) if (Math.abs(e - sm) <= tol) fit++;
+  return {shift: s, n, ok, eh, ws, med, fit: shape.length ? fit / shape.length : 0, spread: alignMed(shape.map(e => Math.abs(e - sm)))};
+}
+// 回傳最貼的位置（shift＝挪了幾秒，0＝不用挪）；判得到的格太少＝null
+function alignLine(fr, refAt, wAt, tol){
+  if (!fr || fr.length < ALIGN.minFr) return null;
+  const base = alignJudge(fr, 0, refAt, wAt, tol);
+  if (base.n < ALIGN.minFr) return null;
+  let best = base;
+  const steps = Math.round(ALIGN.max / ALIGN.step);
+  for (let i = 1; i <= steps; i++){
+    for (const sg of [1, -1]){
+      const r = alignJudge(fr, +(sg * i * ALIGN.step).toFixed(3), refAt, wAt, tol);
+      if (r.n < Math.max(ALIGN.minFr, base.n * ALIGN.keep)) continue;
+      // 一樣貼的時候看誤差散得多開，再一樣就留比較小的挪動（迴圈由近到遠）
+      if (r.fit > best.fit + 1e-9 || (Math.abs(r.fit - best.fit) <= 1e-9 && r.spread < best.spread - 1e-9)) best = r;
+    }
+  }
+  return best !== base && (1 - best.fit) <= (1 - base.fit) * ALIGN.gain && best.fit - base.fit >= ALIGN.minUp ? best : base;
+}
+// 挪了多少才算「慢了／搶快了」：回傳 {dir:'late'|'early', sec} 或 null
+function alignTiming(al){ return al && isFinite(al.shift) && Math.abs(al.shift) >= ALIGN.timing ? {dir: al.shift > 0 ? 'late' : 'early', sec: Math.abs(al.shift)} : null; }
+// ===== ALIGN-END =====
+// 唱歌中每一格怎麼判（ktvJudge）的同一套目標：給 alignLine 用
+function alignRefAt(t){
+  const n = targetAt(t); if (!n) return null;
+  if (n.conf !== 'high') return {conf: false};
+  const tm = n.midi + ktv.melShift, rp = refPitchAt(t);
+  let ra = rp != null ? rp + ktv.melShift + 12 * Math.round((tm - rp - ktv.melShift) / 12) : null;
+  if (ra != null && Math.abs(ra - tm) > 2) ra = null;
+  return {tm, ra, tail: inTail(n, t), past: t > n.t + n.d};
+}
+// 這句對好時間的數字（存在 stats[k].al，跟著完整紀錄一起存，「看這次」也用同一份）。live＝唱這句的途中（左邊圓點）：最多每 0.5 秒重算一次
+function lineAlign(k, live){
+  const s = ktv.stats && ktv.stats[k]; if (!s) return null;
+  const fr = ktv.lfr && ktv.lfr[k];
+  if (!(s.al && s.al.h === s.heard) && fr && fr.length && s.ref && ktv.melody && !ktv.solo){
+    const at = ktv.lfrCalc || (ktv.lfrCalc = []), now = performance.now();
+    if (!(live && s.al && now - (at[k] || 0) < 500)){
+      at[k] = now;
+      const r = alignLine(fr, alignRefAt, ktv.words && ktv.words[k] && ktv.words[k].length ? t => wordAt(k, t) : null, st.tol);
+      s.al = r ? {h: s.heard, shift: r.shift, n: r.n, ok: r.ok, med: Math.round(r.med), eh: r.eh,
+                  ws: r.ws.map(x => x ? {n: x.n, ok: x.ok, err: Math.round(x.err), conf: true} : null)} : {h: s.heard, shift: 0};
+    }
+  }
+  return s.al && s.al.n != null ? s.al : null;
+}
+// 判這句用的數字：有對過時間（挪過）就用對好的；字的開口滑上來／句尾往下掉、聽到幾格照原本
+function lineView(k, live){
+  const s = ktv.stats[k], ws = ktv.wstats[k] || [], al = s ? lineAlign(k, live) : null;
+  if (!al) return {s, ws, al: null};
+  if (!al.shift) return {s: Object.assign({}, s, {med: al.med}), ws, al};   // 不用挪：數字照唱歌中的，只多一個準確的「偏多少」
+  const aw = al.ws || [], len = Math.max(ws.length, aw.length), ws2 = [];
+  for (let i = 0; i < len; i++){
+    const o = ws[i], a = aw[i];
+    if (!o && !a) continue;
+    ws2[i] = {h: o ? o.h : 0, slide: o ? o.slide : 0, fall: o ? o.fall : 0, n: a ? a.n : 0, ok: a ? a.ok : 0, err: a ? a.err : 0, conf: !!(a && a.conf)};
+  }
+  return {s: Object.assign({}, s, {n: al.n, ok: al.ok, eh: al.eh, med: al.med}), ws: ws2, al};
+}
+function lineOkN(k){ const v = lineView(k); return v.s ? {ok: v.s.ok, n: v.s.n} : {ok: 0, n: 0}; }
+// 慢了／搶快了：音也有問題時當成第二件事接在後面（燈號照音準的）；音都對時自己就是這句的結果
+function withTiming(d, tm){
+  if (!tm || d.type === 'quiet' || d.type === 'uncertain') return d;
+  const sec = (Math.round(tm.sec * 20) / 20).toFixed(2).replace(/0$/, '');
+  if (d.type === 'good'){ const t = diag(tm.dir, null, -1, sec); t.timing = {dir: tm.dir, sec: +sec}; return t; }
+  d.timing = {dir: tm.dir, sec: +sec};
+  d.short += tm.dir === 'late' ? '・慢了一點' : '・搶快了一點';
+  d.text += tm.dir === 'late' ? '另外每個字都比原唱慢了約 ' + sec + ' 秒，原唱一開口你就開口。' : '另外每個字都比原唱早了約 ' + sec + ' 秒，等歌詞變色再出聲。';
+  return d;
+}
+function diagnoseLine(k, live){
+  const V = lineView(k, live), s = V.s, ws = V.ws;
   if (!s || s.heard < 30) return diag('quiet');
+  return withTiming(diagnoseCore(k, s, ws), alignTiming(V.al));
+}
+function diagnoseCore(k, s, ws){
   const noW = !s.wt;   // no word timing (or singing alone): use the line's own onset/ending counts
   const all = ws.map((w,i)=>({w,i})).filter(x => x.w);
   const sl = all.find(x => x.w.slide), fl = [...all].reverse().find(x => x.w.fall);
@@ -2404,15 +2811,36 @@ function diagnoseLine(k){
   const judged = all.filter(x => x.w.n >= 10), conf = judged.filter(x => x.w.conf);
   const majorOff = conf.filter(x => x.w.n >= 14 && x.w.ok / x.w.n < 0.4 && Math.abs(x.w.err / x.w.n) >= 45);
   const badPitchCnt = conf.filter(x => x.w.ok / x.w.n < 0.4).length;
-  // 1) 紅燈：真的整句大面積偏離（<42% 或超過半數有把握字明顯不在音上）
-  if (ratio < 0.42 || (conf.length >= 3 && badPitchCnt >= Math.ceil(conf.length * 0.6))) return diag('line');
-  // 2) 綠燈：整體準度達標（有標準音 ≥65%、無標準音 ≥70%）且沒有明顯長字走音，大方給綠燈（流行歌自然微滑收尾不連坐否決）
   const goodCut = s.ref ? 0.65 : 0.70;
+  // 0) 整句穩穩偏低／偏高（跟原唱比）先講：再差也是「整句偏低」，不能說成旋律不熟（12-18 想學唱歌的人：穩穩低 85 音分被說「旋律沒記熟」）
+  if (s.ref && ratio < goodCut){
+    const off = steadyOffset(s.eh, s.eh ? null : conf.map(x => [x.w.err / x.w.n, x.w.n]), st.tol);
+    // 偏多少：有逐格紀錄就用真正的中位數（直方圖一格 25 音分，低 85 會被算成 75 或 100）
+    if (off){ const c = isFinite(s.med) && Math.sign(s.med) === Math.sign(off.c) ? s.med : off.c; return diag(c < 0 ? 'low' : 'high', null, k, offSize(c), {c, iqr: off.iqr, same: off.same}); }
+  }
+  // 1) 紅燈：真的整句大面積偏離（<42% 或超過半數有把握字明顯不在音上）
+  if (ratio < 0.42 || (conf.length >= 3 && badPitchCnt >= Math.ceil(conf.length * 0.6))){
+    const d0 = diag('line'), dir = s.ref ? errDirection(s.eh, s.eh ? null : conf.map(x => [x.w.err / x.w.n, x.w.n]), st.tol) : null;
+    if (dir){   // 有固定方向就直接說（還是紅燈：整句沒站穩）
+      d0.dir = dir; d0.short = dir === 'low' ? '多半偏低' : '多半偏高';
+      d0.text = '這一句大部分的音都' + (dir === 'low' ? '偏低' : '偏高') + '，音還沒站穩。';
+      d0.fix = COPY[dir].fix('');
+    } else if (s.ref){
+      const sp = errSplit(conf.map(x => [x.w.err / x.w.n, x.w.n]), st.tol);
+      if (sp){   // 前面偏一邊、後面偏另一邊：寫出來，不要只說「沒記熟」
+        const nm = v => v === 'low' ? '偏低' : '偏高';
+        d0.mix = sp; d0.short = '前面' + nm(sp.first) + '、後面' + nm(sp.second);
+        d0.text = '這一句前面的字' + nm(sp.first) + '、後面的字' + nm(sp.second) + '，音還沒站穩。';
+      }
+    }
+    return d0;
+  }
+  // 2) 綠燈：整體準度達標（有標準音 ≥65%、無標準音 ≥70%）且沒有明顯長字走音，大方給綠燈（流行歌自然微滑收尾不連坐否決）
   if (ratio >= goodCut && majorOff.length === 0) return diag('good');
   // 3) 黃燈：優先挑最明顯偏高／偏低的長字，再看開口滑／句尾掉／微晃
   const lhPool = majorOff.length ? majorOff : conf.filter(x => x.w.ok / x.w.n < 0.5 && Math.abs(x.w.err / x.w.n) >= 40);
   const lh = lhPool.slice().sort((a,b) => Math.abs(b.w.err / b.w.n) - Math.abs(a.w.err / a.w.n))[0];
-  if (lh){ const mean = lh.w.err / lh.w.n; return diag(mean < 0 ? 'low' : 'high', lh.i, k, Math.abs(mean) > 75 ? '明顯' : '一點點'); }
+  if (lh){ const mean = lh.w.err / lh.w.n; return diag(mean < 0 ? 'low' : 'high', lh.i, k, offSize(mean), {c: mean, whole: false}); }
   const e = slide() || fall(); if (e) return e;
   const un = conf.filter(x => x.w.ok / x.w.n < 0.5).sort((a,b) => (a.w.ok / a.w.n) - (b.w.ok / b.w.n))[0];
   if (un) return diag('shaky', un.i, k);
@@ -2425,10 +2853,10 @@ function showVerdict(k){
   if (d.type === 'uncertain' || d.type === 'quiet'){ e.hidden = true; return; }
   let shortTxt = d.short;
   if (ui.klineMode){
-    const km = { good: '漲停鎖死 🔥', low: '跌破季線 ⚠', high: '追高過熱', slide: '低開追高 ↗', fall: '殺尾盤 ↘', shaky: '區間洗盤 〰', almost: '站穩均線 ▲', line: '跌停熔斷 📉' };
+    const km = { good: '漲停鎖死 🔥', low: '跌破季線 ⚠', high: '追高過熱', slide: '低開追高 ↗', fall: '殺尾盤 ↘', shaky: '區間洗盤 〰', almost: '站穩均線 ▲', line: '跌停熔斷 📉', late: '慢半拍進場 ⏱', early: '搶先進場 ⏱' };
     if (km[d.type]) shortTxt = km[d.type];
   }
-  e.textContent = shortTxt; e.className = 'verdict ' + (d.type==='good' ? 'good' : (d.type==='line' ? 'bad' : 'warn')); e.hidden = false;
+  e.textContent = shortTxt; e.className = 'verdict ' + (diagSev(d) || 'warn'); e.hidden = false;
 }
 
 // =====================================================================

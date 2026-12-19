@@ -2380,6 +2380,15 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
 
 /* 導唱／升降 Key／倍速：每列下面一句白話「什麼時候用」（不靠滑鼠停留，手機也看得到） */
 #railMixBar,#railKeyBar,#railRateBar,#lmMixBar,#lmKeyBar,#lmRateBar{flex-wrap:wrap}
+/* 12-18 複評：混音列（原唱／伴奏／導唱／AI／⫶）永遠一排；按鈕等寬，寬度不看字數（拆軌中、開關都不會把整排擠成兩行） */
+#railMixBar,#lmMixBar{flex-wrap:nowrap}
+#railMixBar .rmBtn:not(.cfg),#lmMixBar .rmBtn:not(.cfg){flex:5 1 0}   /* 寬度按固定比例分，不看當下的字（AI 那顆字多一點，分多一點） */
+#railMixBar #railMixAi,#lmMixBar #lmMixAi{flex-grow:6.2}
+@media (min-width:701px) and (max-width:1180px) and (orientation:landscape){
+  /* 1024 寬聽歌模式左欄只有約 240px：間距收一點，四個字都放得下 */
+  #app.listenMode:not(.lmShowVideo) #lmMixBar{gap:2px}
+  #app.listenMode:not(.lmShowVideo) #lmMixBar .rmBtn:not(.cfg){padding:0 2px;gap:2px}
+}
 .rkHint{flex-basis:100%;width:100%;font-size:11.5px;line-height:1.35;color:#aab2c2;padding:1px 4px 2px;text-align:left}
 #lmMixBar .rkHint,#lmKeyBar .rkHint,#lmRateBar .rkHint{text-align:center}
 .mixHint{font-size:12px;line-height:1.4;color:#aab2c2;margin:-2px 2px 6px}
@@ -3214,4 +3223,137 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur .lmQCovWrap{
     box-shadow:0 0 0 2px var(--accent),0 4px 14px rgba(0,0,0,.62);
   }
+}
+
+/* ===== 全部歌詞模式（歌詞時間不可信）：一行提示＋「全部歌詞／跟唱」切換 =====
+   提示列只在換歌時出現／消失（同一首切換模式不增減高度）；.on 只換顏色與底色，不改字重、不改寬度、不換行 */
+.lyFullBar{display:flex;align-items:center;gap:8px;flex:none;min-height:34px;padding:3px 3px 3px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.lyFullBar[hidden]{display:none !important}
+.lyFullBar .lfTxt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lyFullBar .lfSeg{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:8px;background:var(--surface)}
+.lyFullBar .lfBtn{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:26px;height:26px;padding:0 10px;margin:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap;box-shadow:none;transition:background .12s,color .12s,border-color .12s}
+.lyFullBar .lfBtn:hover{color:var(--fg);background:var(--surface-hover)}
+.lyFullBar .lfBtn.on{color:var(--accent-fg);background:var(--accent-bg);border-color:var(--accent-line);font-weight:600}
+.lyFullBar .lfBtn:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+/* 左欄／手機播放條下的歌詞清單：整首同樣亮度好讀，不亮目前這句 */
+#lyView.lyFull .lyline{color:rgba(242,244,248,.86)}
+#lyView.lyFull .lyline:hover{color:#fff;background:var(--surface-hover)}
+#mobLySlot #lyView.lyFull .lyline{max-height:none;align-items:flex-start}
+#mobLySlot #lyView.lyFull .lyline > span:nth-child(2){white-space:normal;overflow:visible;text-overflow:clip}
+#mobLySlot #lyView.lyFull .lyline .dot{margin-top:6px}
+#mobLySlot .lyFullBar{margin:0 0 4px}
+/* 時間不準時「上一句／下一句」小條和整句進度條不顯示（用 visibility 保留位置，不跑版） */
+#app.lyFullMode #lyStrip,#app.lyFullMode #kBarWrap{visibility:hidden}
+/* 聽歌模式大字歌詞：提示列黏在最上面，整首同樣亮度、不放大目前這句 */
+#listenLyrics > .lyFullBar{position:sticky;top:-18px;z-index:2;margin:-6px 0 0;background:var(--pop-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#listenLyrics.lmFull .lm-line{color:rgba(232,238,250,.86);transform:none}
+#listenLyrics.lmFull .lm-line:hover{color:#fff}
+@media (max-width:700px){
+  .lyFullBar .lfBtn{min-height:32px;height:32px;padding:0 12px;font-size:13px}
+  .lyFullBar{min-height:40px}
+  #listenLyrics > .lyFullBar{top:-10px}
+}
+
+/* ===== 練唱時音高條下的「整首歌詞」大框（只有歌詞時間不可信、出現「全部歌詞／跟唱」那一行的歌才有）=====
+   有沒有這塊、多高只看 #app.lyBarMode（換歌才變）：「全部歌詞／跟唱」切換只換亮法，不改高度、不跑版。
+   全部歌詞＝整首一樣亮、只把「大約唱到這裡」那句稍微提亮（.near）；跟唱＝亮目前這句（.cur）。兩種都不改字重、不改寬度 */
+#lyBigList{display:none}
+#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lyStrip{display:none}
+#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lyBigList{
+  display:flex;flex-direction:column;gap:2px;flex:none;height:clamp(120px,22vh,230px);min-height:0;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;position:relative;
+  padding:4px 4px 4px 6px;border-radius:10px;background:var(--surface);box-sizing:border-box}
+#lyBigList .lbRow{display:block;flex:none;width:100%;margin:0;padding:5px 12px;border:0;border-radius:8px;background:transparent;
+  color:rgba(242,244,248,.78);font:inherit;font-size:18px;font-weight:600;line-height:1.45;text-align:center;white-space:normal;
+  overflow-wrap:anywhere;cursor:pointer;box-shadow:none;transition:background .15s,color .15s}
+#lyBigList .lbRow:hover{background:var(--surface-hover);color:#fff}
+#lyBigList .lbRow:focus-visible{outline:2px solid var(--accent-line);outline-offset:-2px}
+#lyBigList .lbRow.near{background:rgba(255,255,255,.07);color:#fff}
+#lyBigList .lbRow.cur{background:var(--accent-bg);color:#fff}
+#lyBigList .lbRow.silent{color:var(--dim)}
+#lyBigList .lbSub{display:block;font-size:13px;font-weight:500;line-height:1.35;color:var(--dim)}
+/* 聽歌模式的練唱分頁：位置比較小，框矮一點，音高條留得夠 */
+#lmSingHost #lyBigList .lbRow{font-size:16px;padding:4px 10px}
+#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyBigList{height:clamp(104px,17vh,180px)}
+/* 手機聽歌模式的歌詞區有高度上限（36%）：大框先縮（最矮約 3 句），進度條、上一句／下一句不被擠掉 */
+#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyBigList{flex:0 1 auto;min-height:88px}
+#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyrics > :not(#lyBigList){flex-shrink:0}
+@media (max-width:700px){
+  /* 12-18 想學唱歌的人（複評）：手機練唱頁的整首歌詞直接接在音高條下面（高度由 fitBigList 補滿到畫面底），
+     播放條下面那份清單在這種歌收起來（不重複兩份）；提示列「全部歌詞／跟唱」跟著貼在大框上面 */
+  #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #main > #lyrics #lyBigList{height:var(--lyBigH,46vh);min-height:160px}
+  #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #mobLySlot #lyView{display:none}
+  #app.lyBarMode #lyrics > .lyFullBar{margin:0 0 4px}
+  /* 手機聽歌模式練唱分頁沒有那份清單：這裡用大框 */
+  #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyBigList{height:clamp(120px,26vh,220px)}
+  #lyBigList .lbRow{font-size:16px;padding:6px 10px}
+}
+/* 12-18 想學唱歌的人（複評）：1024×768 這種矮的橫螢幕，聽歌模式左欄的 Key／倍速被切在畫面外（要在小欄裡捲）。
+   矮螢幕整個左欄上方留白少一點、封面小一點；每個分頁都一樣大（切歌詞／練唱／吉他譜封面不跳） */
+@media (min-width:701px) and (orientation:landscape) and (max-height:790px){
+  #app.listenMode:not(.lmShowVideo) #lmLeft{padding-top:clamp(12px,2.6vh,64px);gap:10px}
+  #app.listenMode:not(.lmShowVideo) #lmVinylWrap{width:196px;height:196px}
+  #app.listenMode:not(.lmShowVideo) #lmDisc{width:186px;height:186px}
+  :root[data-cover="sleeve"] #app.listenMode:not(.lmShowVideo) #lmVinylWrap{--sl-sz:180px;--vp-sz:172px;width:258px;height:var(--sl-sz)}
+  :root[data-cover="sleeve"] #app.listenMode:not(.lmShowVideo) #lmDisc{width:var(--sl-sz);height:var(--sl-sz)}
+}
+
+/* 每句地圖：老師建議先練的句子（12-18 想學唱歌的人）。只換框色／底色，不改字重和寬度，格子不跑位 */
+#dmapGrid button.st-start{border-color:var(--accent);background:var(--accent-bg);box-shadow:0 0 0 1px var(--accent-line)}
+#dmapGrid button.st-start small{color:var(--accent-fg)}
+
+/* ===== 手機「看這次」：老師建議放最前面、影片放不出來縮成一行、「開始錄音」不貼著「回到這首歌」（12-18 想學唱歌的人）===== */
+@media (max-width:700px){
+  /* #review 是直排 flex：每個子元素都寫死 order（含平常 hidden 的），免得漏網的飛到最上面 */
+  #app[data-state=review] #reviewTopBar{order:0}
+  #app[data-state=review] #teacherCard{order:1}
+  #app[data-state=review] #takeCard{order:2}
+  #app[data-state=review] #capRow{order:3}
+  #app[data-state=review] #refCard{order:4}
+  #app[data-state=review] #numCard{order:5}
+  #app[data-state=review] #mvCard{order:6}
+  #app[data-state=review] #cards{order:7}
+  #app[data-state=review] #moreBox{order:8}
+  /* 看這次時不顯示紅色「開始錄音」：要錄音先按「回到這首歌」，不會手滑 */
+  #app[data-state=review] #rail #rcRecStart{display:none !important}
+  /* 影片放不出來：影片區移出畫面（播放器還在），只留一行小字＋「換版本」 */
+  #app[data-state=review] #rail.ytErrCol{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;min-height:0}
+  #app[data-state=review] #rail.ytErrCol #ytBox{position:fixed;left:-10000px;top:0;width:204px;height:115px;min-width:204px;min-height:115px;max-width:204px;opacity:.001;visibility:hidden;pointer-events:none}
+  #app[data-state=review] #rail.ytErrCol #railSide{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:0}
+  #app[data-state=review] #rail.ytErrCol #volRow,
+  #app[data-state=review] #rail.ytErrCol #mobVidToggle,
+  #app[data-state=review] #rail.ytErrCol #railCtrl,
+  #app[data-state=review] #rail.ytErrCol #cdDeck{display:none !important}
+  #app[data-state=review] #rail.ytErrCol #ytAltBox{flex:1 1 100%;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:8px;padding:2px 4px}
+  #app[data-state=review] #rail.ytErrCol #ytAltBox[hidden]{display:none}
+  #app[data-state=review] #rail.ytErrCol #ytAltBox button{min-height:34px;padding:4px 12px;font-size:13px;flex:none}
+}
+
+/* 手機練唱工具列（一行橫滑）：右邊還有按鈕時淡出右緣；音高條右緣也柔化，快進來的藍框不再像被刀切掉（12-18 想學唱歌的人）。
+   只是遮罩，不改任何寬高，切換分頁不跑位 */
+@media (max-width:700px){
+  #lmSingRecBar.moreR,#songJumpBar.moreR{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent)}
+  #lane{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent)}
+}
+/* 上一句／下一句／跳過前奏／調對時：手機剛好排得進一行，不用橫滑也看得到「調對時」 */
+@media (max-width:700px){
+  #app.listenMode.lmSingOn #lmSingHost #songJumpBar button{padding:0 9px}
+}
+
+/* 手機「看這次」頂端兩顆鈕：「回到這首歌」是主動作（整排撐滿、主色），「回報不準」降成小字連結放右邊，不再同大小並排誤點（12-18 驗收2）。
+   不改字重、兩顆都寫死 order，切換不跑位 */
+@media (max-width:700px){
+  #review .reviewTopBar{flex-wrap:nowrap;gap:12px}
+  #review .reviewTopBar #reviewBackTop{order:0;flex:1 1 auto;min-height:44px;background:var(--accent-bg,rgba(108,140,255,.16));border-color:var(--accent,#6c8cff);color:var(--accent-fg,#dfe6ff)}
+  #review .reviewTopBar #reviewReportBtn{order:1;flex:none;min-height:30px;padding:2px 8px;font-size:12px;background:transparent;border-color:transparent;color:var(--dim,#8d93a3);margin-inline-start:8px}
+  #review .reviewTopBar #reviewReportBtn .ico{width:13px;height:13px}
+}
+
+/* 手機練唱工具列：麥克風／開始練唱／只練這句／選句 四顆縮小內距，剛好都排進一行，不再把「選句」切成「選…」。仍是一行、仍可橫滑看後面的（12-18 驗收2） */
+@media (max-width:700px){
+  #app.listenMode.lmSingOn #lmSingRecBar #lmSingMicBtn,
+  #app.listenMode.lmSingOn #lmSingRecBar #lmSingDrillBtn,
+  #app.listenMode.lmSingOn #lmSingRecBar #lmSingLoopBtn{padding-left:9px;padding-right:9px}
+  #app.listenMode.lmSingOn #lmSingRecBar #lmSingStart{padding-left:10px;padding-right:10px}
+  #app.listenMode.lmSingOn #lmSingRecBar #lmSingLoopBtn.on{padding-right:6px}
 }
