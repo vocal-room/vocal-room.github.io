@@ -10,9 +10,9 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=6620183b">
-<link rel="stylesheet" href="/static/css/views.css?v=23d631c3">
-<link rel="stylesheet" href="/static/css/modes.css?v=bc569dab">
+<link rel="stylesheet" href="/static/css/base.css?v=49723d67">
+<link rel="stylesheet" href="/static/css/views.css?v=3dee37d7">
+<link rel="stylesheet" href="/static/css/modes.css?v=e9664e69">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -434,7 +434,7 @@
       <div id="moreBox" hidden></div>
     </section>
 
-    <section id="mvListView" hidden style="grid-column:1/-1;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:4px 2px 24px;min-height:0">
+    <section id="mvListView" hidden style="grid-column:1/-1;display:flex;flex-direction:column;gap:12px;overflow-y:scroll;background:var(--bg);padding:4px 2px 24px;min-height:0">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
         <div>
           <h2 style="margin:0;font-size:20px;display:flex;align-items:center;gap:8px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>我的 AI 訓練素材</h2>
@@ -804,13 +804,13 @@
 <div id="uGate" hidden role="dialog" aria-modal="true" aria-label="使用者"><div id="uBox"></div></div>
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=61e5117c"></script>
-<script src="/static/js/02-pitch-core.js?v=77e97db4"></script>
+<script src="/static/js/02-pitch-core.js?v=6e7f68f1"></script>
 <script src="/static/js/03-player-lyrics.js?v=9e82217a"></script>
 <script src="/static/js/04-take-review.js?v=b09681c7"></script>
 <script src="/static/js/05-melody-mix.js?v=dff5f462"></script>
-<script src="/static/js/06-home-records.js?v=01ac81c0"></script>
+<script src="/static/js/06-home-records.js?v=4bbaada5"></script>
 <script src="/static/js/07-teaching-boot.js?v=911d88ba"></script>
-<script src="/static/js/08-modes-bridge.js?v=8834561c"></script>
+<script src="/static/js/08-modes-bridge.js?v=1afc197f"></script>
 <script src="/static/js/09-tour.js?v=3f40c6b3"></script>
 <script src="/static/js/10-guitar-chords.js?v=c1bf7d48"></script>
 <script src="/static/js/11-mascot.js?v=e68d710a"></script>

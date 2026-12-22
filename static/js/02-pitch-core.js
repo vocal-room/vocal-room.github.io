@@ -35,6 +35,33 @@ function setTxt(node, t){ if (node.textContent !== t) node.textContent = t; }
 function setCls(node, cls){ if (node.className !== cls) node.className = cls; }
 // 由小到大的時間 T 裡，最後一個 ≤ t 的位置（都比 t 晚＝-1）。「現在唱到第幾句／第幾拍」全站都用它
 function lastLE(T, t){ let lo = 0, hi = T.length; while (lo < hi){ const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo - 1; }
+// 滑鼠滾輪滾一格，瀏覽器可能一次跳 100 多 px（看系統設定）；連續滾就變成一秒十幾個位置，看起來像掉格又糊。
+// 這裡改成滑過去：臨界阻尼彈簧，速度連續、不過頭、跟螢幕更新率無關。總距離跟原本一樣。觸控板本來就連續，不接手。
+const GLIDE_W = 18;   // 越大越跟手、越小越滑；18 ＝ 約 0.1 秒走一半、0.3 秒到位
+function glideWheel(box){
+  let pos = 0, goal = 0, vel = 0, last = 0, on = false;
+  const step = now => {
+    // 別的程式或拖捲軸改了位置：放手
+    if (Math.abs(box.scrollTop - pos) > 2){ on = false; return; }
+    goal = Math.min(goal, box.scrollHeight - box.clientHeight);
+    const dt = Math.max(0, now - last) / 1000, d = pos - goal, k = vel + GLIDE_W * d, e = Math.exp(-GLIDE_W * dt);
+    last = now; pos = goal + (d + k * dt) * e; vel = (vel - GLIDE_W * k * dt) * e;
+    if (Math.abs(pos - goal) < 0.5 && Math.abs(vel) < 20){ pos = goal; on = false; }
+    box.scrollTop = Math.round(pos * devicePixelRatio) / devicePixelRatio;   // 對齊螢幕像素，滑動中字和封面才不會糊
+    if (on) requestAnimationFrame(step);
+  };
+  box.addEventListener('wheel', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.shiftKey || e.deltaX || !e.deltaY || e.wheelDeltaY % 120) return;
+    for (let n = e.target; n !== box; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return;   // 裡面還有自己會捲的小框
+    const max = box.scrollHeight - box.clientHeight;
+    if (!on || Math.abs(box.scrollTop - pos) > 2){ pos = goal = box.scrollTop; vel = 0; }
+    if ((goal - pos) * e.deltaY < 0) goal = pos;   // 反方向滾：馬上回頭，不先滑完
+    const to = Math.max(0, Math.min(max, goal + e.deltaY));
+    if (to === goal && !on) return;   // 已經到頂／到底
+    e.preventDefault(); goal = to;
+    if (!on){ on = true; last = performance.now(); requestAnimationFrame(step); }
+  }, { passive: false });
+}
 function btn(text, fn, cls){ const b = el('button', cls||null, text); b.onclick = fn; return b; }
 const ICO = window.__singIco;
 function ibtn(ic, text, fn, cls, after){ const b = btn('', fn, cls); return ICO.set(b, ic, text, after); }

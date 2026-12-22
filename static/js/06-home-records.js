@@ -493,6 +493,7 @@ if (typeof window !== 'undefined' && !window._homeGridResizeBound){
     }
   });
 }
+['emptyView', 'plList', 'histView', 'mvListView'].forEach(id => glideWheel($(id)));
 function renderHomePlaylists(){
   renderHomeTabs();
   if (ui.state === 'empty' && !ui.other) renderHomeGrid();

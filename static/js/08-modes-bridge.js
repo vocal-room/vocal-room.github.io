@@ -2787,6 +2787,7 @@ function renderListenQueue(forceRebuild){
   box.appendChild(tools);
 
   const scrollBox = el('div', 'lmQScroll');
+  glideWheel(scrollBox);
   box.appendChild(scrollBox);
   renderLmQueueScroll(scrollBox, q, pn);
 

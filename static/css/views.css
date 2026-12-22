@@ -118,7 +118,10 @@ details.tc-details[open] summary{color:var(--fg);margin-bottom:6px}
 .lchip .small{white-space:nowrap;flex:none}
 
 /* empty（極簡黑膠唱片封套牆首頁：氛圍 Hero 橫幅＋最近常聽快捷卡＋歌單切換＋黑膠封面牆） */
-#emptyView{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:left;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;min-height:0;padding:18px clamp(16px,2.4vw,36px) 56px;background:transparent;box-sizing:border-box}
+/* 各頁的主要長清單（#emptyView、#histView、#plList、#mvListView）：捲的時候只搬移、不重畫（無顯示卡 4K 重畫 3,728 → 11 ms）。瀏覽器要「整塊實心底」才肯這樣做，
+   scrollbar-gutter 留的那條不算實心，所以改用 overflow-y:scroll 固定留捲軸的位置。
+   不要用 will-change：也能不重畫，但文字會變糊（12-22 使用者回報，銳利度 −9%） */
+#emptyView{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:left;overflow-y:scroll;overflow-x:hidden;min-height:0;padding:18px clamp(16px,2.4vw,36px) 56px;background:var(--bg);box-sizing:border-box}
 #emptyView > :not(.homeMoreBtn){width:100%;max-width:100%}
 #app[data-state=empty]:not(.other) #rail,#app.other:not(.hasSong) #rail{position:fixed;left:-10000px;top:0;width:356px;height:600px;opacity:.001;pointer-events:none}
 #app[data-state=empty]:not(.other) #main,#app.other:not(.hasSong) #main{grid-column:1/-1}
@@ -716,7 +719,7 @@ a.btnlink:hover{border-color:var(--accent)}
 
 /* other practice (pitch matching / test) */
 #other{overflow:auto;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:12px;min-height:0}
-#histView{overflow:auto;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:12px;min-height:0}
+#histView{overflow-x:auto;overflow-y:scroll;background:var(--bg);display:flex;flex-direction:column;gap:12px;min-height:0}
 .histHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .histTitleRow{display:inline-flex;align-items:center;gap:10px;min-width:0}
 .histTitle{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;display:inline-flex;align-items:center;color:#f7f8fa}

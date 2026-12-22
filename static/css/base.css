@@ -273,9 +273,6 @@ select{background:var(--panel);border:1px solid var(--line2);border-radius:9px;p
 #week{display:flex;gap:4px;align-items:center} #week i{width:9px;height:9px;border-radius:50%;background:var(--line2);display:block} #week i.on{background:var(--good)}
 
 /* main */
-/* 各頁的主要長清單：捲動內容自成一層，捲的時候只搬移、不重畫。
-   透明底的捲動區瀏覽器不會自己這樣做，每捲一格就重畫整塊（12-22 首頁實測：無顯示卡 4K 重畫 3,728 → 11 ms） */
-#emptyView,#plView #plList,#histView,#mvListView,#listenLyrics,.lmQScroll,#lyView{will-change:scroll-position}
 #main{display:grid;gap:8px;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr) auto auto;overflow-y:auto;overflow-x:hidden}
 #app[data-state=review] #main{grid-template-rows:minmax(0,1fr) auto}
 #app[data-state=empty] #main{grid-template-rows:minmax(0,1fr)}
