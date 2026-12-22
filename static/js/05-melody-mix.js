@@ -2126,33 +2126,30 @@ function drawLane(now){
         if (inScale){
           // 右側對應水平線刻度
           const tickW = isTonic ? 6*dpr : (isAnchor ? 4.5*dpr : 3*dpr);
-          pg.fillStyle = isTonic ? 'rgba(148,176,255,0.72)' : (isAnchor ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)');
+          pg.fillStyle = isTonic ? 'rgba(255,255,255,0.5)' : (isAnchor ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)');
           pg.fillRect(padL - 1*dpr - tickW, ym - (isTonic ? 0.75*dpr : 0.5*dpr), tickW, isTonic ? 1.5*dpr : 1*dpr);
           const sTxt = octInfo.format(m, solfIn(m, K));
           if (sTxt && (rowH >= 11*dpr || isTonic || isAnchor || isPing || isRef || labelMidiSet.has(m))){
             if (isPing || isRef){
               const pillH = Math.min(Math.max(13*dpr, rowH - 2*dpr), 18*dpr);
               const pillW = padL - 10*dpr;
-              pg.fillStyle = isPing ? 'rgba(244,236,216,0.92)' : 'rgba(124,155,255,0.88)';
+              pg.fillStyle = isPing ? 'rgba(244,236,216,0.92)' : 'rgba(255,255,255,0.24)';
               pg.beginPath();
               if (pg.roundRect) pg.roundRect(3*dpr, ym - pillH * 0.5, pillW, pillH, 4*dpr);
               else pg.rect(3*dpr, ym - pillH * 0.5, pillW, pillH);
               pg.fill();
-              pg.fillStyle = '#090b10';
+              pg.fillStyle = isPing ? '#090b10' : '#fff';
               pg.font = '700 ' + rulerFs + 'px ' + font;
               pg.textAlign = 'center';
               pg.fillText(sTxt, 3*dpr + pillW * 0.5, ym, pillW - 4*dpr);
             } else if (isTonic){
               const pillH = Math.min(Math.max(13*dpr, rowH - 3*dpr), 17.5*dpr);
               const pillW = padL - 11*dpr;
-              pg.fillStyle = 'rgba(124,155,255,0.22)';
+              pg.fillStyle = 'rgba(255,255,255,0.09)';
               pg.beginPath();
               if (pg.roundRect) pg.roundRect(3*dpr, ym - pillH * 0.5, pillW, pillH, 4.5*dpr);
               else pg.rect(3*dpr, ym - pillH * 0.5, pillW, pillH);
               pg.fill();
-              pg.strokeStyle = 'rgba(148,176,255,0.48)';
-              pg.lineWidth = 0.9*dpr;
-              pg.stroke();
               pg.fillStyle = '#f6f9ff';
               pg.font = '700 ' + rulerFs + 'px ' + font;
               pg.textAlign = 'center';
@@ -2167,7 +2164,7 @@ function drawLane(now){
         } else if (isPing || isRef){
           const pillH = Math.min(Math.max(12*dpr, rowH - 3*dpr), 16*dpr);
           const pillW = padL - 10*dpr;
-          pg.fillStyle = isPing ? 'rgba(244,236,216,0.88)' : 'rgba(124,155,255,0.45)';
+          pg.fillStyle = isPing ? 'rgba(244,236,216,0.88)' : 'rgba(255,255,255,0.18)';
           pg.beginPath();
           if (pg.roundRect) pg.roundRect(3*dpr, ym - pillH * 0.5, pillW, pillH, 4*dpr);
           else pg.rect(3*dpr, ym - pillH * 0.5, pillW, pillH);

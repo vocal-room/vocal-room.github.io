@@ -2158,8 +2158,8 @@ function ktvTick(){
   }
   if (typeof PerfSched !== 'undefined' && PerfSched.shouldRunLaneRaf()) PerfSched.wake();
   if (ktv.rec){
-    const recTxt = ktv.paused ? '⏸ 暫停中 '+mmss(recSecs(ktv.paused)) : '● 錄音中 '+mmss(recSecs(nowMs));
-    setTxt($('recChip'), recTxt);
+    const recTxt = ktv.paused ? '暫停中 '+mmss(recSecs(ktv.paused)) : '錄音中 '+mmss(recSecs(nowMs));
+    setTxt($('recChip'), (ktv.paused ? '⏸ ' : '● ') + recTxt);
     setTxt($('lmSingRecChip'), recTxt);
   }
   if (ktv.solo) return;

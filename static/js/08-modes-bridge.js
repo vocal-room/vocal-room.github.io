@@ -1837,10 +1837,11 @@ function syncListenPlayerUI(){
   if ($('lmSingStop')) $('lmSingStop').hidden = !recNow;
   if ($('lmSingPause')){
     $('lmSingPause').hidden = !recNow;
-    $('lmSingPause').textContent = ktv.paused ? '▶ 繼續' : '⏸ 暫停';
+    ICO.set($('lmSingPause'), ktv.paused ? 'play' : 'pause', ktv.paused ? '繼續' : '暫停');
   }
   if ($('lmSingCancel')) $('lmSingCancel').hidden = !recNow;
   if ($('lmSingRecChip')) $('lmSingRecChip').hidden = !recNow;
+  if ($('lmSingMicBtn')) $('lmSingMicBtn').hidden = recNow;   // 錄音中麥克風一定開著，改看「錄音中 0:08」
   if ($('lmSingReviewBtn')){
     const hasRev = !recNow && !!(ktv.live || (ktv.lastOut && !ktv.lastOut.error));
     $('lmSingReviewBtn').hidden = !hasRev;
@@ -4780,7 +4781,8 @@ if ($('lmSingFitBtn')) $('lmSingFitBtn').addEventListener('click', e => {
   const fc = $('fitChip');
   if (fc && typeof fc.onclick === 'function') fc.onclick(e);
 });
-if ($('lmSingStop')) $('lmSingStop').addEventListener('click', () => endTake({ showReview: true }));
+// 跟「開始唱」同一個位置：連點兩下開始唱時，第二下不算結束
+if ($('lmSingStop')) $('lmSingStop').addEventListener('click', e => { if (e.detail < 2) endTake({ showReview: true }); });
 if ($('lmSingPause')) $('lmSingPause').addEventListener('click', () => {
   if (ktv.rec && ui.state === 'singing'){
     if (ktv.paused) takeResume(false); else takePause();
@@ -4831,10 +4833,21 @@ function ensureLmFocusBtn(){
   }
   return btn;
 }
+// 練唱寬版：狀態、八度、即時提示、上一句／下一句都放進音高條上緣那一排，底下不再多佔一排；離開寬版放回原位
+const SING_TOOLS = ['lmOctBtn', 'lmSingMelBtn', 'lmSingFitBtn', 'lyStrip', 'readout', 'songJumpBar'];
+const singToolHome = {};
+function placeSingTools(wide){
+  for (const id of SING_TOOLS){
+    const e = $(id);
+    if (!singToolHome[id]) e.before(singToolHome[id] = document.createComment(id));
+    if (wide !== (e.parentElement === $('laneTop'))) wide ? $('laneTop').append(e) : singToolHome[id].after(e);
+  }
+}
 function syncLmFocusUI(){
   const btn = ensureLmFocusBtn();
   const app = $('app');
   const active = !!ui.lmWide[lmWideTab()];
+  placeSingTools(active && lmWideTab() === 'sing');
   if (app){
     if (app.classList.contains('lmFocusStage') !== active) requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
