@@ -2475,10 +2475,7 @@ function ktvJudge(midi, now, fr){
     };
     if (tgt && tgt.conf === 'high'){
       const tm = tgt.midi + ktv.melShift; fold = safeFold(midi, tm); shown = midi - 12*fold;
-      err = (shown - tm) * 100; tgtTxt = '目標：' + label(tm);
-      // 跟原唱同一刻的音高比（原唱滑音、下滑、顫音時跟著唱就算準）；跟音條比也行，取比較接近的那個
-      const rp = refPitchAt(flt), ra = rp != null ? rp + ktv.melShift + 12 * Math.round((tm - rp - ktv.melShift) / 12) : null;
-      if (ra != null && Math.abs(ra - tm) <= 2){ const e2 = (shown - ra) * 100; if (Math.abs(e2) < Math.abs(err)) err = e2; }
+      err = pitchErr(shown, tm, refSpanAt(flt, tm)); tgtTxt = '目標：' + label(tm);
       const run = st.run, wNow = fr ? fr.w : -1;
       if (inTail(tgt, flt)){ judged = false; cls = 'tail'; txt = '收尾'; }
       else if (slideCue(run, tgt, err, run ? now - run.t0 : Infinity, (k >= 0 && wNow >= 0 && refHasTech('slide_in', k, wNow)) || origSlideAt(flt))){
@@ -2683,7 +2680,13 @@ function errSplit(words, tol){
 // 只有明顯更貼（對不上的格少掉兩成以上、而且 fit 多 5 個百分點）才挪，判得到的格不能少掉超過四分之一；挪了 ≥0.09 秒另外說「慢了／搶快了」。
 const ALIGN = {max: 0.3, step: 0.03, gain: 0.8, minUp: 0.05, keep: 0.75, minFr: 30, timing: 0.09};
 function alignMed(v){ if (!v.length) return 0; const a = v.slice().sort((x, y) => x - y), h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }
-// fr＝[[歌詞秒, 你唱的音(midi), 開口滑上來不判斷(1/0)], ...]；refAt(t)＝null（沒有格子）／{conf:false}（虛線框）／{tm 目標音, ra 原唱這一刻的音或 null, tail 收尾不判斷, past 已經過了這個音}；
+// 唱的音 m 差多少音分（正＝偏高）：跟格子 tm 比，或跟原唱這一刻實際唱過的範圍 span＝[最低, 最高] 比（在範圍裡＝0），取比較近的。唱歌中每一格和唱完重算都用這一個
+function pitchErr(m, tm, span){
+  const e = m - tm; if (!span) return e * 100;
+  const e2 = m < span[0] ? m - span[0] : m > span[1] ? m - span[1] : 0;
+  return (Math.abs(e2) < Math.abs(e) ? e2 : e) * 100;
+}
+// fr＝[[歌詞秒, 你唱的音(midi), 開口滑上來不判斷(1/0)], ...]；refAt(t)＝null（沒有格子）／{conf:false}（虛線框）／{tm 目標音, span 原唱這一刻唱的範圍或 null, tail 收尾不判斷, past 已經過了這個音}；
 // wAt(t)＝這一刻是第幾個字（-1＝不在字上）；tol＝綠色帶（音分）。挪 s 秒＝拿你在 t 唱的去比標準音在 t−s 的音（s＞0＝你比較慢）
 // 判法跟唱歌中每一格一樣（ktvJudge）：真唱高低八度才折八度、跟目標音和原唱那一刻的音取比較近的
 function alignJudge(fr, s, refAt, wAt, tol){
@@ -2695,9 +2698,8 @@ function alignJudge(fr, s, refAt, wAt, tol){
     if (!r || r.conf === false || r.past) continue;
     const m = f[1], diff = m - r.tm;
     let fold = 0; if (Math.abs(diff) >= 9){ const q = Math.round(diff / 12); if (Math.abs(diff - 12 * q) <= 3.5) fold = q; }
-    const sh = m - 12 * fold; let e = (sh - r.tm) * 100;
-    if (r.ra != null){ const e2 = (sh - r.ra) * 100; if (Math.abs(e2) < Math.abs(e)) e = e2; }
-    shape.push(e);
+    const sh = m - 12 * fold, e = pitchErr(sh, r.tm, r.span), mid = r.span ? (r.span[0] + r.span[1]) / 2 : r.tm;
+    shape.push(pitchErr(sh, r.tm, [mid, mid]));   // 挑位置跟範圍的正中間比：用整段範圍的話，前後挪幾格都一樣貼，「慢了幾秒」會不準
     if (r.tail) continue;   // 收尾：只拿來挑位置，不算音準
     const good = Math.abs(e) <= tol;
     n++; if (good) ok++; errs.push(e);
@@ -2733,10 +2735,8 @@ function alignTiming(al){ return al && isFinite(al.shift) && Math.abs(al.shift) 
 function alignRefAt(t){
   const n = targetAt(t); if (!n) return null;
   if (n.conf !== 'high') return {conf: false};
-  const tm = n.midi + ktv.melShift, rp = refPitchAt(t);
-  let ra = rp != null ? rp + ktv.melShift + 12 * Math.round((tm - rp - ktv.melShift) / 12) : null;
-  if (ra != null && Math.abs(ra - tm) > 2) ra = null;
-  return {tm, ra, tail: inTail(n, t), past: t > n.t + n.d};
+  const tm = n.midi + ktv.melShift;
+  return {tm, span: refSpanAt(t, tm), tail: inTail(n, t), past: t > n.t + n.d};
 }
 // 這句對好時間的數字（存在 stats[k].al，跟著完整紀錄一起存，「看這次」也用同一份）。live＝唱這句的途中（左邊圓點）：最多每 0.5 秒重算一次
 function lineAlign(k, live){

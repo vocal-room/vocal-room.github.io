@@ -80,8 +80,8 @@ function setState(s){
   // 手機（一次只看一個分頁）：練唱面板開著，頂上分頁卻亮「歌詞」＝狀態沒同步，補上（12-18 評審）
   if (ui.listenMode && ui.listenSingTab && typeof narrow === 'function' && narrow() && ui.listenTab !== 'sing' && typeof setListenTab === 'function') setListenTab('sing');
 }
-// 沒有標準音，或標準音是舊版（version < 10：10＝八度改全頻＋連續性決定、虛線不跟合音跳八度、紫線以音為錨、沒人聲的字不給音；尚未用伴奏聯合判調＋轉調複驗＋深顫音穩音升級）：開啟時背景自動重抓
-function needsMelody(){ const sm = ktv.melody && ktv.melody.summary; return !sm || !(sm.version >= 10) || !!sm.extras_error; }   // 9：伴奏精準調音＋伴奏聯合判調＋伴奏轉調複驗＋臨時升降音＋深顫音穩音保留；extras_error＝紫線／技巧沒做成，也重抓
+// 沒有標準音，或標準音是舊版（version < 11：11＝知道原唱唱多高就給實線、音在滑的字也算；10＝八度改全頻＋連續性決定、虛線不跟合音跳八度、紫線以音為錨、沒人聲的字不給音；尚未用伴奏聯合判調＋轉調複驗＋深顫音穩音升級）：開啟時背景自動重抓
+function needsMelody(){ const sm = ktv.melody && ktv.melody.summary; return !sm || !(sm.version >= 11) || !!sm.extras_error; }   // 9：伴奏精準調音＋伴奏聯合判調＋伴奏轉調複驗＋臨時升降音＋深顫音穩音保留；extras_error＝紫線／技巧沒做成，也重抓
 function isExtFriend(u){
   u = u || (typeof window !== 'undefined' && window.__singUser) || null;
   if (!u || !u.external) return false;

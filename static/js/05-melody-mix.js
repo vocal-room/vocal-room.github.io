@@ -519,12 +519,19 @@ function keyAt(lt){
 }
 const solfIn = (m, K) => st.keyKnown ? (SOLF[mod12(Math.round(m) - K)] || '') : '';
 const inScaleIn = (m, K) => !st.keyKnown || MAJOR.includes(mod12(Math.round(m) - K));
-// 原唱在 t 這一刻唱的音（原唱音高線，前後 0.08 秒內找最近的點；沒有就 null）
-function refPitchAt(t){
+// 原唱在 t 這一刻唱的範圍 [最低, 最高]＝音高線上夾住 t 的左右兩點，移到跟目標音 tm 同一個八度；離 tm 超過 2 個半音的點（滑音的深處、雜訊）不算，都沒有就 null
+// 用兩點之間不用最近的一點：音在滑的字，只比一點會把照原唱唱的判紅（2.3%→1.1%）。不要再放寬：前後各 0.05 秒沒有更準，只是更容易放過整句唱低的（12-22 用原唱錄音量的）
+function refSpanAt(t, tm){
   const P = ktv.melody && ktv.melody.pitch; if (!P || !Array.isArray(P.midi) || t == null) return null;
-  const hop = P.hop || 0.05, i = Math.round((t - (+P.t0 || 0)) / hop), r = Math.max(1, Math.round(0.08 / hop));
-  for (let d = 0; d <= r; d++){ for (const j of d ? [i - d, i + d] : [i]){ const v = P.midi[j]; if (v != null && isFinite(v)) return v; } }
-  return null;
+  const x = (t - (+P.t0 || 0)) / (P.hop || 0.05);
+  let lo = Infinity, hi = -Infinity;
+  for (let j = Math.floor(x); j <= Math.ceil(x); j++){
+    const v = P.midi[j]; if (v == null || !isFinite(v)) continue;
+    const m = v + ktv.melShift, a = m + 12 * Math.round((tm - m) / 12);
+    if (Math.abs(a - tm) > 2) continue;
+    if (a < lo) lo = a; if (a > hi) hi = a;
+  }
+  return lo <= hi ? [lo, hi] : null;
 }
 // 這一刻是不是「音的收尾」：每個音最後 25%，或原唱在這裡有句尾下滑（fall）→ 不判斷（原唱自己收尾也常常不在音上）
 function inTail(n, t){
