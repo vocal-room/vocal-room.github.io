@@ -2989,7 +2989,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     padding:20px 18px 16px !important;
   }
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabs{padding-left:var(--tab-x,0px)}
-  #app.listenMode.lmFocusStage.lmShowVideo:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer{align-self:flex-start;margin-left:0}
+  #app.listenMode.lmFocusStage.lmShowVideo:is([data-state=ready],[data-state=singing]):not(.other) :is(#lmMixBar,#lmKeyBar,#lmRateBar){margin-left:0}
   /* 最上面是一整條：小封面、歌名（往右用到分頁鈕前面，不留空白）、分頁鈕、開始唱；一條線從最左畫到最右 */
   #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTabs{border-bottom-color:transparent}
   #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmRight::before{content:'';position:absolute;left:-236px;right:0;top:44px;height:1px;background:rgba(255,255,255,.07)}
