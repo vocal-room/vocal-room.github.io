@@ -30,6 +30,11 @@ const isNum = v => typeof v === 'number' && isFinite(v);
 const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today = ymd(new Date());
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+// 每格都會跑到的地方用這兩個：內容真的變了才寫進畫面（寫一樣的值，瀏覽器照樣要重算）
+function setTxt(node, t){ if (node.textContent !== t) node.textContent = t; }
+function setCls(node, cls){ if (node.className !== cls) node.className = cls; }
+// 由小到大的時間 T 裡，最後一個 ≤ t 的位置（都比 t 晚＝-1）。「現在唱到第幾句／第幾拍」全站都用它
+function lastLE(T, t){ let lo = 0, hi = T.length; while (lo < hi){ const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo - 1; }
 function btn(text, fn, cls){ const b = el('button', cls||null, text); b.onclick = fn; return b; }
 const ICO = window.__singIco;
 function ibtn(ic, text, fn, cls, after){ const b = btn('', fn, cls); return ICO.set(b, ic, text, after); }
@@ -738,8 +743,7 @@ function frameInfo(){
 }
 function lineStart(k){ return ktv.words && ktv.words[k] && ktv.words[k].length ? ktv.words[k][0][0] : ktv.times[k]; }
 function lineAt(t){
-  const T = ktv.times; let k = -1;
-  for (let j=0;j<T.length;j++){ if (T[j] - 0.15 <= t) k = j; else break; }
+  let k = lastLE(ktv.times, t + 0.15);
   if (k >= 0 && t > lineEnd(k) + 0.6) k = -1;     // interlude: humming there does not count for the last line
   return k;
 }

@@ -594,7 +594,7 @@ details.tc-details[open] summary{color:var(--fg);margin-bottom:6px}
 .vinylGrid.listMode .vCard:hover .vArtWrap{transform:none}
 .vinylGrid.listMode .vPlayFab{width:26px;height:26px;min-width:26px;min-height:26px;right:50%;bottom:50%;transform:translate(50%,50%)}
 .vinylGrid.listMode .vPlayFab .ico{width:12px;height:12px}
-.vinylGrid.listMode .vActBar{position:static;margin-left:auto;opacity:.85;background:transparent;backdrop-filter:none;gap:4px}
+.vinylGrid.listMode .vActBar{position:static;margin-left:auto;opacity:.85;visibility:visible;background:transparent;gap:4px}
 .vinylGrid.listMode .vAddFab,.vinylGrid.listMode .vNextFab{position:static;opacity:.82;background:rgba(255,255,255,.06);width:30px;height:30px;min-width:30px;min-height:30px}
 .vinylGrid.listMode .vMeta{flex:1 1 auto;padding:0}
 .vinylGrid.listMode .vNowDot{top:4px;left:4px;width:6px;height:6px}
@@ -603,18 +603,18 @@ details.tc-details[open] summary{color:var(--fg);margin-bottom:6px}
 .vPlayFab{position:absolute;right:9px;bottom:9px;z-index:2;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:50%;border:none;background:#f4f6fb;color:#0a0b10;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.62);opacity:0;transform:translateY(6px) scale(.92);transition:opacity .18s ease,transform .2s cubic-bezier(.22,1,.36,1);pointer-events:none}
 .vPlayFab .ico{width:15px;height:15px;margin-left:1px}
 .vCard:hover .vPlayFab,.vCard:focus-visible .vPlayFab{opacity:1;transform:translateY(0) scale(1)}
-.vActBar{position:absolute;left:8px;bottom:8px;z-index:3;display:inline-flex;align-items:center;gap:5px;opacity:0;transition:opacity .15s ease}
-.vCard:hover .vActBar,.vCard:focus-within .vActBar,.vActBar:focus-within{opacity:1}
-.vAddFab,.vNextFab{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(14,17,24,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#eef2fa;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .14s ease,color .14s ease,border-color .14s ease,transform .12s ease}
+.vActBar{position:absolute;left:8px;bottom:8px;z-index:3;display:inline-flex;align-items:center;gap:5px;opacity:0;visibility:hidden;transition:opacity .15s ease}
+.vCard:hover .vActBar,.vCard:focus-within .vActBar,.vActBar:focus-within{opacity:1;visibility:visible}
+.vAddFab,.vNextFab{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(14,17,24,.88);color:#eef2fa;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .14s ease,color .14s ease,border-color .14s ease,transform .12s ease}
 .vAddFab .ico,.vNextFab .ico{width:14px;height:14px}
 .vAddFab:hover,.vNextFab:hover{background:rgba(38,44,60,.96);border-color:rgba(255,255,255,.28);color:#fff;transform:scale(1.06)}
 .vAddFab.inPl{color:#9db8ff;border-color:rgba(124,155,255,.32)}
 .vAddFab.inPl:hover{color:#dce7ff;border-color:rgba(124,155,255,.55)}
-.vDelFab{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;border-radius:50%;border:none;background:var(--overlay-bg);color:rgba(240,242,248,.85);font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center;opacity:0;cursor:pointer;transition:opacity .15s ease,background .14s ease,color .14s ease}
-.vCard:hover .vDelFab,.vCard:focus-within .vDelFab,.vDelFab:focus-visible{opacity:1}
+.vDelFab{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;border-radius:50%;border:none;background:var(--overlay-bg);color:rgba(240,242,248,.85);font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;cursor:pointer;transition:opacity .15s ease,background .14s ease,color .14s ease}
+.vCard:hover .vDelFab,.vCard:focus-within .vDelFab,.vDelFab:focus-visible{opacity:1;visibility:visible}
 .vDelFab:hover{background:rgba(229,100,100,.88);color:#fff}
-@media (hover:none),(pointer:coarse){.vCard .vDelFab,.vCard .vActBar{opacity:.88}}
-.vinylGrid.listMode .vDelFab{position:static;opacity:.65;background:transparent;width:28px;height:28px;min-width:28px;min-height:28px}
+@media (hover:none),(pointer:coarse){.vCard .vDelFab,.vCard .vActBar{opacity:.88;visibility:visible}}
+.vinylGrid.listMode .vDelFab{position:static;opacity:.65;visibility:visible;background:transparent;width:28px;height:28px;min-width:28px;min-height:28px}
 .vinylGrid.listMode .vDelFab:hover{opacity:1;background:rgba(229,100,100,.22);color:#ffb3aa}
 .vMeta{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 2px}
 .vSong{font-size:13.5px;font-weight:600;color:#f3f5fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
@@ -1192,9 +1192,9 @@ table.hist{border-collapse:collapse;width:100%;font-size:14px} .hist th,.hist td
   .vinylGrid:not(.listMode) .vActBar{display:none !important}
   .vPlayFab{opacity:.92;transform:none;width:32px;height:32px;min-width:32px;min-height:32px;right:8px;bottom:8px;background:rgba(244,246,251,.92);color:#0a0b10;box-shadow:0 4px 12px rgba(0,0,0,.46)}
   .vPlayFab .ico{width:13px;height:13px}
-  .vActBar{opacity:.86;left:6px;bottom:6px;gap:4px}
-  .vAddFab,.vNextFab{width:28px;height:28px;min-width:28px;min-height:28px;border-radius:8px;background:var(--overlay-dim);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font-size:14px}
-  .vDelFab{opacity:.70;width:26px;height:26px;min-width:26px;min-height:26px;top:6px;right:6px;border-radius:8px;background:var(--overlay-dim);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font-size:11px}
+  .vActBar{opacity:.86;visibility:visible;left:6px;bottom:6px;gap:4px}
+  .vAddFab,.vNextFab{width:28px;height:28px;min-width:28px;min-height:28px;border-radius:8px;background:var(--overlay-dim);font-size:14px}
+  .vDelFab{opacity:.70;visibility:visible;width:26px;height:26px;min-width:26px;min-height:26px;top:6px;right:6px;border-radius:8px;background:var(--overlay-dim);font-size:11px}
   .vAddFab::after,.vNextFab::after,.vDelFab::after{content:'';position:absolute;inset:-4px}
   .vinylGrid.listMode .vAddFab,.vinylGrid.listMode .vNextFab,.vinylGrid.listMode .vDelFab{width:34px;height:34px;min-width:34px;min-height:34px;border-radius:50%;opacity:.82}
   .vinylGrid.listMode .vAddFab::after,.vinylGrid.listMode .vNextFab::after,.vinylGrid.listMode .vDelFab::after{inset:0}

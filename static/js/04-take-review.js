@@ -1297,8 +1297,7 @@ function recToSong(r){
 function tpLineAt(r){   // the lyric line being sung at recording time r
   if (!ui.tp || !ui.tp.synced) return -1;
   const vt = recToSong(r - takeLat()); if (vt == null) return -1;
-  const lt = vt - ktv.offset, T = ktv.times; let k = -1;
-  for (let j=0;j<T.length;j++){ if (T[j] - 0.3 <= lt) k = j; else break; }
+  const lt = vt - ktv.offset, k = lastLE(ktv.times, lt + 0.3);
   return k >= 0 && lt <= lineEnd(k) + 2.5 ? k : (k >= 0 ? -2 - k : -1);   // -2-k: in the gap after line k
 }
 function tpPlayingMode(){ const tp = ui.tp; if (!tp || !playingBtn) return null; return playingBtn === tp.bVoice ? 'voice' : (playingBtn === tp.bMusic ? 'music' : null); }
@@ -1604,8 +1603,7 @@ function onsetTxt(o){
 function lineOfT(t){
   const T = ktv.times; if (!T || !isNum(t)) return -1;
   for (let j = 0; j < T.length; j++) if (Math.abs(T[j] - t) < 0.06) return j;
-  let k = -1; for (let j = 0; j < T.length; j++){ if (T[j] - 0.3 <= t) k = j; else break; }
-  return k;
+  return lastLE(T, t + 0.3);
 }
 function refLineInfo(ref, x){
   const line = x && typeof x === 'object' ? x.line : x;

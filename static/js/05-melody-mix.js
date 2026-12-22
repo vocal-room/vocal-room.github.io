@@ -441,8 +441,7 @@ function remapNotes(notes){
     while (lo <= hi){ const m = (lo + hi) >> 1; if (flat[m][0] <= t){ p = m; lo = m + 1; } else hi = m - 1; }
     if (p >= 0 && n.t <= flat[p][0] + flat[p][1] + 0.4){ n.line = flat[p][2]; n.word = flat[p][3]; continue; }
     const mid = n.t + Math.min(n.d || 0, 0.3) / 2;
-    let k = -1; for (let j = 0; j < T.length; j++){ if (T[j] - 0.3 <= mid) k = j; else break; }
-    n.line = k; n.word = -1;
+    n.line = lastLE(T, mid + 0.3); n.word = -1;
   }
 }
 // 重抓歌詞：唱歌中不換（setLyrics 會清掉這次的統計），回到 READY 再換
@@ -1494,8 +1493,13 @@ function laneView(lt, now){
   return [lv.lo, lv.hi];
 }
 
+let _lanePal = null;   // 每格都要用：只在換主題時重讀 CSS 變數
 function _laneThemePalette(){
-  const theme = (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme) || 'oled';
+  const theme = document.documentElement.dataset.theme || 'oled';
+  if (!_lanePal || _lanePal.theme !== theme) _lanePal = _readLanePalette(theme);
+  return _lanePal;
+}
+function _readLanePalette(theme){
   const bg = cssVar('--bg') || (theme === 'midnight' ? '#0a0f1a' : theme === 'warm' ? '#0d0c0a' : '#08090b');
   const panel = cssVar('--panel') || (theme === 'midnight' ? '#111827' : theme === 'warm' ? '#151310' : '#101116');
   if (theme === 'midnight'){
@@ -2611,8 +2615,7 @@ function drawLane(now){
       if (ktv.rec) ktv.lastSync = 0;
       if (ktv.times && ktv.times.length){
         const lt2 = sc.curT - ktv.offset;
-        let kk = -1;
-        for (let i = 0; i < ktv.times.length; i++){ if (ktv.times[i] <= lt2 + 0.4) kk = i; else break; }
+        const kk = lastLE(ktv.times, lt2 + 0.4);
         if (kk >= 0){ ktv.i = kk; if (typeof renderKtv === 'function') renderKtv(); }
       }
       seekPlay(Math.max(0, sc.curT), ktv.rec ? !ktv.paused : true);

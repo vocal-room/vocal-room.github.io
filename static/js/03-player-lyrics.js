@@ -817,13 +817,13 @@ function sanitizeWordTimings(words){
   });
 }
 function setLyrics(lines, times, words){
-  ktv.lines = lines; ktv.times = times && times.length===lines.length ? times : null;
+  ktv.lines = lines; ktv.times = times && times.length===lines.length ? times.slice() : null;
+  if (ktv.times) for (let i = 1; i < ktv.times.length; i++) if (ktv.times[i] < ktv.times[i-1]) ktv.times[i] = ktv.times[i-1];   // 保證由小到大（lastLE 靠這個）：逐句校正偶爾會讓相鄰兩句前後顛倒
   ktv.words = ktv.times && words && words.length===lines.length ? sanitizeWordTimings(words) : null;
   ktv.i = ktv.times ? -1 : (lines.length ? 0 : -1); ktv.sing = -1;
   ktv.lineRel = null; ktv.lineSil = null; ktv.syncInfo = null;   // 對時可信度：setLineMeta 再填
   lyTrustSet(null);   // 頁面自己拿的整句歌詞（lrclib、沒逐字）＝不可信；小幫手的歌詞由 setLineMeta 換成 sync_ok
   ktv.lyLoop = {set: new Set(), locked: false, lastJump: 0, segIdx: 0};
-  if (typeof ui !== 'undefined') ui.lmSingLoopOpen = false;
   resetStats(); buildList(); renderKtv(); renderSyncWarn(); placeLyView();
   if (typeof renderListenLyrics === 'function') renderListenLyrics();
   syncLyFullUI();
@@ -879,7 +879,7 @@ function makeLyFullBar(id){
 }
 // 左欄（電腦）／播放條下（手機）的提示列永遠緊貼在 #lyView 上面（#lyView 會被搬來搬去）
 // 手機全部歌詞模式：整首歌詞改用音高條下面的大框（#lyBigList），提示列跟著貼在大框上面
-function lyBigMob(){ const a = $('app'); return !!(a && a.classList.contains('lyBarMode') && window.matchMedia && window.matchMedia('(max-width:700px)').matches); }
+function lyBigMob(){ const a = $('app'); return !!(a && !ui.listenSingTab && a.classList.contains('lyBarMode') && window.matchMedia && window.matchMedia('(max-width:700px)').matches); }
 function placeLyFullBar(){
   const b = makeLyFullBar('lyFullBar');
   const big = $('lyBigList'), lv = $('lyView');
@@ -992,7 +992,6 @@ function applyLyFull(){
   if (typeof pipSig !== 'undefined') pipSig = '';
   if (typeof syncPipLyrics === 'function') syncPipLyrics();
   if (typeof dlOpen !== 'undefined' && dlOpen && typeof syncDesktopLyrics === 'function') syncDesktopLyrics(true);
-  if (typeof syncSingLoopPopCur === 'function') syncSingLoopPopCur(false);
 }
 function setLyFullPref(m){
   if (!ktv.song || (m !== 'full' && m !== 'follow')) return;
@@ -1007,15 +1006,11 @@ function lyFullOnReport(){
   ktv.lyBarOn = true;
   applyLyFull();
 }
-// #lyView 被 placeLyView 搬到手機播放條下或搬回左欄時，提示列跟著過去
 _onReady(() => {
   let fitT = 0;
   const refit = () => { clearTimeout(fitT); fitT = setTimeout(() => { placeLyFullBar(); fitBigList(); }, 120); };
   window.addEventListener('resize', refit, {passive: true});
   window.addEventListener('orientationchange', refit, {passive: true});
-  if (typeof MutationObserver !== 'function') return;
-  const mo = new MutationObserver(() => { if (_lyFullBars.lyFullBar || ktv.lyBarOn) placeLyFullBar(); });
-  for (const id of ['lyDrawer', 'mobLySlot']){ const n = $(id); if (n) mo.observe(n, {childList: true}); }
 });
 const lineSilent = k => !!(ktv.lineSil && ktv.lineSil[k]);
 const lineUnsure = k => !!(ktv.lineRel && ktv.lineRel[k] === 0 && !lineSilent(k));
@@ -1573,7 +1568,8 @@ function updateSkipIntroBtn(curSec){
   const firstStart = inPlayState ? introFirstStart() : null;
   const target = firstStart != null ? Math.max(0, firstStart - 5) : null;
   const cur = isNum(curSec) ? curSec : (ytTime() || 0);
-  b.hidden = !(inPlayState && firstStart != null && firstStart > 6 && cur < target);
+  const hide = !(inPlayState && firstStart != null && firstStart > 6 && cur < target);
+  if (b.hidden !== hide) b.hidden = hide;
 }
 function skipIntro(){
   const firstStart = introFirstStart();
@@ -1655,16 +1651,16 @@ function updateSongSeek(t, force){
     if (Math.abs(Number(sk.max) - max) > 0.5) sk.max = maxStr;
     sk.value = curStr;
     paintRange(sk);
-    $('songCurTxt').textContent = curTxt;
-    $('songDurTxt').textContent = durTxt;
+    setTxt($('songCurTxt'), curTxt);
+    setTxt($('songDurTxt'), durTxt);
     updateSkipIntroBtn(cur);
   }
   if (railOn){
     if (Math.abs(Number(rsk.max) - max) > 0.5) rsk.max = maxStr;
     rsk.value = curStr;
     paintRange(rsk);
-    if ($('railCurTxt')) $('railCurTxt').textContent = curTxt;
-    if ($('railDurTxt')) $('railDurTxt').textContent = durTxt;
+    setTxt($('railCurTxt'), curTxt);
+    setTxt($('railDurTxt'), durTxt);
   }
   if (dockOn && (!ktv.playing || force) && typeof updateMiniDockSeek === 'function'){
     updateMiniDockSeek(cur, dur);
@@ -1696,8 +1692,7 @@ function previewSeekLine(val){
   const pv = $('seekPreview'); if (!pv) return -1;
   if (!ktv.times || !ktv.times.length){ pv.textContent = mmss(val) || '0:00'; pv.hidden = false; return -1; }
   const lt = val - ktv.offset;
-  let k = 0;
-  for (let i = 0; i < ktv.times.length; i++){ if (ktv.times[i] <= lt + 0.5) k = i; else break; }
+  const k = Math.max(0, lastLE(ktv.times, lt + 0.5));
   const txt = (ktv.lines && ktv.lines[k]) ? ktv.lines[k] : '';
   pv.textContent = (mmss(val) || '0:00') + '・第 ' + (k + 1) + ' 句：' + txt;
   pv.hidden = false;
@@ -1713,8 +1708,7 @@ function commitSongSeek(){
   if (ktv.rec) ktv.lastSync = 0;
   if (ktv.times && ktv.times.length){
     const lt = val - ktv.offset;
-    let k = -1;
-    for (let i = 0; i < ktv.times.length; i++){ if (ktv.times[i] <= lt + 0.5) k = i; else break; }
+    const k = lastLE(ktv.times, lt + 0.5);
     if (k >= 0){
       ktv.i = k; renderKtv();
     }
@@ -1855,12 +1849,10 @@ const lyPickDrag = {active: false, val: true, lastK: -1};
 window.addEventListener('pointermove', e => {
   if (!lyPickDrag.active) return;
   const hit = document.elementFromPoint(e.clientX, e.clientY);
-  const row = hit && hit.closest ? hit.closest('#lyView .lyline, #lmSingLoopPop .lmSingLoopRow') : null;
+  const row = hit && hit.closest ? hit.closest('#lyView .lyline') : null;
   if (!row) return;
-  const rawK = row.dataset.k != null ? row.dataset.k : row.dataset.idx;
-  if (rawK == null) return;
-  const k = +rawK;
-  if (!isFinite(k) || k === lyPickDrag.lastK) return;
+  const k = +row.dataset.k;
+  if (k === lyPickDrag.lastK) return;
   const lo = Math.min(lyPickDrag.lastK, k), hi = Math.max(lyPickDrag.lastK, k);
   const lp = lyLoopState();
   for (let i = lo; i <= hi; i++){
@@ -1971,21 +1963,13 @@ function renderLyLoopUI(){
     v.classList.toggle('ly-loop-locked', has && lp.locked);
   }
   if (bar){
-    bar.hidden = !has;
-    if (has){
+    bar.classList.toggle('none', !has);   // 沒選句：練唱左邊留著當說明列（不跑位），其他地方收起來
+    if (!has) { setTxt(info, '點句跳轉，↻ 選重複'); info.title = '點一句就從那句開始；按 ↻（可按住上下拖曳）選起來重複練'; }
+    else {
       const cnt = lp.set.size;
       const segs = lyLoopSegments();
-      if (info){
-        if (lp.locked){
-          const segTxt = segs.length > 1 ? (' · ' + segs.length + ' 段') : '';
-          info.textContent = (ktv.times && !ktv.solo) ? ('重複中 · ' + cnt + ' 句' + segTxt) : ('已固定 · ' + cnt + ' 句');
-        } else if (segs.length === 1){
-          const s = segs[0];
-          info.textContent = '已選 ' + cnt + ' 句（第 ' + (s.a + 1) + (cnt > 1 ? '–' + (s.b + 1) : '') + ' 句）';
-        } else {
-          info.textContent = '已選 ' + cnt + ' 句（' + segs.length + ' 段）';
-        }
-      }
+      setTxt(info, '已選 ' + cnt + ' 句');
+      info.title = '第 ' + segs.map(s => s.a === s.b ? s.a + 1 : (s.a + 1) + '–' + (s.b + 1)).join('、') + ' 句' + (lp.locked ? '，重複中' : '');
       if (lockBtn){
         lockBtn.classList.toggle('on', !!lp.locked);
         lockBtn.setAttribute('aria-pressed', lp.locked ? 'true' : 'false');
@@ -1996,7 +1980,6 @@ function renderLyLoopUI(){
       }
     }
   }
-  if (typeof syncListenLyLoopUI === 'function') syncListenLyLoopUI();
 }
 function markList(forceRebuild){
   const map = songMap();
@@ -2019,6 +2002,7 @@ function markList(forceRebuild){
   rows.forEach((d,k)=>{
     const isCur = !full && k === ktv.i;
     d.classList.toggle('cur', isCur);
+    d.classList.toggle('near', full && k === ktv.i);   // 時間不準：只微微標「大約唱到這裡」
     const s = lineScore(k);
     const dotCls = 'dot' + (s ? ' '+s : (map[k]==='learned' ? ' good' : ''));
     if (d.firstChild.className !== dotCls) d.firstChild.className = dotCls;   // 沒變就不寫（跟 syncLyDot 一樣；每換一句少 50 次屬性改寫）
@@ -2055,7 +2039,7 @@ function syncLyDot(k){
   if (row.firstChild.className !== cls) row.firstChild.className = cls;
 }
 function scrollListTo(k){
-  if (performance.now() < listHold || lyFull()) return;   // 全部歌詞模式不自動捲（讓人自己看整首）
+  if (performance.now() < listHold || (lyFull() && !ui.listenSingTab)) return;   // 全部歌詞模式不自動捲（讓人自己看整首）；練唱時沒空自己捲，照樣帶到大約的位置
   const v = $('lyView'), c = v.children[k]; if (!c) return;
   const top = c.offsetTop, bot = top + c.offsetHeight, vt = v.scrollTop, vb = vt + v.clientHeight;
   if (top < vt || bot > vb - c.offsetHeight) v.scrollTo({top: Math.max(0, top - v.clientHeight/3), behavior:'smooth'});
@@ -2117,7 +2101,6 @@ function renderKtv(){
   if (typeof syncPipLyrics === 'function') syncPipLyrics();
   if (typeof syncListenLyricsCur === 'function') syncListenLyricsCur();
   if (typeof dlOpen !== 'undefined' && dlOpen && typeof syncDesktopLyrics === 'function') syncDesktopLyrics(false);
-  if (typeof syncSingLoopPopCur === 'function') syncSingLoopPopCur(false);
 }
 function lineEnd(k){   // lyric time when line k's singing ends
   if (ktv.words && ktv.words[k] && ktv.words[k].length){ const w = ktv.words[k][ktv.words[k].length-1]; return w[0] + w[1]; }
@@ -2176,8 +2159,8 @@ function ktvTick(){
   if (typeof PerfSched !== 'undefined' && PerfSched.shouldRunLaneRaf()) PerfSched.wake();
   if (ktv.rec){
     const recTxt = ktv.paused ? '⏸ 暫停中 '+mmss(recSecs(ktv.paused)) : '● 錄音中 '+mmss(recSecs(nowMs));
-    $('recChip').textContent = recTxt;
-    if ($('lmSingRecChip')) $('lmSingRecChip').textContent = recTxt;
+    setTxt($('recChip'), recTxt);
+    setTxt($('lmSingRecChip'), recTxt);
   }
   if (ktv.solo) return;
   const t = activePlayTime(); if (t == null) return;
@@ -2263,8 +2246,8 @@ function ktvTick(){
   if (d){
     if (d.phase !== 'listen' && lt < T[d.k]) hint = '●'.repeat(Math.max(1, Math.min(3, Math.ceil((T[d.k] - lt) * 3))));
   } else {
-    let u = -1; for (let j=0;j<T.length;j++){ if (T[j] > lt){ u = j; break; } }
-    if (u >= 0){
+    const u = lastLE(T, lt) + 1;
+    if (u < T.length){
       const gap = u > 0 ? T[u] - lySingEnd(u-1) : T[u], left = T[u] - lt;
       const inGap = u === 0 || lt > lySingEnd(u-1) + 0.5;
       if (gap >= (typeof KTV_COUNTIN_GAP !== 'undefined' ? KTV_COUNTIN_GAP : 3) && left <= 3) hint = '●'.repeat(Math.max(1, Math.ceil(left)));
@@ -2282,7 +2265,7 @@ function ktvTick(){
       prevK = k;
     }
   }
-  $('kHint').textContent = hint;
+  setTxt($('kHint'), hint);
   if (show < 0) return;
   if (ktv.spans && ktv.words[show]){
     const ws = ktv.wstats[show] || [], marks = ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started), ref = ktv.stats[show] && ktv.stats[show].ref;
@@ -2301,12 +2284,9 @@ function ktvTick(){
           if (s && s.slide) g = '滑'; if (s && s.fall) g = '掉';   // 開口滑上來／句尾掉：用字，不用箭頭
           cls += ' ' + mk;
         }
-        sp.className = cls; if (g) sp.dataset.g = g; else delete sp.dataset.g;
+        setCls(sp, cls); lyWordMark(sp, g);
       }
-      else {
-        if (f > 0){ sp.className = 'w now'; delete sp.dataset.g; sp.style.setProperty('--p', lyPctStr(f)); }
-        else { sp.className = 'w'; delete sp.dataset.g; }
-      }
+      else { lyPaintWord(sp, 'w', f); lyWordMark(sp, ''); }
     });
   } else if (!ktv.words){
     $('kBar').style.width = lyLinePct(show, ltLy) + '%';
@@ -2318,8 +2298,9 @@ function ktvTick(){
 function lyActiveLineAt(lt){
   const T = ktv.times;
   if (!T || !T.length || lt == null) return -1;
-  let show = -1;
-  for (let j = 0; j < T.length; j++){
+  // 切換點落在 [T[j]-0.06, T[j]]：先找句首已經到的最後一句，再看下一句（們）是不是提早切入
+  let show = lastLE(T, lt);
+  for (let j = show + 1; j < T.length; j++){
     let sw = T[j] - 0.06;
     if (j > 0){
       const pe = lineEnd(j - 1);
@@ -2377,6 +2358,12 @@ function lyLineFrac(k, lt){
 }
 // 沒逐字時間的句子拆成小段顯示時：整句進度 lf 換算成第 [a, b)（佔整句 0..1 的比例區間）這一段唱到幾成
 function lyTokFrac(lf, a, b){ return b > a ? Math.max(0, Math.min(1, (lf - a) / (b - a))) : (lf >= b ? 1 : 0); }
+// 一個字照唱到幾成上色（所有歌詞畫面共用）：base＋' done'／' now'（now 才有 --p）
+function lyPaintWord(sp, base, f){
+  setCls(sp, f >= 1 ? base + ' done' : (f > 0 ? base + ' now' : base));
+  if (f > 0 && f < 1) sp.style.setProperty('--p', lyPctStr(f));
+}
+function lyWordMark(sp, g){ if ((sp.dataset.g || '') === g) return; if (g) sp.dataset.g = g; else delete sp.dataset.g; }
 function lyPctStr(f){ return (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; }
 // 不改狀態的「現在亮哪一句」（音高條底列／子母小窗／迷你列／桌面歌詞共用；與 lyShowAt 同規則但不推進 pin 計時）
 function lyCurLine(lt){
@@ -2401,11 +2388,7 @@ function lyListFill(show, ltLy){
   const ws = ktv.words && ktv.words[show], lsps = ktv.lyListSpans;
   if (lsps && ws){
     ws.forEach((w, k) => {
-      const lsp = lsps[k]; if (!lsp) return;
-      const f = lyWordFrac(show, k, ltLy);
-      if (f >= 1){ if (lsp.className !== 'lyw done') lsp.className = 'lyw done'; }
-      else if (f > 0){ if (lsp.className !== 'lyw now') lsp.className = 'lyw now'; lsp.style.setProperty('--p', lyPctStr(f)); }
-      else if (lsp.className !== 'lyw') lsp.className = 'lyw';
+      if (lsps[k]) lyPaintWord(lsps[k], 'lyw', lyWordFrac(show, k, ltLy));
     });
     return;
   }
@@ -2942,8 +2925,8 @@ function focusCue(f){
 function bigCueLine(T, ends, lt, lead, minWin){
   if (!Array.isArray(T) || lt == null || !isFinite(lt)) return -1;
   lead = lead == null ? 2 : lead; minWin = minWin == null ? 0.8 : minWin;
-  let u = -1; for (let j = 0; j < T.length; j++){ if (T[j] > lt){ u = j; break; } }
-  if (u < 0) return -1;
+  const u = lastLE(T, lt) + 1;
+  if (u >= T.length) return -1;
   const from = Math.max(T[u] - lead, u > 0 && ends && isFinite(ends[u-1]) ? ends[u-1] + 0.15 : -1e9);
   if (T[u] - from < minWin || lt < from) return -1;
   return u;

@@ -533,13 +533,12 @@ function syncHomeDefaultTab(){
   if (typeof renderAppSidebar === 'function') renderAppSidebar();
   /* 不再自動同步 YouTube 喜歡（會耗使用者 API 額度）：只有按愛心或手動「立即同步」才送 */
 }
+// 首頁最上面兩塊（正在播放／繼續、快速回到最近常聽）：每個分類都在，切分類不會忽然不見、下面也不跳動；只有打字搜尋時讓位
+function homeTopShown(){ return ui.state === 'empty' && !ui.other && !$('kSong').value.trim(); }
 function renderHomeHero(){
   const card = $('homeHeroCard');
   if (!card) return;
-  const key = ui.homeTab || 'explore';
-  const searching = !!($('kSong') && $('kSong').value.trim());
-  const allowShow = ui.state === 'empty' && !ui.other && key !== 'explore' && key !== 'recent' && !searching;
-  if (!allowShow){
+  if (!homeTopShown()){
     card.hidden = true;
     return;
   }
@@ -576,8 +575,7 @@ function renderHomeHero(){
     };
     fromHistory = true;
   } else {
-    const lid = key.startsWith('pl:') ? key.slice(3) : '';
-    const plItems = inlinePlaylistItems(pl.data, lid, '', '');
+    const plItems = inlinePlaylistItems(pl.data, '', '', '');
     const fb = plItems[0] || (pl.data && Array.isArray(pl.data.items) ? pl.data.items[0] : null);
     if (fb && fb.vid){
       hero = {
@@ -736,10 +734,7 @@ function renderHomeHero(){
 function renderHomeQuickRec(){
   const sec = $('homeQuickRec'), grid = $('homeQuickGrid');
   if (!sec || !grid) return;
-  const key = ui.homeTab || 'explore';
-  const searching = !!($('kSong') && $('kSong').value.trim());
-  const allowShow = ui.state === 'empty' && !ui.other && key !== 'explore' && key !== 'recent' && !searching;
-  if (!allowShow){
+  if (!homeTopShown()){
     sec.hidden = true;
     return;
   }
@@ -6404,24 +6399,21 @@ function goPickSong(){
   if (typeof saveTabCur === 'function') saveTabCur({ view: 'home' });
 }
 const narrow = () => !!(window.matchMedia && window.matchMedia('(max-width:700px)').matches);
+// 整首歌詞清單（#lyView＋上面的選句列）全站只有一份，放哪裡只由這裡決定：
+// 練唱分頁＝音高條左邊；手機的舊練唱畫面＝播放條下面；其他＝左欄（歌詞地圖 #progress 上面）
 function placeLyView(){
-  const lv = $('lyView'), slot = $('mobLySlot'), dr = $('lyDrawer'), pr = $('progress'), bar = $('lyLoopBar');
-  if (!lv || !slot || !dr) return;
-  const wantMob = narrow() && !ui.other && (ui.state === 'ready' || ui.state === 'singing') && ktv.lines.length > 0;
-  if (wantMob){
-    if (bar && bar.parentNode !== slot) slot.appendChild(bar);
-    if (lv.parentNode !== slot) slot.appendChild(lv);
-    slot.hidden = false;
+  const lv = $('lyView'), mob = $('mobLySlot'), drawer = $('lyDrawer');
+  const inMob = narrow() && !ui.other && (ui.state === 'ready' || ui.state === 'singing') && ktv.lines.length > 0;
+  const home = ui.listenSingTab ? $('lmSingLy') : inMob ? mob : drawer;
+  mob.hidden = home !== mob;
+  if (lv.parentNode !== home){
+    const before = home === drawer ? $('progress') : null;
+    home.insertBefore($('lyLoopBar'), before);
+    home.insertBefore(lv, before);
+    placeLyFullBar();
     requestAnimationFrame(() => scrollListTo(ktv.i));
-  } else {
-    if (lv.parentNode !== dr){
-      if (pr && pr.parentNode === dr) dr.insertBefore(lv, pr);
-      else dr.appendChild(lv);
-    }
-    if (bar && bar.parentNode !== dr) dr.insertBefore(bar, lv);
-    slot.hidden = true;
   }
-  if (typeof fitBigList === 'function') requestAnimationFrame(fitBigList);
+  requestAnimationFrame(fitBigList);
 }
 function setLyDrawer(open){
   const a = $('app'); if (!a) return; open = !!open;

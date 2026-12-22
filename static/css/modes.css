@@ -389,12 +389,10 @@
     box-sizing:border-box;
     overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
   }
-  /* 直屏練唱（展開底部調音條時）：右欄待播歌單與左欄練唱區同步於底部預留 52px 緩衝並柔和淡出，絕不被底部調音條壓字 */
+  /* 直屏練唱（展開底部調音條時）：右欄待播歌單與左欄練唱區同步於底部預留 54px 緩衝，最後一列不被底部調音條壓字 */
   #app.listenMode.lmSingOn:not(.lmShowVideo) #lmQueuePanel .lmQScroll,
   #app.listenMode.lmSingOn:not(.lmShowVideo) #lmRecentPanel{
     padding-bottom:54px;
-    mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 58px),transparent calc(100% - 44px));
-    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 58px),transparent calc(100% - 44px));
   }
   #app.listenMode.lmSingOn:not(.lmShowVideo) #lmSingRecBar{
     gap:4px;padding:0 0 6px;
@@ -649,10 +647,10 @@
     padding-bottom:64px;
   }
   #app.listenMode.lmSingOn:not(.gtrListenOn):not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost{
-    order:1;
     gap:0;
     justify-content:space-between;
   }
+  #app.listenMode.lmSingOn #lmSingBody{order:1}
   /* 音高跑道：無厚灰框，彈性填滿整個中段垂直空間 */
   #app.listenMode.lmSingOn:not(.gtrListenOn):not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #stripRow{
     order:1;
@@ -724,9 +722,6 @@
   #app.listenMode.lmSingOn:not(.gtrListenOn):not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar button{
     border:none;border-radius:999px;padding:0 11px;
   }
-  #app.listenMode.lmSingOn:not(.gtrListenOn):not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmSingLoopPop{
-    top:0;right:10px;bottom:94px;left:0;
-  }
 }
 #lmRight{position:relative;z-index:1;display:flex;flex-direction:column;min-width:0;min-height:0;gap:10px}
 #lmTabs{display:flex;align-items:center;gap:4px 6px;flex:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -765,16 +760,14 @@
 .lmTab.on{color:#fff;background:rgba(255,255,255,.11)}
 #lmQueueBadge{font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.09);color:var(--muted);font-variant-numeric:tabular-nums}
 #lmSourceTag{margin-left:auto;flex:0 1 auto;min-width:0;max-width:min(340px,42%);font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#listenLyrics{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:18px 18px 44% 6px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth;
-  mask-image:linear-gradient(180deg,#000 0%,#000 88%,transparent 100%);
-  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 88%,transparent 100%)}
+#listenLyrics{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:18px 18px 44% 6px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
 #listenLyrics::-webkit-scrollbar{width:4px;height:4px}
 #listenLyrics::-webkit-scrollbar-track{background:transparent}
 #listenLyrics::-webkit-scrollbar-thumb{background:transparent;border-radius:99px;transition:background .16s}
 #listenLyrics:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15)}
 #listenLyrics::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.28)}
 #listenLyrics::-webkit-scrollbar-button{display:none;width:0;height:0}
-.lm-line{position:relative;font-size:clamp(var(--ly-lm),1.7vw,var(--ly-lm-cur));font-weight:700;line-height:1.42;color:rgba(232,238,250,.44);padding:6px 68px 6px 8px;border-radius:10px;cursor:pointer;transform-origin:left center;transform:scale(1);transition:transform .18s cubic-bezier(.22,1,.36,1),color .12s ease;word-break:break-word;overflow-wrap:anywhere}
+.lm-line{position:relative;font-size:clamp(var(--ly-lm),1.7vw,var(--ly-lm-cur));font-weight:700;line-height:1.42;color:rgba(232,238,250,.44);padding:6px 68px 6px 8px;border-radius:10px;cursor:pointer;transform-origin:left center;transition:transform .18s cubic-bezier(.22,1,.36,1),color .12s ease;word-break:break-word;overflow-wrap:anywhere}
 .lm-line:hover{color:rgba(255,255,255,.92);background:rgba(255,255,255,.04)}
 .lm-line.past{color:rgba(210,220,240,.26)}
 .lm-line.cur{font-size:clamp(var(--ly-lm),1.7vw,var(--ly-lm-cur));font-weight:700;line-height:1.42;color:#ffffff;background:transparent;text-shadow:none;transform:scale(1.045)}
@@ -819,110 +812,6 @@
 #lmSingStart .ico{width:9px;height:9px;color:#ffffff}
 #lmSingStop{background:var(--accent) !important;color:#080a10 !important}
 #lmSingCancel{color:#ffb3a8 !important}
-#lmSingLoopBtn.open{background:rgba(255,255,255,.14);color:#fff}
-#lmSingLoopBtn.ready{background:rgba(124,155,255,.12);color:#cddbff}
-#lmSingLoopBtn.ready:hover{background:rgba(124,155,255,.22);color:#fff}
-#lmSingLoopBtn.on{background:var(--accent-bg);color:var(--accent-fg);padding-right:6px}
-#lmSingLoopBtn.on:hover{background:rgba(124,155,255,.26);color:#fff}
-#lmSingLoopBtn .lmSingLoopX{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:18px;height:18px;border-radius:999px;margin-left:2px;
-  font-size:10.5px;line-height:1;color:inherit;background:rgba(255,255,255,.10);
-  transition:background .12s ease,color .12s ease;
-}
-#lmSingLoopBtn .lmSingLoopX:hover{background:rgba(255,255,255,.24);color:#fff}
-/* 練唱頁原地展開「選句重複練」極簡深色毛玻璃面板（不切出練唱頁！） */
-.lmSingLoopPop{
-  position:absolute;top:38px;right:0;bottom:0;left:0;z-index:24;
-  display:flex;flex-direction:column;padding:4px 0 2px;
-  background:rgba(6,8,13,.62);
-  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  box-sizing:border-box;
-  animation:lmSingLoopIn .15s ease-out;
-}
-.lmSingLoopPop[hidden]{display:none !important}
-@keyframes lmSingLoopIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-.lmSingLoopSheet{
-  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
-  border-radius:14px;overflow:hidden;
-  background:rgba(13,16,24,.94);
-  backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);
-  border:1px solid rgba(255,255,255,.11);
-  box-shadow:0 20px 54px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.06);
-}
-.lmSingLoopHead{
-  flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  padding:10px 14px;
-  border-bottom:1px solid rgba(255,255,255,.08);
-  background:rgba(255,255,255,.025);
-}
-.lmSingLoopTitleWrap{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;flex-wrap:wrap}
-.lmSingLoopTitle{font-size:13px;font-weight:700;color:#eef2fa;white-space:nowrap}
-.lmSingLoopCount{
-  font-size:11.5px;font-weight:600;color:var(--muted);
-  padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);
-  font-variant-numeric:tabular-nums;white-space:nowrap;
-}
-.lmSingLoopCount.on{background:var(--accent-bg);color:var(--accent-fg)}
-.lmSingLoopActs{flex:none;display:inline-flex;align-items:center;gap:6px}
-.lmSingLoopLockBtn,.lmSingLoopClearBtn,.lmSingLoopCloseBtn{
-  height:28px;min-height:28px;border-radius:999px;border:none;
-  font-size:12px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;
-  transition:background .14s ease,color .14s ease,opacity .14s ease;
-}
-.lmSingLoopLockBtn{padding:0 12px;background:var(--accent);color:#090b12}
-.lmSingLoopLockBtn:hover:not(:disabled){filter:brightness(1.08)}
-.lmSingLoopLockBtn.on{background:rgba(229,100,100,.22);color:#ffc4be}
-.lmSingLoopLockBtn.on:hover{background:rgba(229,100,100,.34);color:#fff}
-.lmSingLoopLockBtn:disabled{opacity:.38;cursor:default}
-.lmSingLoopClearBtn{padding:0 10px;background:rgba(255,255,255,.06);color:var(--muted)}
-.lmSingLoopClearBtn:hover:not(:disabled){background:rgba(255,255,255,.12);color:#fff}
-.lmSingLoopClearBtn:disabled{opacity:.35;cursor:default}
-.lmSingLoopCloseBtn{
-  width:28px;min-width:28px;padding:0;
-  display:inline-flex;align-items:center;justify-content:center;
-  background:transparent;color:var(--muted);font-size:13px;
-}
-.lmSingLoopCloseBtn:hover{background:rgba(255,255,255,.10);color:#fff}
-.lmSingLoopList{
-  flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;
-  padding:8px 10px 18px;display:flex;flex-direction:column;gap:3px;
-  overscroll-behavior:contain;user-select:none;
-}
-.lmSingLoopList::-webkit-scrollbar{width:5px}
-.lmSingLoopList::-webkit-scrollbar-track{background:transparent}
-.lmSingLoopList::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:99px}
-.lmSingLoopList::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.28)}
-.lmSingLoopRow{
-  flex:none;display:flex;align-items:center;gap:10px;
-  padding:8px 10px;border-radius:9px;cursor:pointer;
-  color:rgba(220,228,244,.72);background:transparent;
-  transition:background .12s ease,color .12s ease,box-shadow .12s ease;
-}
-.lmSingLoopRow:hover{background:rgba(255,255,255,.055);color:#f4f7ff}
-.lmSingLoopRow.cur{color:#ffffff;background:rgba(255,255,255,.075)}
-.lmSingLoopRow.cur .lmSingLoopNum{color:var(--accent-fg);font-weight:700}
-.lmSingLoopRow.sel{color:#f4f7ff;background:rgba(124,155,255,.12);box-shadow:inset 3px 0 0 rgba(124,155,255,.78)}
-.lmSingLoopRow.sel:hover{background:rgba(124,155,255,.17)}
-.lmSingLoopRow.locked{color:#ffffff;background:rgba(124,155,255,.17);box-shadow:inset 3px 0 0 var(--accent)}
-.lmSingLoopNum{
-  flex:none;width:24px;text-align:right;font-size:11.5px;color:var(--dim);
-  font-variant-numeric:tabular-nums;
-}
-.lmSingLoopChk{
-  flex:none;width:19px;height:19px;border-radius:50%;
-  border:1.5px solid rgba(255,255,255,.28);background:transparent;color:transparent;
-  display:inline-flex;align-items:center;justify-content:center;
-  touch-action:none;transition:background .12s ease,border-color .12s ease,color .12s ease;
-}
-.lmSingLoopChk .ico{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.lmSingLoopRow:hover .lmSingLoopChk{border-color:rgba(255,255,255,.52)}
-.lmSingLoopRow.sel .lmSingLoopChk{border-color:var(--accent);background:var(--accent);color:#090b12}
-.lmSingLoopTxtWrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.lmSingLoopTxt{font-size:14.5px;font-weight:600;line-height:1.38;word-break:break-word;overflow-wrap:anywhere}
-.lmSingLoopRow.cur .lmSingLoopTxt{font-weight:700}
-.lmSingLoopSub{font-size:11.5px;color:var(--muted);line-height:1.3}
-.lmSingLoopEmpty{margin:auto;padding:28px 16px;font-size:14px;color:var(--muted);text-align:center}
 #lmSingRecBar .lmSingMeta{background:transparent;color:var(--muted);font-weight:500;padding:0 7px}
 #lmSingRecBar .lmSingMeta:hover{background:rgba(255,255,255,.07);color:#fff}
 #lmSingRecBar .lmSingMeta::before{content:'';width:5.5px;height:5.5px;border-radius:50%;flex:none;background:var(--dim)}
@@ -933,6 +822,33 @@
 #lmSingMelBtn:not([hidden]){margin-left:auto}
 #lmSingMelBtn[hidden] + #lmSingFitBtn:not([hidden]){margin-left:auto}
 #lmSingRecChip{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffc4be;white-space:nowrap}
+/* 練唱左邊的整首歌詞：點一句跳過去、按 ↻ 選起來重複（電腦在音高條左邊；手機太窄，放音高條下面） */
+#lmSingPanel{container:sing / inline-size}
+#lmSingBody{flex:1 1 auto;min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr) / clamp(158px,27%,272px) minmax(0,1fr);gap:0 10px}
+#lmSingLy{min-width:0;min-height:0;display:flex;flex-direction:column}
+#lmSingLy #lyLoopBar{height:30px;margin:0 0 4px;padding:0 4px 0 8px;box-sizing:border-box;border-radius:8px;font-size:12px}
+#lmSingLy #lyLoopBar.none{display:flex;background:transparent;border-color:transparent;color:var(--dim)}
+#lmSingLy #lyLoopBar.none button{display:none}
+#lmSingLy #lyLoopLock{height:22px;min-height:22px;padding:0 8px}
+#lmSingLy #lyLoopLock .ico{display:none}
+#lmSingLy #lyLoopClear{height:22px;min-height:22px;width:22px}
+#lmSingLy #lyView{flex:1 1 0;min-height:0;padding:0 2px 0 0;border:none;border-radius:0;background:none;box-shadow:none;scrollbar-gutter:stable;overscroll-behavior:contain}
+#lmSingLy .lyline{gap:7px;padding-left:7px;padding-right:4px;overflow-wrap:anywhere}
+#lmSingLy .lyline .lyPick{opacity:1;flex:0 0 22px;height:22px;margin-left:0}
+#lmSingLy .lyline:not(.inLoop) .lyPick{border-color:transparent;color:var(--dim)}
+#lmSingLy #lyView .lyline.near{background:rgba(255,255,255,.07);color:#fff}
+/* 左邊已經有整首歌詞：音高條下面不再重複寫上一句／下一句，只留「這句唱得如何」 */
+#lmSingHost :is(#kPrev,#kNextRow,.lyLab){display:none !important}
+#app.listenMode #lmSingHost #lyrics{position:relative}
+#app.listenMode #lmSingHost #lyStrip{position:absolute;right:6px;top:4px;z-index:1;width:auto;min-height:0;padding:0}
+#app.listenMode #lmSingHost #kPrevRow{flex:none;max-width:none}
+@container sing (max-width:479px){
+  /* 很矮的手機（瀏覽器上下列吃掉高度）放不下：整塊可以往下捲，不切掉按鈕 */
+  #lmSingBody{grid-template:minmax(366px,1fr) 108px / minmax(0,1fr);gap:4px 0;overflow-y:auto;scrollbar-width:none}
+  #lmSingLy{order:2}
+  #lmSingLy #lyLoopBar{height:26px;margin-bottom:2px}
+  #lmSingLy #lyView .lyline{min-height:38px;padding-top:4px;padding-bottom:4px}
+}
 #lmSingHost{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
 #app.listenMode.lmSingOn:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #stripRow,
 #app.listenMode.lmSingOn:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyrics{display:flex !important}
@@ -1089,7 +1005,7 @@
 .lmQScroll{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:1px;padding:0 2px 24px 0;scroll-padding-top:6px}
 /* 舒展 40×40 方圓角封面＋播放中白色三條動態聲波遮罩（YouTube Music 等級好點手感） */
 .lmQCovWrap{position:relative;width:var(--cov-sz,40px);height:var(--cov-sz,40px);border-radius:7px;overflow:hidden;background:var(--panel2);flex:none;box-shadow:0 2px 8px rgba(0,0,0,.40),inset 0 0 0 1px rgba(255,255,255,.07)}
-.lmQCov{width:100%;height:100%;object-fit:cover;object-position:center;transform:scale(1.08);display:block;border-radius:0;background:transparent;box-shadow:none}
+.lmQCov{width:108%;height:108%;max-width:none;margin:-4%;object-fit:cover;object-position:center;display:block;border-radius:0;background:transparent;box-shadow:none}
 .lmQEqOv{position:absolute;inset:0;background:rgba(7,9,14,.56);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(1px)}
 .lmQEq{display:inline-flex;align-items:flex-end;gap:2.5px;height:13px}
 .lmQEq i{display:block;width:2.4px;height:4px;border-radius:2px;background:#fff;animation:lmEqBounce .95s ease-in-out infinite}
@@ -1107,10 +1023,10 @@
 .lmQInfo{min-width:0;display:flex;flex-direction:column;gap:2px}
 .lmQSong{font-size:14px;font-weight:600;line-height:1.3;letter-spacing:-.005em;color:#eef2fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lmQArtist{font-size:12px;line-height:1.28;color:rgba(168,179,200,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:flex-start;max-width:100%}
-.lmQRow .lmQDur{grid-column:3;grid-row:1;justify-self:end;text-align:right;white-space:nowrap;font-size:12px;padding-right:2px;color:rgba(155,166,188,.58);font-variant-numeric:tabular-nums;transition:opacity .12s ease}
-.lmQRow:hover .lmQDur,.lmQRow:focus-within .lmQDur{opacity:0;pointer-events:none}
-.lmQRowActs{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:3px;opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,var(--q-row-hover-solid) 24%,var(--q-row-hover-solid));padding-left:20px;border-radius:8px;transition:opacity .12s ease}
-.lmQRow:hover .lmQRowActs,.lmQRow:focus-within .lmQRowActs{opacity:1;pointer-events:auto}
+.lmQRow .lmQDur{grid-column:3;grid-row:1;justify-self:end;text-align:right;white-space:nowrap;font-size:12px;padding-right:2px;color:rgba(155,166,188,.58);font-variant-numeric:tabular-nums}
+.lmQRow:hover .lmQDur,.lmQRow:focus-within .lmQDur{visibility:hidden}
+.lmQRowActs{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:3px;visibility:hidden;background:linear-gradient(90deg,transparent,var(--q-row-hover-solid) 24%,var(--q-row-hover-solid));padding-left:20px;border-radius:8px}
+.lmQRow:hover .lmQRowActs,.lmQRow:focus-within .lmQRowActs{visibility:visible}
 .lmQRow .lmQAdd,.lmQRow .lmQNext,.lmQRow .lmQDel,.lmQRow .lmQDislike{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:background .12s,color .12s}
 .lmQRow .lmQAdd:hover,.lmQRow .lmQNext:hover{background:rgba(255,255,255,.14);color:#fff}
 .lmQRow .lmQAdd.inPl{color:#9db8ff}
@@ -1132,8 +1048,8 @@
   .lmQRow,.lmQRow.upNext{grid-template-columns:38px minmax(0,1fr) auto auto;min-height:48px;column-gap:8px;padding:5px 4px}
   .lmQSong{font-size:13.5px}
   .lmQArtist{font-size:11.5px}
-  .lmQRow:hover .lmQDur,.lmQRow:focus-within .lmQDur{opacity:1;pointer-events:auto}
-  .lmQRowActs{position:static;transform:none;opacity:.84;pointer-events:auto;background:none;padding-left:0;gap:1px;grid-column:4;grid-row:1;justify-self:end}
+  .lmQRow:hover .lmQDur,.lmQRow:focus-within .lmQDur{visibility:visible}
+  .lmQRowActs{position:static;transform:none;visibility:visible;background:none;padding-left:0;gap:1px;grid-column:4;grid-row:1;justify-self:end}
   .lmQRow .lmQAdd,.lmQRow .lmQNext,.lmQRow .lmQDel,.lmQRow .lmQDislike{width:32px;height:32px;min-width:32px;min-height:32px}
   .lmQSecHead button{height:28px;min-height:28px;padding:0 8px}
 }
@@ -1539,7 +1455,7 @@
   font-size:12.5px;color:#dfe7ff;
   flex:0 0 auto;
 }
-#lyLoopBar[hidden]{display:none !important}
+#lyLoopBar.none{display:none}
 #lyLoopInfo{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 #lyLoopLock{
   flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
@@ -1631,7 +1547,7 @@
 .artAddBtn:hover{background:var(--accent-bg);color:var(--accent-fg);border-color:var(--accent-line)}
 .artAlWrap{position:relative;display:flex;flex-direction:column}
 .artAlWrap .artAlCard{flex:1 1 auto;width:100%}
-.artAlFavChip{position:absolute;top:12px;right:12px;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(10,12,18,.78);backdrop-filter:blur(6px);color:#e6ecfa;font-size:13px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s ease,color .12s ease,transform .12s ease}
+.artAlFavChip{position:absolute;top:12px;right:12px;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(10,12,18,.84);color:#e6ecfa;font-size:13px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s ease,color .12s ease,transform .12s ease}
 .artAlFavChip:hover{background:rgba(242,95,118,.28);color:#ff94a4;transform:scale(1.06)}
 .artAlFavChip.on{background:rgba(242,95,118,.26);border-color:rgba(242,95,118,.6);color:#ff6e84}
 .artAlActs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none}
@@ -1737,7 +1653,7 @@
 #plView .plRowMain{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;min-width:0;width:100%}
 #plView .plSleeve{display:block;position:relative;width:var(--cov-sz);height:var(--cov-sz);flex:none}
 #plView .plCovWrap{display:block;position:relative;z-index:1;width:100%;height:100%;border-radius:8px;overflow:hidden;background:linear-gradient(145deg,#1b1f2c,#11141d);box-shadow:0 2px 10px rgba(0,0,0,.4),inset 0 0 0 1px var(--line)}
-#plView .plCov{width:100%;height:100%;object-fit:cover;object-position:center;transform:scale(1.08);display:block;border-radius:0;background:transparent;box-shadow:none}
+#plView .plCov{width:108%;height:108%;max-width:none;margin:-4%;object-fit:cover;object-position:center;display:block;border-radius:0;background:transparent;box-shadow:none}
 #plView .plTxtWrap{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
 #plView .plTitleLine{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
 #plView .plRow .pt{font-size:14px;font-weight:600;color:#eef2fa;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -1751,8 +1667,6 @@
 #plView .diffBadge.easy::before{box-shadow:0 0 8px rgba(60,201,133,.52)}
 #plView .diffBadge.medium::before{box-shadow:0 0 8px rgba(217,168,78,.48)}
 #plView .diffBadge.hard::before{box-shadow:0 0 8px rgba(217,108,100,.52)}
-#plView .plRow .plNextBtn,#plView .plRow .plCatTagBtn,#plView .plRow .plFavBtn:not(.on){opacity:.36;transition:opacity .14s ease,color .14s ease,background .14s ease}
-#plView .plRow:hover .plNextBtn,#plView .plRow:hover .plCatTagBtn,#plView .plRow:hover .plFavBtn,#plView .plRow:focus-within .plNextBtn,#plView .plRow:focus-within .plCatTagBtn,#plView .plRow:focus-within .plFavBtn{opacity:1}
 #plView .plTag{font-size:11px;padding:2px 7px;border-radius:6px;border:none;background:rgba(255,255,255,.06);color:var(--muted)}
 #plView .plTag.run{background:rgba(124,155,255,.12);color:#b7ccff}
 #plView .plTag.bad{background:rgba(229,100,100,.12);color:#ef9a94}
@@ -1790,7 +1704,7 @@
   #plView{height:auto;overflow:visible;padding:4px 0 24px;gap:10px}
   #plView #plList{flex:none;overflow:visible}
   #plView #plList.plGridMode{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
-  #plView #plList.plGridMode .plRowActs{top:6px;right:6px;padding:2px 3px;gap:1px;border-radius:10px;background:var(--overlay-dim);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.76}
+  #plView #plList.plGridMode .plRowActs{top:6px;right:6px;padding:2px 3px;gap:1px;border-radius:10px;background:var(--overlay-dim);box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.76}
   #plView #plCatWrap{padding:0;border-radius:0}
   #plFiltNotice,#plFiltBanner,#plFiltActiveBar,.plFiltActive{padding:3px 4px 3px 10px !important;min-height:42px}
   .plFiltNoticeTxt{max-width:56vw !important}
@@ -2132,11 +2046,9 @@
   #miniRight,.miniBtn.sec{display:none}
 }
 /* 下一首插播按鈕（歌單列極簡圖示）與待播插播分區 */
-.plNextBtn{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:7px;border:none;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .14s,background .14s,color .14s}
-.plRow:hover .plNextBtn,.plNextBtn:focus-visible{opacity:1}
+.plNextBtn{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:7px;border:none;background:transparent;color:var(--dim);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .14s,color .14s}
 .plNextBtn:hover{background:rgba(255,255,255,.09);color:#fff;border:none}
 .plNextBtn .ico{width:14px;height:14px}
-@media (max-width:700px){.plNextBtn{opacity:.78}}
 
 /* ===== 朋友回報四項：頂列文字鈕（我的歌單／教學）、分類管理、多選整理、復原條、聚光燈導覽 ===== */
 #top #topRight .topIcoBtn.topTxtBtn{width:auto;min-width:34px;padding:0 10px;gap:5px;font-size:13px;font-weight:600;white-space:nowrap}
@@ -2368,8 +2280,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
 
 /* 歌單列：愛心＋⋯（更多），可點範圍 ≥40px，不再半透明 */
 #plView .plRowActs{gap:2px;padding:0 2px}
-#plView .plRow .plFavBtn,#plView .plRow .plMoreBtn{opacity:.85;width:40px;height:40px;min-width:40px;min-height:40px}
-#plView .plRow:hover .plFavBtn,#plView .plRow:hover .plMoreBtn{opacity:1}
+#plView .plRow .plFavBtn,#plView .plRow .plMoreBtn{width:40px;height:40px;min-width:40px;min-height:40px}
 .plMoreBtn{flex:none;padding:0;border-radius:10px;border:none;background:transparent;color:var(--muted);font-size:20px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .plMoreBtn:hover,.plMoreBtn:focus-visible{background:rgba(255,255,255,.08);color:#fff}
 .plMoreBtn.hasCat{color:#9eb5ff}
@@ -2728,14 +2639,8 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #app.listenMode.lmSingOn #lmSingRecBar #lmSingStart{
     height:38px;min-height:38px;padding:0 16px;font-size:13.5px;
   }
-  #app.listenMode.lmSingOn #lmSingLoopPop{
-    top:44px;bottom:0;padding:2px 0 0;
-  }
-  #app.listenMode.lmSingOn .lmSingLoopHead{padding:8px 10px;gap:6px}
-  #app.listenMode.lmSingOn .lmSingLoopRow{padding:9px 8px;gap:8px}
-  #app.listenMode.lmSingOn .lmSingLoopTxt{font-size:14px}
   #app.listenMode.lmSingOn #lmSingHost #stripRow{
-    flex:1 1 auto;min-height:300px;max-height:none;
+    flex:1 1 auto;min-height:220px;max-height:none;
   }
   #app.listenMode.lmSingOn #lmSingHost #laneTop{
     height:38px;min-height:38px;max-height:38px;padding:0 6px;gap:4px;
@@ -2746,7 +2651,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     height:32px;min-height:32px;padding:0 10px;font-size:12px;
   }
   #app.listenMode.lmSingOn #lmSingHost #laneWrap{
-    flex:1 1 auto;min-height:268px;height:auto;
+    flex:1 1 auto;min-height:180px;height:auto;
   }
   #app.listenMode.lmSingOn #lmSingHost #earTip{
     padding:4px 8px;font-size:11.5px;
@@ -3259,7 +3164,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
    全部歌詞＝整首一樣亮、只把「大約唱到這裡」那句稍微提亮（.near）；跟唱＝亮目前這句（.cur）。兩種都不改字重、不改寬度 */
 #lyBigList{display:none}
 #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lyStrip{display:none}
-#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lyBigList{
+#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #main > #lyrics #lyBigList{
   display:flex;flex-direction:column;gap:2px;flex:none;height:clamp(120px,22vh,230px);min-height:0;
   overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;position:relative;
   padding:4px 4px 4px 6px;border-radius:10px;background:var(--surface);box-sizing:border-box}
@@ -3272,20 +3177,12 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
 #lyBigList .lbRow.cur{background:var(--accent-bg);color:#fff}
 #lyBigList .lbRow.silent{color:var(--dim)}
 #lyBigList .lbSub{display:block;font-size:13px;font-weight:500;line-height:1.35;color:var(--dim)}
-/* 聽歌模式的練唱分頁：位置比較小，框矮一點，音高條留得夠 */
-#lmSingHost #lyBigList .lbRow{font-size:16px;padding:4px 10px}
-#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyBigList{height:clamp(104px,17vh,180px)}
-/* 手機聽歌模式的歌詞區有高度上限（36%）：大框先縮（最矮約 3 句），進度條、上一句／下一句不被擠掉 */
-#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyBigList{flex:0 1 auto;min-height:88px}
-#app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyrics > :not(#lyBigList){flex-shrink:0}
 @media (max-width:700px){
   /* 12-18 想學唱歌的人（複評）：手機練唱頁的整首歌詞直接接在音高條下面（高度由 fitBigList 補滿到畫面底），
      播放條下面那份清單在這種歌收起來（不重複兩份）；提示列「全部歌詞／跟唱」跟著貼在大框上面 */
   #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #main > #lyrics #lyBigList{height:var(--lyBigH,46vh);min-height:160px}
   #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #mobLySlot #lyView{display:none}
   #app.lyBarMode #lyrics > .lyFullBar{margin:0 0 4px}
-  /* 手機聽歌模式練唱分頁沒有那份清單：這裡用大框 */
-  #app.lyBarMode:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyBigList{height:clamp(120px,26vh,220px)}
   #lyBigList .lbRow{font-size:16px;padding:6px 10px}
 }
 /* 12-18 想學唱歌的人（複評）：1024×768 這種矮的橫螢幕，聽歌模式左欄的 Key／倍速被切在畫面外（要在小欄裡捲）。
@@ -3349,11 +3246,9 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #review .reviewTopBar #reviewReportBtn .ico{width:13px;height:13px}
 }
 
-/* 手機練唱工具列：麥克風／開始練唱／只練這句／選句 四顆縮小內距，剛好都排進一行，不再把「選句」切成「選…」。仍是一行、仍可橫滑看後面的（12-18 驗收2） */
+/* 手機練唱工具列：麥克風／開始練唱／只練這句 三顆縮小內距排進一行，仍可橫滑看後面的（12-18 驗收2） */
 @media (max-width:700px){
   #app.listenMode.lmSingOn #lmSingRecBar #lmSingMicBtn,
-  #app.listenMode.lmSingOn #lmSingRecBar #lmSingDrillBtn,
-  #app.listenMode.lmSingOn #lmSingRecBar #lmSingLoopBtn{padding-left:9px;padding-right:9px}
+  #app.listenMode.lmSingOn #lmSingRecBar #lmSingDrillBtn{padding-left:9px;padding-right:9px}
   #app.listenMode.lmSingOn #lmSingRecBar #lmSingStart{padding-left:10px;padding-right:10px}
-  #app.listenMode.lmSingOn #lmSingRecBar #lmSingLoopBtn.on{padding-right:6px}
 }

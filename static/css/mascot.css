@@ -1,7 +1,7 @@
 /* =====================================================================
  * VocalRoom 桌寵「小哼」— 跟著你的輸入動的向量桌寵（static/js/11-mascot.js）
- * 全部掛在 body、position:fixed、固定大小＋contain:strict：不推動、不重排網站任何版面。
- * 牠只坐在底下沒有字／按鈕／封面的空位（JS 每頁自己找）；整塊點擊穿透，只有身體可以點。
+ * 坐在左欄的固定座位 #anMascotSlot 裡（是它的子元素），座位大小寫死，不推動網站其他版面。
+ * 會動的部件各自一層、只改 transform／opacity → 動的時候瀏覽器不用重排、重畫網頁。
  * ===================================================================== */
 
 /* ---------- 顏色（三種主題）：身體偏白帶淡紫、外框是品牌紫藍、觸角音符用品牌漸層 ---------- */
@@ -36,30 +36,31 @@
   --mc-fx:#f2d4ad;
 }
 
-/* ---------- 外框：固定大小、看不到時完全不佔任何東西 ---------- */
+/* ---------- 座位：左欄展開時大隻；收成小頭像、左欄收窄成圖示軌時小隻。左欄沒顯示就跟著不見 ---------- */
+.anMascotSlot{flex:none;height:104px;pointer-events:none}
+.anMascotSlot[hidden]{display:none}
+.anMascotSlot:has(.mc-mini){height:46px}
+@media (min-width:1080px) and (orientation:landscape){
+  #app.listenMode:is([data-state=ready],[data-state=singing]):not(.other) #appNav .anMascotSlot:not(:has(.mc-mini)),
+  #app:not([data-state=empty]):not(.other):not(.listenMode) #appNav .anMascotSlot:not(:has(.mc-mini)),
+  #app[data-state=review]:not(.other) #appNav .anMascotSlot:not(:has(.mc-mini)){--mc-k:.48;height:51px;margin:0 -5px}
+}
 #mcRoot{
-  position:fixed;
-  left:0;
-  top:0;
-  z-index:62;
-  width:120px;
-  height:102px;
+  position:relative;
+  width:calc(120px * var(--mc-k,1));
+  height:calc(102px * var(--mc-k,1));
+  margin:0 auto;
   contain:strict;
   overflow:hidden;
   pointer-events:none;
   user-select:none;
   -webkit-user-select:none;
   font-family:var(--font);
-  opacity:0;
-  visibility:hidden;
-  transition:opacity .18s ease,visibility 0s linear .18s;
 }
-#mcRoot[hidden]{display:none !important}
-#mcRoot.mc-on{opacity:1;visibility:visible;transition:opacity .18s ease}
-#mcRoot.mc-now{transition:none !important}   /* 腳下冒出按鈕／字：當下這一格就消失，不淡出 */
 .mcPoke{position:absolute;inset:0;transform-origin:50% 96%}
-.mcSvg{display:block;width:100%;height:100%;overflow:visible}
-.mcSvg g{transform-box:view-box}
+.mcStage{position:absolute;left:0;top:0;width:120px;height:102px;transform-origin:0 0;transform:scale(var(--mc-k,1))}
+.mcL{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mcSway,.mcAntenna,.mcFace,.mcM2{will-change:transform}
 
 /* ---------- 部件上色 ---------- */
 .mcFillBody{fill:var(--mc-body)}
@@ -81,7 +82,7 @@
 .mcFillPad{fill:var(--mc-pad)}
 .mcToe{stroke:var(--mc-rim);opacity:.55}
 
-/* ---------- 呼吸（只動身體，桌子和手不動）：一秒只換 5 次，肉眼看不出、又省電 ---------- */
+/* ---------- 呼吸（只動身體，桌子和手不動）：一秒只換 5 次，肉眼看不出 ---------- */
 .mcBreath{animation:mcBreath 4s steps(10) infinite}
 @keyframes mcBreath{
   0%,100%{transform:scale(1,1)}
@@ -170,10 +171,12 @@
 .mcMore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #mcRoot.mc-more .mcMore,
 #mcRoot:focus-within .mcMore{opacity:1;visibility:visible;transition:opacity .15s ease}
-#mcRoot[data-size="tiny"] .mcMore{width:22px;height:22px;right:0;top:0}
 
 /* ---------- 收成小頭像：同一隻，只畫頭 ---------- */
+#mcRoot.mc-mini{width:44px;height:44px}
+#mcRoot.mc-mini .mcStage{transform:scale(.5366) translate(-19px,-6px)}
 #mcRoot.mc-mini .mcDesk,
+#mcRoot.mc-mini .mcPad,
 #mcRoot.mc-mini .mcPaw,
 #mcRoot.mc-mini .mcMore{display:none}
 #mcRoot.mc-mini .mcHit{left:0 !important;top:0 !important;width:100% !important;height:100% !important;border-radius:50%}
@@ -224,15 +227,3 @@
   #mcRoot .mcFxP{display:none}
 }
 #mcRoot.mc-reduced .mcBreath{animation:none}
-
-/* ---------- 12-19：左欄留給小哼的固定座位（歌單分類再多也不會擠掉牠） ----------
-   只有開著小哼時才留位子；開關是使用者自己按的，不是切頁，不算跑位。
-   左欄收窄（播放／練唱／唱完）時本來就有空位，座位高度歸零。 */
-.anMascotSlot{flex:none;height:0;pointer-events:none}
-#app.mcSlotOn #appNav .anMascotSlot{height:112px}
-#app.mcSlotOn.mcSlotMini #appNav .anMascotSlot{height:52px}
-@media (min-width:1080px) and (orientation:landscape){
-  #app.listenMode:is([data-state=ready],[data-state=singing]):not(.other) #appNav .anMascotSlot,
-  #app:not([data-state=empty]):not(.other):not(.listenMode) #appNav .anMascotSlot,
-  #app[data-state=review]:not(.other) #appNav .anMascotSlot{height:0}
-}

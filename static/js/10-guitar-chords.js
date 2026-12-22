@@ -4614,24 +4614,13 @@ function guitarStrumChord(midis, opts) {
             const w = nd.words[j];
             const f = ltLy == null ? Math.max(0, Math.min(1, (t - w.t0) / w.d))
               : (w.tok ? lyTokFrac(lyLineFrac(w.line, ltLy), w.tok[0], w.tok[1]) : lyWordFrac(w.line, w.wi, ltLy));
-            if (f >= 1) {
-              if (w.el.className !== 'gtrTxt done') w.el.className = 'gtrTxt done';
-              if (w.el._hadP) { w.el.style.removeProperty('--p'); w.el._hadP = false; }
-            } else if (f > 0) {
-              if (w.el.className !== 'gtrTxt now') w.el.className = 'gtrTxt now';
-              w.el.style.setProperty('--p', lyPctStr(f));
-              w.el._hadP = true;
-            } else {
-              if (w.el.className !== 'gtrTxt') w.el.className = 'gtrTxt';
-              if (w.el._hadP) { w.el.style.removeProperty('--p'); w.el._hadP = false; }
-            }
+            lyPaintWord(w.el, 'gtrTxt', f);
           }
         } else if (nd.wasCur) {
           nd.wasCur = false;
           for (let j = 0; j < nd.words.length; j++) {
             const w = nd.words[j];
             if (w.el.className !== 'gtrTxt') w.el.className = 'gtrTxt';
-            if (w.el._hadP) { w.el.style.removeProperty('--p'); w.el._hadP = false; }
           }
         }
       }

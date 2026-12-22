@@ -191,19 +191,16 @@ function pipCycleCover(){
   const order = ['sleeve', 'vinyl', 'cover'];
   const cur = pipCoverMode();
   const nxt = order[(order.indexOf(cur) + 1) % order.length];
-  if (typeof applyCoverPref === 'function') applyCoverPref(nxt);
-  else {
-    document.documentElement.dataset.cover = nxt;
-    sset('sing-ui-cover', nxt);
-    for (const sid of ['prefCoverSeg', 'lmCoverSwitch']){
-      const seg = $(sid);
-      if (!seg) continue;
-      seg.querySelectorAll('button[data-val]').forEach(b => {
-        const on = b.dataset.val === nxt;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
-      });
-    }
+  document.documentElement.dataset.cover = nxt;
+  sset('sing-ui-cover', nxt);
+  for (const sid of ['prefCoverSeg', 'lmCoverSwitch']){
+    const seg = $(sid);
+    if (!seg) continue;
+    seg.querySelectorAll('button[data-val]').forEach(b => {
+      const on = b.dataset.val === nxt;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
   }
   if (pipDom && pipDom.root) pipDom.root.dataset.cover = nxt;
   if (pipDom && pipDom.covBtn){
@@ -631,16 +628,7 @@ function syncPipLyrics(){
     for (let i = 0; i < pipDom.spans.length; i++){
       const sp = pipDom.spans[i]; if (!sp) continue;
       const f = hasWords ? lyWordFrac(show, i, lt) : lyTokFrac(lf, sp._a, sp._b);
-      if (f >= 1){
-        if (sp.className !== 'w done') sp.className = 'w done';
-        if (sp.style.getPropertyValue('--p')) sp.style.removeProperty('--p');
-      } else if (f > 0){
-        if (sp.className !== 'w now') sp.className = 'w now';
-        sp.style.setProperty('--p', lyPctStr(f));
-      } else {
-        if (sp.className !== 'w') sp.className = 'w';
-        if (sp.style.getPropertyValue('--p')) sp.style.removeProperty('--p');
-      }
+      lyPaintWord(sp, 'w', f);
     }
   }
 
@@ -2876,7 +2864,7 @@ function openListenExplore(cat, opts){
     if (!o.more){
       ui.listenShuffle = true;
       try { sset('sing-listen-shuffle', true); } catch (_) {}
-      if (typeof syncListenOrderBtns === 'function') syncListenOrderBtns();
+      syncListenPlayerUI();
       if (typeof syncMiniDock === 'function') syncMiniDock();
       reshuffleListenQueue(true);
     }
@@ -3036,7 +3024,6 @@ function syncSingMetaUI(){
       fb.className = 'lmSingMeta' + (fc && fc.classList.contains('fit-good') ? ' ok' : fc && (fc.classList.contains('fit-high') || fc.classList.contains('fit-out')) ? ' warn' : '');
     }
   }
-  if (typeof syncSingLoopBtnUI === 'function') syncSingLoopBtnUI();
 }
 function mountSingInListen(on){
   const app = $('app');
@@ -3058,7 +3045,6 @@ function mountSingInListen(on){
     if (strip) strip.hidden = false;
     if (ly) ly.hidden = false;
     requestAnimationFrame(() => {
-      if (typeof resizeLane === 'function') resizeLane();
       if (typeof renderKtv === 'function') renderKtv();
       if (typeof renderMelBuildCard === 'function') renderMelBuildCard();
       if (typeof updStartLbl === 'function') updStartLbl(typeof ytTime === 'function' ? (ytTime() || 0) : 0);
@@ -3068,7 +3054,6 @@ function mountSingInListen(on){
       if (typeof PerfSched !== 'undefined' && PerfSched.wake) PerfSched.wake(true);
     });
   } else {
-    if (typeof setSingLoopPopOpen === 'function') setSingLoopPopOpen(false);
     if (panel) panel.hidden = true;
     if (main && listenStg){
       if (strip && strip.parentElement !== main) main.insertBefore(strip, listenStg);
@@ -3076,6 +3061,7 @@ function mountSingInListen(on){
     }
     if (typeof PerfSched !== 'undefined' && PerfSched.wake) PerfSched.wake(true);
   }
+  placeLyView();
   if (typeof syncMicEco === 'function') syncMicEco();
   syncListenPlayerUI();
   if (want){
@@ -3198,319 +3184,6 @@ function drillLineFromListen(k){
   else jumpTo(k, true);
   toast('已鎖定第 ' + (k + 1) + ' 句單句循環練唱', 2000, 'now');
 }
-// 手機一行工具列放不下四個字：「選句循環」被切成「選…」（12-18 驗收2）→ 手機寫「選句」，tooltip 還是完整說明
-function singLoopIdleLabel(){ return (window.matchMedia && window.matchMedia('(max-width:700px)').matches) ? '選句' : '選句循環'; }
-function ensureSingLoopBtn(){
-  let btn = $('lmSingLoopBtn');
-  if (btn) return btn;
-  const bar = $('lmSingRecBar');
-  if (!bar) return null;
-  btn = document.createElement('button');
-  btn.id = 'lmSingLoopBtn';
-  btn.type = 'button';
-  btn.hidden = true;
-  btn.textContent = singLoopIdleLabel();
-  btn.setAttribute('aria-pressed', 'false');
-  btn.setAttribute('aria-expanded', 'false');
-  btn.title = '原地展開選取多句歌詞重複練習';
-  btn.addEventListener('click', e => {
-    if (e && e.target && e.target.closest && e.target.closest('.lmSingLoopX')){
-      e.stopPropagation();
-      if (typeof setLyLoopLocked === 'function') setLyLoopLocked(false);
-      if (typeof toast === 'function') toast('已停止多句循環', 1500, 'now');
-      return;
-    }
-    setSingLoopPopOpen(!ui.lmSingLoopOpen);
-  });
-  const drill = $('lmSingDrillBtn');
-  if (drill && drill.parentElement === bar){
-    drill.insertAdjacentElement('afterend', btn);
-  } else {
-    const rev = $('lmSingReviewBtn');
-    if (rev && rev.parentElement === bar) bar.insertBefore(btn, rev);
-    else bar.appendChild(btn);
-  }
-  return btn;
-}
-function ensureSingLoopPop(){
-  let pop = $('lmSingLoopPop');
-  const panel = $('lmSingPanel');
-  if (!panel) return null;
-  if (!pop){
-    pop = document.createElement('div');
-    pop.id = 'lmSingLoopPop';
-    pop.className = 'lmSingLoopPop';
-    pop.hidden = true;
-    pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', '選句重複練');
-    const sheet = document.createElement('div');
-    sheet.className = 'lmSingLoopSheet';
-    const head = document.createElement('div');
-    head.className = 'lmSingLoopHead';
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'lmSingLoopTitleWrap';
-    const title = document.createElement('span');
-    title.className = 'lmSingLoopTitle';
-    title.textContent = '點選或拖曳想重複練的句子';
-    const count = document.createElement('span');
-    count.className = 'lmSingLoopCount';
-    count.textContent = '已選 0 句';
-    titleWrap.append(title, count);
-    const acts = document.createElement('div');
-    acts.className = 'lmSingLoopActs';
-    const lockBtn = document.createElement('button');
-    lockBtn.type = 'button';
-    lockBtn.className = 'lmSingLoopLockBtn';
-    lockBtn.textContent = '固定重複';
-    lockBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      if (typeof lyLoopState !== 'function' || typeof setLyLoopLocked !== 'function') return;
-      const lp = lyLoopState();
-      const cnt = lp.set.size;
-      if (!cnt){
-        if (typeof toast === 'function') toast('請先點選或拖曳想重複練的句子', 1800, 'now');
-        return;
-      }
-      if (!lp.locked){
-        setLyLoopLocked(true);
-        setSingLoopPopOpen(false);
-        if (typeof toast === 'function') toast('已固定循環重複 ' + cnt + ' 句', 1800, 'now');
-      } else {
-        setLyLoopLocked(false);
-        if (typeof toast === 'function') toast('已停止多句循環', 1500, 'now');
-      }
-    });
-    const clearBtn = document.createElement('button');
-    clearBtn.type = 'button';
-    clearBtn.className = 'lmSingLoopClearBtn';
-    clearBtn.textContent = '清除';
-    clearBtn.title = '清除所有已選句子';
-    clearBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      if (typeof clearLyLoop === 'function') clearLyLoop();
-      else syncListenLyLoopUI();
-    });
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'lmSingLoopCloseBtn';
-    closeBtn.textContent = '✕';
-    closeBtn.title = '關閉選句面板（Esc）';
-    closeBtn.setAttribute('aria-label', '關閉選句面板');
-    closeBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      setSingLoopPopOpen(false);
-    });
-    acts.append(lockBtn, clearBtn, closeBtn);
-    head.append(titleWrap, acts);
-    const list = document.createElement('div');
-    list.className = 'lmSingLoopList';
-    sheet.append(head, list);
-    pop.appendChild(sheet);
-    pop.addEventListener('click', e => {
-      if (e.target === pop) setSingLoopPopOpen(false);
-    });
-  }
-  if (pop.parentElement !== panel){
-    panel.appendChild(pop);
-  }
-  return pop;
-}
-function renderSingLoopPopList(force){
-  const pop = ensureSingLoopPop();
-  if (!pop) return;
-  const list = pop.querySelector('.lmSingLoopList');
-  if (!list) return;
-  const L = ktv.lines || [];
-  const rmOn = typeof romajiActive === 'function' && romajiActive();
-  const rmSub = typeof romajiIsSubMode === 'function' && romajiIsSubMode();
-  const rmMain = rmOn && !rmSub;
-  const rmSig = rmOn ? (romajiEffMode() + ':' + (romajiSt.lines ? romajiSt.lines.length : 0)) : '0';
-  const sig = [ktv.videoId || '', L.length, rmSig, L[0] || '', L[L.length - 1] || ''].join('|');
-  if (!force && list.dataset.sig === sig) return;
-  list.dataset.sig = sig;
-  list.textContent = '';
-  if (!L.length){
-    list.appendChild(el('div', 'lmSingLoopEmpty', '這首歌目前沒有歌詞可選取'));
-    return;
-  }
-  const frag = document.createDocumentFragment();
-  L.forEach((txt, k) => {
-    const row = document.createElement('div');
-    row.className = 'lmSingLoopRow';
-    row.dataset.k = String(k);
-    row.setAttribute('role', 'checkbox');
-    row.setAttribute('aria-checked', 'false');
-    const num = document.createElement('span');
-    num.className = 'lmSingLoopNum';
-    num.textContent = String(k + 1);
-    const chk = document.createElement('span');
-    chk.className = 'lmSingLoopChk';
-    chk.setAttribute('aria-hidden', 'true');
-    chk.innerHTML = '<svg class="ico" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
-    const txtWrap = document.createElement('span');
-    txtWrap.className = 'lmSingLoopTxtWrap';
-    const mainTxt = document.createElement('span');
-    mainTxt.className = 'lmSingLoopTxt';
-    mainTxt.textContent = rmMain ? romajiLineText(k) : txt;
-    txtWrap.appendChild(mainTxt);
-    if (rmOn && romajiLineText(k) && romajiLineText(k) !== txt){
-      const subTxt = document.createElement('span');
-      subTxt.className = 'lmSingLoopSub';
-      subTxt.textContent = rmSub ? romajiLineText(k) : txt;
-      txtWrap.appendChild(subTxt);
-    }
-    row.append(num, chk, txtWrap);
-    let _ptrHandled = false;
-    const startDragPick = e => {
-      if (e.button && e.button !== 0) return;
-      e.preventDefault();
-      _ptrHandled = true;
-      if (typeof lyLoopState === 'function' && typeof setLyLoopLine === 'function'){
-        const lp = lyLoopState();
-        const val = !lp.set.has(k);
-        if (typeof lyPickDrag !== 'undefined'){
-          lyPickDrag.active = true; lyPickDrag.val = val; lyPickDrag.lastK = k;
-        }
-        setLyLoopLine(k, val);
-      }
-    };
-    chk.addEventListener('pointerdown', e => { e.stopPropagation(); startDragPick(e); });
-    row.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'mouse' || e.pointerType === 'pen') startDragPick(e);
-    });
-    row.addEventListener('click', e => {
-      e.stopPropagation();
-      if (_ptrHandled){ _ptrHandled = false; return; }
-      if (typeof lyLoopState === 'function' && typeof setLyLoopLine === 'function'){
-        const lp = lyLoopState();
-        setLyLoopLine(k, !lp.set.has(k));
-      }
-    });
-    frag.appendChild(row);
-  });
-  list.appendChild(frag);
-}
-function syncSingLoopPopCur(scrollToCur){
-  const pop = $('lmSingLoopPop');
-  if (!pop || pop.hidden) return;
-  const list = pop.querySelector('.lmSingLoopList');
-  if (!list) return;
-  const rows = list.children;
-  if (!rows.length) return;
-  const cur = ktv.i >= 0 ? ktv.i : 0;
-  const lyFullNow = typeof lyFull === 'function' && lyFull();   // 歌詞時間不準：不標「現在這句」、不捲過去
-  for (let k = 0; k < rows.length; k++){
-    if (rows[k].classList) rows[k].classList.toggle('cur', !lyFullNow && k === cur);
-  }
-  if (scrollToCur && rows[cur] && !lyFullNow){
-    const target = rows[cur];
-    const top = Math.max(0, target.offsetTop - list.clientHeight * 0.36);
-    try { list.scrollTo({ top, behavior: 'auto' }); } catch(e){ list.scrollTop = top; }
-  }
-}
-function setSingLoopPopOpen(on){
-  const hasLines = !!(ktv.lines && ktv.lines.length);
-  const want = !!(on && hasLines && ui.listenSingTab && isListenActive());
-  ui.lmSingLoopOpen = want;
-  const pop = want ? ensureSingLoopPop() : $('lmSingLoopPop');
-  if (pop){
-    if (want) renderSingLoopPopList(false);
-    pop.hidden = !want;
-  }
-  syncSingLoopPopUI();
-  syncSingLoopBtnUI();
-  if (want){
-    requestAnimationFrame(() => syncSingLoopPopCur(true));
-  }
-}
-function syncSingLoopPopUI(){
-  const pop = $('lmSingLoopPop');
-  const hasLines = !!(ktv.lines && ktv.lines.length);
-  if (!hasLines && ui.lmSingLoopOpen) ui.lmSingLoopOpen = false;
-  if (!pop) return;
-  const open = !!(ui.lmSingLoopOpen && hasLines && ui.listenSingTab && isListenActive());
-  pop.hidden = !open;
-  if (!open) return;
-  renderSingLoopPopList(false);
-  const lp = (typeof lyLoopState === 'function') ? lyLoopState() : { set: new Set(), locked: false };
-  const cnt = lp.set.size;
-  const has = cnt > 0;
-  const segs = has && typeof lyLoopSegments === 'function' ? lyLoopSegments() : [];
-  const countEl = pop.querySelector('.lmSingLoopCount');
-  const lockBtn = pop.querySelector('.lmSingLoopLockBtn');
-  const clearBtn = pop.querySelector('.lmSingLoopClearBtn');
-  const list = pop.querySelector('.lmSingLoopList');
-  if (countEl){
-    countEl.classList.toggle('on', has);
-    if (!has){
-      countEl.textContent = '已選 0 句';
-    } else if (lp.locked){
-      countEl.textContent = '重複中 · ' + cnt + ' 句' + (segs.length > 1 ? (' · ' + segs.length + ' 段') : '');
-    } else if (segs.length === 1){
-      const s = segs[0];
-      countEl.textContent = '已選 ' + cnt + ' 句（第 ' + (s.a + 1) + (cnt > 1 ? '–' + (s.b + 1) : '') + ' 句）';
-    } else {
-      countEl.textContent = '已選 ' + cnt + ' 句（' + segs.length + ' 段）';
-    }
-  }
-  if (lockBtn){
-    lockBtn.disabled = !has;
-    lockBtn.classList.toggle('on', !!(has && lp.locked));
-    lockBtn.setAttribute('aria-pressed', (has && lp.locked) ? 'true' : 'false');
-    lockBtn.textContent = (has && lp.locked) ? '停止重複' : '固定重複';
-    lockBtn.title = (has && lp.locked) ? '停止多句循環（保留已選句子）' : '固定循環播放所選句子並回到練唱畫布';
-  }
-  if (clearBtn){
-    clearBtn.disabled = !has;
-  }
-  if (list){
-    const cur = ktv.i >= 0 ? ktv.i : 0;
-    const rows = list.children;
-    for (let k = 0; k < rows.length; k++){
-      const r = rows[k];
-      if (!r || !r.classList) continue;
-      const inLoop = has && lp.set.has(k);
-      r.classList.toggle('sel', inLoop);
-      r.classList.toggle('locked', inLoop && !!lp.locked);
-      r.classList.toggle('cur', k === cur);
-      r.setAttribute('aria-checked', inLoop ? 'true' : 'false');
-    }
-  }
-}
-function syncSingLoopBtnUI(){
-  const btn = ensureSingLoopBtn();
-  if (!btn) return;
-  const lp = (typeof lyLoopState === 'function') ? lyLoopState() : { set: new Set(), locked: false };
-  const hasLines = !!(ktv.lines && ktv.lines.length);
-  const cnt = lp.set.size;
-  const has = cnt > 0;
-  const recNow = !!(ktv.rec || ui.state === 'singing');
-  btn.hidden = !(hasLines && (!recNow || (has && lp.locked)));
-  btn.classList.toggle('open', !!ui.lmSingLoopOpen);
-  btn.setAttribute('aria-expanded', ui.lmSingLoopOpen ? 'true' : 'false');
-  if (has && lp.locked){
-    btn.innerHTML = '<span>循環 ' + cnt + ' 句</span><span class="lmSingLoopX" role="button" title="一鍵停止多句循環" aria-label="停止多句循環">✕</span>';
-    btn.classList.add('on');
-    btn.classList.remove('ready');
-    btn.setAttribute('aria-pressed', 'true');
-    btn.title = '點擊展開調整循環句子，或點右側 ✕ 停止循環';
-  } else if (has){
-    btn.textContent = '已選 ' + cnt + ' 句';
-    btn.classList.remove('on');
-    btn.classList.add('ready');
-    btn.setAttribute('aria-pressed', 'false');
-    btn.title = '展開選句面板，調整或開始循環這 ' + cnt + ' 句';
-  } else {
-    btn.textContent = singLoopIdleLabel();
-    btn.classList.remove('on', 'ready');
-    btn.setAttribute('aria-pressed', 'false');
-    btn.title = '原地展開選取多句歌詞重複練習';
-  }
-}
-function syncListenLyLoopUI(){
-  syncSingLoopBtnUI();
-  syncSingLoopPopUI();
-}
 function renderListenLyrics(){
   const box = $('listenLyrics'); if (!box) return;
   box.textContent = '';
@@ -3521,7 +3194,6 @@ function renderListenLyrics(){
   const L = ktv.lines || [];
   if (!L.length){
     box.appendChild(el('div', 'lm-empty', !ktv.song ? '尚未選擇歌曲' : lyLoadingNow() ? '歌詞載入中…' : '這首歌目前沒有同步歌詞，請盡情享受音樂'));
-    syncListenLyLoopUI();
     return;
   }
   const rmOn = typeof romajiActive === 'function' && romajiActive();
@@ -3586,8 +3258,6 @@ function renderListenLyrics(){
     box.appendChild(row);
   });
   syncListenLyricsCur(true);
-  if (ui.lmSingLoopOpen) renderSingLoopPopList(true);
-  syncListenLyLoopUI();
 }
 // ---- 日文／台語羅馬拼音主位逐字 KTV 模式（純記憶體即時轉換，不寫硬碟）----
 var romajiSt = {
@@ -3822,7 +3492,6 @@ if ($('lmRomajiBtn')) $('lmRomajiBtn').onclick = () => cycleRomajiMode();
 if ($('railRomajiBtn')) $('railRomajiBtn').onclick = () => cycleRomajiMode();
 updRomajiBtns();
 function syncListenLyricsCur(forceScroll){
-  if (typeof syncSingLoopPopCur === 'function') syncSingLoopPopCur(false);
   const box = $('listenLyrics'); if (!box || box.hidden) return;
   const rows = lmLineRows.length ? lmLineRows : [...box.querySelectorAll('.lm-line')];
   if (!rows.length) return;
@@ -3837,7 +3506,7 @@ function syncListenLyricsCur(forceScroll){
       elRow.classList.toggle('past', !lyFullNow && k < cur);
       if (k !== cur && lmWordSpans[k]){
         lmWordSpans[k].forEach(sp => {
-          sp.className = k < cur ? 'w done' : 'w';
+          setCls(sp, k < cur ? 'w done' : 'w');
           sp.style.removeProperty('--p');
         });
       }
@@ -3885,18 +3554,7 @@ function tickListenMode(t, lt){
   if (show >= 0 && lmWordSpans[show] && ltLy != null){
     const spans = lmWordSpans[show];
     for (let i = 0; i < spans.length; i++){
-      const sp = spans[i]; if (!sp) continue;
-      const f = lyWordFrac(show, i, ltLy);
-      if (f >= 1){
-        if (sp.className !== 'w done') sp.className = 'w done';
-        sp.style.removeProperty('--p');
-      } else if (f > 0){
-        if (sp.className !== 'w now') sp.className = 'w now';
-        sp.style.setProperty('--p', lyPctStr(f));
-      } else {
-        if (sp.className !== 'w') sp.className = 'w';
-        sp.style.removeProperty('--p');
-      }
+      if (spans[i]) lyPaintWord(spans[i], 'w', lyWordFrac(show, i, ltLy));
     }
   }
 }
@@ -4079,7 +3737,6 @@ function syncListenStage(){
         renderListenLyrics();
       }
     }
-    syncListenLyLoopUI();
     syncLmFocusUI();
     const gtrOn = !!($('app') && $('app').classList.contains('gtrListenOn'));
     if (gtrOn){
@@ -4398,19 +4055,7 @@ function syncMiniDockLyric(cur){
     // KTV 逐字掃色（與所有歌詞面同一個 lyWordFrac）
     if (_miniLyWordSpans && _miniLyWordArr != null && idx >= 0){
       for (let j = 0; j < _miniLyWordSpans.length; j++){
-        const sp = _miniLyWordSpans[j];
-        if (!sp) continue;
-        const f = lyWordFrac(idx, j, tLy);
-        if (f >= 1){
-          if (sp.className !== 'mlw done') sp.className = 'mlw done';
-          sp.style.removeProperty('--p');
-        } else if (f > 0){
-          if (sp.className !== 'mlw now') sp.className = 'mlw now';
-          sp.style.setProperty('--p', lyPctStr(f));
-        } else {
-          if (sp.className !== 'mlw') sp.className = 'mlw';
-          sp.style.removeProperty('--p');
-        }
+        if (_miniLyWordSpans[j]) lyPaintWord(_miniLyWordSpans[j], 'mlw', lyWordFrac(idx, j, tLy));
       }
     }
     _ensureMiniLyRaf();
@@ -4436,16 +4081,16 @@ function _measureMiniProgW(){
   _miniProgW = (pb && !pb.hidden) ? (pb.clientWidth || 0) : 0;
   return _miniProgW;
 }
+// 進度條一秒只走幾 px：以 0.25 px 為一格，沒有跨格就不寫（以前跟著螢幕每秒寫 120～240 次一模一樣的畫面）
+let _miniProgPx = -1;
 function _paintMiniProgVisual(ratio){
-  const r = Math.max(0, Math.min(1, ratio || 0));
-  const fill = $('miniProgFill');
-  if (fill) fill.style.transform = 'scaleX(' + r.toFixed(6) + ')';
-  const dot = $('miniProgDot');
-  if (dot){
-    const bw = _miniProgW || _measureMiniProgW();
-    if (bw > 0) dot.style.transform = 'translate3d(' + (bw * r).toFixed(2) + 'px,-50%,0) translateX(-50%)';
-    else dot.style.left = (r * 100).toFixed(4) + '%';
-  }
+  const bw = _miniProgW || _measureMiniProgW();
+  if (!bw) return;
+  const px = Math.round(bw * Math.max(0, Math.min(1, ratio || 0)) * 4) / 4;
+  if (px === _miniProgPx) return;
+  _miniProgPx = px;
+  $('miniProgFill').style.transform = 'scaleX(' + (px / bw).toFixed(6) + ')';
+  $('miniProgDot').style.transform = 'translate3d(' + px + 'px,-50%,0) translateX(-50%)';
 }
 function _stepMiniProgRaf(){
   _miniProgRaf = 0;
@@ -4466,7 +4111,7 @@ function ensureMiniProgRaf(){
   if (!dock || dock.hidden) return;
   _miniProgRaf = requestAnimationFrame(_stepMiniProgRaf);
 }
-window.addEventListener('resize', () => { _miniProgW = 0; });
+window.addEventListener('resize', () => { _miniProgW = 0; _miniProgPx = -1; });
 function updateMiniDockSeek(cur, dur, fromDrag){
   if (miniSeeking && !fromDrag) return;
   const ratio = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
@@ -5229,13 +4874,11 @@ function setLmFocusStage(on, opts){
   syncLmFocusUI();
   if (want !== prev || !opts.silent){
     requestAnimationFrame(() => {
-      if (typeof resizeLane === 'function') resizeLane();
       if (typeof drawLane === 'function') drawLane(performance.now());
       if (typeof syncListenMvPos === 'function') syncListenMvPos();
       if (typeof PerfSched !== 'undefined' && PerfSched.wake) PerfSched.wake(true);
       try { window.dispatchEvent(new Event('resize')); } catch(e){}
       requestAnimationFrame(() => {
-        if (typeof resizeLane === 'function') resizeLane();
         if (typeof drawLane === 'function') drawLane(performance.now());
         if (typeof syncListenMvPos === 'function') syncListenMvPos();
       });
@@ -5269,11 +4912,6 @@ document.addEventListener('keydown', e => {
   const uGate = $('uGate');
   if (uGate && !uGate.hidden) return;
   if (e.key === 'Escape'){
-    if (ui.lmSingLoopOpen){
-      e.preventDefault();
-      setSingLoopPopOpen(false);
-      return;
-    }
     if (!ui.lmFocusStage || !isListenActive()) return;
     if (($('sug') && !$('sug').hidden)
       || ($('artistModal') && !$('artistModal').hidden)
@@ -5829,7 +5467,7 @@ window.__sing = {focusCue, bigCueLine, onsetNoteAt, onsetNoteOk, onsetTrack, sli
   plAllLists, plSortedLists, plCustomLists, plMemberLists, plArtistStats, plFilterByArtist, plFilterByDiff, diffBadgeEl, diffBadgeTitle, openFavCatPop, renderFavCatPop, renderPl, renderPlDiffBar, plCategoryAction, plAssignSong, plReorderList, setSharedPlFilter, resolveListenQueue,
   cancelTake, backToThisSong, buildReportPayload, openReportBox, submitReport, isIOSDevice, appendSpeakerToggle, introFirstStart, updateSkipIntroBtn, skipIntro, pickBetterDurationAlt, renderMelBuildCard,
   canPipLyrics, togglePipLyrics, syncPipLyrics,
-  setListenMode, toggleListenMode, cycleListenRepeat, renderListenLyrics, toggleListenShuffle, listenStepSong, syncListenStage, renderListenQueue, syncListenLyLoopUI, setLmFocusStage,
+  setListenMode, toggleListenMode, cycleListenRepeat, renderListenLyrics, toggleListenShuffle, listenStepSong, syncListenStage, renderListenQueue, setLmFocusStage,
   rm, applyUserRange, loadUserRange, saveUserRange, renderRangeEntry, openRangeModal, closeRangeModal, rmResetStep, rmTick, rmLockMidi, rmConfirmCurrent};   // for testing
 // 多使用者：換人／登出前要知道是不是正在唱、先把單句紀錄送完
 window.__singHooks = {busy: () => !!ktv.rec || ui.state === 'singing', flush: flushDrillQ, toast};
