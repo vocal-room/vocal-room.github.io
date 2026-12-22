@@ -292,10 +292,12 @@
 /* 橫屏左欄改光學偏上錨點：切練唱展開混音／調音時，黑膠封面與右側分頁雙雙 0px 不跳動 */
 @media (min-width:701px) and (orientation:landscape){
   #app.listenMode:not(.lmShowVideo) #lmLeft{
+    --lm-pt:clamp(16px,6.5vh,64px);--cv-h:236px;--cs-h:36px;   /* 上方留白、封面高、封面樣式鈕（含間距）：練唱時歌詞清單剛好填這一塊（#lmSingLy） */
     justify-content:flex-start;
-    padding-top:clamp(16px,6.5vh,64px);
+    padding-top:var(--lm-pt);
     padding-bottom:16px;
   }
+  :root[data-cover="sleeve"] #app.listenMode:not(.lmShowVideo) #lmLeft{--cv-h:212px}
   #app.listenMode:not(.lmShowVideo) #lmTuneDrawer{max-width:304px}
   #app.listenMode:not(.lmShowVideo) #lmMixBar .rmBtn{padding:0 4px;gap:3px;font-size:12px}
 }
@@ -482,7 +484,7 @@
 #lmCoverSwitch button:hover{color:var(--fg);background:var(--surface-hover)}
 #lmCoverSwitch button.on{background:var(--surface-active);color:#fff}
 #lmLeft:hover #lmCoverSwitch,#lmLeft:focus-within #lmCoverSwitch,#lmCoverSwitch:hover{opacity:1;pointer-events:auto}
-@media (max-width:700px),(hover:none){#lmCoverSwitch{display:none !important}}
+@media (max-width:700px),(hover:none){#lmCoverSwitch{display:none !important}#app #lmLeft#lmLeft#lmLeft{--cs-h:0px}}
 /* 風格 2：黑膠封套（精裝方封套無中孔＋右側緩慢旋轉露出的真黑膠盤與暖金中心標） */
 :root[data-cover="sleeve"] #lmVinylWrap{--sl-sz:212px;--vp-sz:204px;width:304px;height:var(--sl-sz);justify-content:flex-start}
 :root[data-cover="sleeve"] #lmMeta,:root[data-cover="sleeve"] #lmSubRow{max-width:304px}
@@ -822,9 +824,17 @@
 #lmSingMelBtn:not([hidden]){margin-left:auto}
 #lmSingMelBtn[hidden] + #lmSingFitBtn:not([hidden]){margin-left:auto}
 #lmSingRecChip{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffc4be;white-space:nowrap}
-/* 練唱左邊的整首歌詞：點一句跳過去、按 ↻ 選起來重複（電腦在音高條左邊；手機太窄，放音高條下面） */
+/* 練唱的整首歌詞：點一句跳過去、按 ↻ 選起來重複。音高條是主角，整個中間都給它：
+   橫的螢幕，歌詞放左欄（練唱時代替大封面，下面的歌名和調音按鈕不動）；直的螢幕和手機，放音高條下面 */
 #lmSingPanel{container:sing / inline-size}
-#lmSingBody{flex:1 1 auto;min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr) / clamp(158px,27%,272px) minmax(0,1fr);gap:0 10px}
+#lmSingBody{flex:1 1 auto;min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr) clamp(150px,24%,320px) / minmax(0,1fr);gap:8px 0}
+#lmSingLy:empty,#app:not(.lmSingOn) #lmSingLy{display:none}
+#lmLeft > #lmSingLy{order:9;width:100%;flex:1 1 0;min-height:140px}
+@media (min-width:701px) and (orientation:landscape){
+  #lmSingBody{grid-template:minmax(0,1fr) / minmax(0,1fr)}
+  #app.listenMode.lmSingOn:not(.lmShowVideo):not(.lmFocusStage) #lmLeft > #lmSingLy{order:-1;flex:none;max-width:304px;height:calc(var(--lm-pt) + var(--cv-h) + var(--cs-h) - 6px);margin-top:calc(8px - var(--lm-pt))}
+  #app.listenMode.lmSingOn:not(.lmShowVideo):not(.lmFocusStage) #lmLeft :is(#lmVinylWrap,#lmCoverSwitch){display:none}
+}
 #lmSingLy{min-width:0;min-height:0;display:flex;flex-direction:column}
 #lmSingLy #lyLoopBar{height:30px;margin:0 0 4px;padding:0 4px 0 8px;box-sizing:border-box;border-radius:8px;font-size:12px}
 #lmSingLy #lyLoopBar.none{display:flex;background:transparent;border-color:transparent;color:var(--dim)}
@@ -837,7 +847,7 @@
 #lmSingLy .lyline .lyPick{opacity:1;flex:0 0 22px;height:22px;margin-left:0}
 #lmSingLy .lyline:not(.inLoop) .lyPick{border-color:transparent;color:var(--dim)}
 #lmSingLy #lyView .lyline.near{background:rgba(255,255,255,.07);color:#fff}
-/* 左邊已經有整首歌詞：音高條下面不再重複寫上一句／下一句，只留「這句唱得如何」 */
+/* 已經有整首歌詞清單：音高條下面不再重複寫上一句／下一句，只留「這句唱得如何」 */
 #lmSingHost :is(#kPrev,#kNextRow,.lyLab){display:none !important}
 #app.listenMode #lmSingHost #lyrics{position:relative}
 #app.listenMode #lmSingHost #lyStrip{position:absolute;right:6px;top:4px;z-index:1;width:auto;min-height:0;padding:0}
@@ -845,7 +855,6 @@
 @container sing (max-width:479px){
   /* 很矮的手機（瀏覽器上下列吃掉高度）放不下：整塊可以往下捲，不切掉按鈕 */
   #lmSingBody{grid-template:minmax(366px,1fr) 108px / minmax(0,1fr);gap:4px 0;overflow-y:auto;scrollbar-width:none}
-  #lmSingLy{order:2}
   #lmSingLy #lyLoopBar{height:26px;margin-bottom:2px}
   #lmSingLy #lyView .lyline{min-height:38px;padding-top:4px;padding-bottom:4px}
 }
@@ -898,6 +907,19 @@
 }
 #lmSingHost #songJumpBar button:hover{background:rgba(255,255,255,.12);color:#fff}
 #lmSingHost #mobLySlot{display:none !important}
+/* 橫的螢幕：音高條上下各只留一排（外放提醒併進工具列；歌詞微調、上一句／下一句跟即時提示同一排），高度都還給音高條 */
+@media (min-width:701px) and (orientation:landscape){
+  #lmSingHost #stripRow{position:relative}
+  #lmSingHost #earTip{position:absolute;top:0;right:0;z-index:2;height:30px;max-width:calc(100% - 230px);padding:0 6px 0 10px;box-sizing:border-box;border:none;border-radius:0 14px 0 10px;font-size:12.5px}
+  #lmSingHost #earTip #topSpeakerBtn{height:24px;min-height:24px;flex:none}
+  #app.listenMode #lmSingHost #lyrics{flex-direction:row;flex-wrap:wrap;align-items:center;padding:4px 6px 0;gap:4px 10px}
+  #lmSingHost #lyrics > *{flex:0 0 100%}
+  #lmSingHost #lyrics > :is(#readout,#syncWarn,#songSeekRow){order:-1}
+  #lmSingHost #lyrics > #readout{flex:1 1 220px;min-width:0}
+  #lmSingHost #lyrics > :is(#syncWarn,#songSeekRow){flex:0 0 auto;width:auto;padding:0}
+  #lmSingHost #songJumpBar{width:auto;flex-wrap:nowrap}
+  #app.listenMode #lmSingHost #lyStrip{left:6px;right:auto}
+}
 #lmQueuePanel{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:2px 0 8px 0}
 #lmRecentPanel{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:2px;padding:4px 4px 20px 0}
 #lmQueuePanel[hidden],#lmRecentPanel[hidden]{display:none !important}
@@ -1620,8 +1642,18 @@
 .plHeadBtn.artLink{background:var(--accent-bg);color:var(--accent-fg)}
 .plHeadBtn.artLink:hover{background:rgba(124,155,255,.22);color:#fff}
 .plHeadBtn[hidden]{display:none !important}
+/* 匯入面板：內容比畫面高就在面板裡捲，下面的歌單至少留 200px */
+#plToolsDrawer{flex:0 1 auto;min-height:0;overflow-y:auto;background:var(--bg)}
 .plToolCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 #plView #plCatWrap{background:transparent;border:none;border-radius:0;padding:0;display:flex;flex-direction:column;gap:6px;flex:none}
+@media (min-width:1080px) and (orientation:landscape){
+  /* 分類和「在歌單裡搜尋」同一排，歌單多露一列 */
+  #plView #plCatWrap{flex-direction:row;flex-wrap:wrap;gap:6px 12px}
+  #plCatWrap > *{flex:0 0 100%;box-sizing:border-box}
+  #plCatWrap > #plCatBar{flex:1 1 420px;min-width:0}
+  #plCatWrap > #plSearchLine{flex:0 1 auto;flex-direction:row-reverse}
+  #plSearchLine > #plSearchRow{flex:0 1 240px}
+}
 #plFiltDrawer{display:flex;flex-direction:column;gap:6px;padding:8px 12px;border-radius:11px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
 #plFiltDrawer[hidden]{display:none !important}
 #plView #plArtistBar{flex-wrap:wrap;overflow-x:visible;gap:4px 5px;padding:2px 0}
@@ -1644,7 +1676,7 @@
 .plFiltNoticeTxt::before,.plFiltBadge::before{content:'';width:6px;height:6px;border-radius:50%;flex:none;background:var(--accent)}
 #plFiltClear,#plFiltReset,.plFiltClearBtn,.plFiltAllBtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:24px;min-height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--accent-line) !important;background:var(--surface) !important;color:var(--fg) !important;font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease}
 #plFiltClear:hover,#plFiltReset:hover,.plFiltClearBtn:hover,.plFiltAllBtn:hover{background:var(--accent) !important;border-color:var(--accent) !important;color:#0a0b10 !important}
-#plView #plList{display:flex;flex-direction:column;gap:0;background:var(--bg);border:none;border-radius:0;padding:2px 4px 16px 0;flex:1 1 auto;min-height:0;overflow-y:scroll}
+#plView #plList{display:flex;flex-direction:column;gap:0;background:var(--bg);border:none;border-radius:0;padding:2px 4px 16px 0;flex:1 1 0;min-height:200px;overflow-y:scroll}
 #plView .plRow{position:relative;background:transparent;border:none;border-radius:10px;padding:var(--row-py) 10px;min-height:var(--row-mh);gap:4px 10px;align-items:center;transition:background .14s ease}
 #plView .plRow:hover{background:var(--surface-hover)}
 #plView .plRow.playing{background:var(--surface-active)}
@@ -1702,7 +1734,8 @@
 #plView #plList.plGridMode .plRowActs button{opacity:1;width:32px;height:32px;min-width:32px;min-height:32px}
 @media (max-width:700px){
   #plView{height:auto;overflow:visible;padding:4px 0 24px;gap:10px}
-  #plView #plList{flex:none;overflow:visible}
+  #plView #plList{flex:none;min-height:0;overflow:visible}
+  #plToolsDrawer{overflow:visible}
   #plView #plList.plGridMode{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
   #plView #plList.plGridMode .plRowActs{top:6px;right:6px;padding:2px 3px;gap:1px;border-radius:10px;background:var(--overlay-dim);box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.76}
   #plView #plCatWrap{padding:0;border-radius:0}
@@ -2960,31 +2993,18 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     gap:9px !important;
     justify-content:flex-start !important;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{
-    width:144px;height:144px;margin-top:0;
-  }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{
-    width:144px;height:144px;border-radius:12px;
-  }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmGlow{
-    inset:-16px;
-  }
-  :root[data-cover="sleeve"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{
-    --sl-sz:138px;--vp-sz:132px;
-    width:196px;height:138px;
-  }
-  :root[data-cover="sleeve"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{
-    width:var(--sl-sz);height:var(--sl-sz);border-radius:10px;
-  }
-  :root[data-cover="vinyl"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmArt{
-    inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);
-  }
-  :root[data-cover="vinyl"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmHole{
-    width:15px;height:15px;
-  }
+  /* 專注：封面縮成歌名旁的小圖（練唱、吉他譜一樣，切換不動），左欄剩下的高度給整首歌詞 */
+  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{position:absolute;left:0;top:10px;width:52px;height:52px;margin:0}
+  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{width:52px;height:52px;border-radius:8px}
+  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) :is(#lmGlow,#lmCoverSwitch){display:none}
+  :root[data-cover="sleeve"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{--sl-sz:52px;--vp-sz:46px;width:66px;height:52px}
+  :root[data-cover="sleeve"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{width:52px;height:52px;border-radius:8px}
+  :root[data-cover="vinyl"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmArt{inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
+  :root[data-cover="vinyl"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmHole{width:8px;height:8px}
   #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMeta{
     max-width:218px;
   }
+  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMeta{padding-left:76px;min-height:52px;box-sizing:border-box}
   #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSong{
     font-size:16.5px;line-height:1.26;
   }
@@ -3188,7 +3208,8 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
 /* 12-18 想學唱歌的人（複評）：1024×768 這種矮的橫螢幕，聽歌模式左欄的 Key／倍速被切在畫面外（要在小欄裡捲）。
    矮螢幕整個左欄上方留白少一點、封面小一點；每個分頁都一樣大（切歌詞／練唱／吉他譜封面不跳） */
 @media (min-width:701px) and (orientation:landscape) and (max-height:790px){
-  #app.listenMode:not(.lmShowVideo) #lmLeft{padding-top:clamp(12px,2.6vh,64px);gap:10px}
+  #app.listenMode:not(.lmShowVideo) #lmLeft{--lm-pt:clamp(12px,2.6vh,64px);--cv-h:196px;--cs-h:34px;gap:10px}
+  :root[data-cover="sleeve"] #app.listenMode:not(.lmShowVideo) #lmLeft{--cv-h:180px}
   #app.listenMode:not(.lmShowVideo) #lmVinylWrap{width:196px;height:196px}
   #app.listenMode:not(.lmShowVideo) #lmDisc{width:186px;height:186px}
   :root[data-cover="sleeve"] #app.listenMode:not(.lmShowVideo) #lmVinylWrap{--sl-sz:180px;--vp-sz:172px;width:258px;height:var(--sl-sz)}

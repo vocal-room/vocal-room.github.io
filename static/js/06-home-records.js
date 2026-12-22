@@ -493,7 +493,7 @@ if (typeof window !== 'undefined' && !window._homeGridResizeBound){
     }
   });
 }
-['emptyView', 'plList', 'histView', 'mvListView'].forEach(id => glideWheel($(id)));
+['emptyView', 'plList', 'plToolsDrawer', 'histView', 'mvListView'].forEach(id => glideWheel($(id)));
 function renderHomePlaylists(){
   renderHomeTabs();
   if (ui.state === 'empty' && !ui.other) renderHomeGrid();
@@ -1970,9 +1970,8 @@ function plFilter(items, f){
     return plItemLang(it) === 'zh';
   });
 }
-// 排序：可以練的在前 → 準備中 → 排隊中 → 沒做成 → 跳過；同一組照歌單原本順序
+// 依專輯排序時，同一張專輯裡：可以練的在前 → 準備中 → 排隊中 → 沒做成 → 跳過
 function plRank(it){ const c = plStatus(it).cls; return {ok: 0, run: 1, wait: 2, bad: 3, skip: 4}[c]; }
-function plSort(items){ return (items || []).map((it, i) => [it, i]).sort((a, b) => plRank(a[0]) - plRank(b[0]) || a[1] - b[1]).map(x => x[0]); }
 const _plArtistAlbumMap = new Map();
 const _plArtistAlbumBusy = new Set();
 function plAlbumOf(it, artistHint){
@@ -2362,7 +2361,7 @@ function plProgress(st, items){
   return {txt, frac: zh ? ready / zh : 0, busy: false};
 }
 function plSummaryOf(d){ const c = {}, k = {}, its = (d && d.items) || []; its.forEach(it => { const s = it.status || 'pending'; c[s] = (c[s] || 0) + 1; if (it.skip_kind) k[it.skip_kind] = (k[it.skip_kind] || 0) + 1; }); return {total: its.length, chinese: its.filter(it => it.chinese).length, counts: c, skip_kinds: k}; }
-const pl = {data: null, status: null, list: '', artist: '', diff: '', filt: 'zh', search: '', timer: 0, sig: '', open: {}, wasBusy: false, formMode: '', formId: '', dragVid: '', dragSong: null,
+const pl = {data: null, status: null, list: '', artist: '', diff: '', filt: 'all', search: '', timer: 0, sig: '', open: {}, wasBusy: false, formMode: '', formId: '', dragVid: '', dragSong: null,
             selMode: false, sel: new Set(), selAnchor: '', selList: '', mgrOpen: false};
 async function openPl(){
   if (ktv.beginning) return;
@@ -2445,7 +2444,7 @@ function plApplyLocalAssign(listId, inList, songObj, memberLists, groupVids){
       const lid = plListId(p);
       if (!Array.isArray(p.items)) p.items = [];
       const has = p.items.some(x => plListItemVid(x) === vid);
-      if (memSet.has(lid) && !has) p.items.push(Object.assign({}, entry));
+      if (memSet.has(lid) && !has) p.items.unshift(Object.assign({}, entry));
       else if (!memSet.has(lid) && has) p.items = p.items.filter(x => plListItemVid(x) !== vid);
     });
   } else {
@@ -2453,7 +2452,7 @@ function plApplyLocalAssign(listId, inList, songObj, memberLists, groupVids){
     if (target){
       if (!Array.isArray(target.items)) target.items = [];
       if (inList){
-        if (!target.items.some(x => grpSet.has(plListItemVid(x)))) target.items.push(Object.assign({}, entry));
+        if (!target.items.some(x => grpSet.has(plListItemVid(x)))) target.items.unshift(Object.assign({}, entry));
       } else {
         target.items = target.items.filter(x => !grpSet.has(plListItemVid(x)));
       }
@@ -2462,7 +2461,7 @@ function plApplyLocalAssign(listId, inList, songObj, memberLists, groupVids){
       const favLst = lists.find(plIsFavList);
       if (favLst){
         if (!Array.isArray(favLst.items)) favLst.items = [];
-        if (!favLst.items.some(x => grpSet.has(plListItemVid(x)))) favLst.items.push(Object.assign({}, entry));
+        if (!favLst.items.some(x => grpSet.has(plListItemVid(x)))) favLst.items.unshift(Object.assign({}, entry));
       }
     } else if (target && plIsFavList(target) && ui.favVids){
       grpSet.forEach(v => ui.favVids.delete(v));
@@ -2470,7 +2469,10 @@ function plApplyLocalAssign(listId, inList, songObj, memberLists, groupVids){
   }
   const inAny = lists.some(p => Array.isArray(p.items) && p.items.some(x => plListItemVid(x) === vid));
   if (inList || inAny){
-    if (!d.items.some(it => it && String(it.vid) === vid)) d.items.push(entry);
+    if (inList){   // 剛加的排最前面（跟小幫手 _playlist_put_first 同一條規則）
+      const i = d.items.findIndex(it => it && String(it.vid) === vid);
+      d.items.unshift(i < 0 ? entry : d.items.splice(i, 1)[0]);
+    } else if (!d.items.some(it => it && String(it.vid) === vid)) d.items.push(entry);
     if (!ui.favVids) ui.favVids = new Set();
     ui.favVids.add(vid);
   } else {
@@ -3349,11 +3351,11 @@ function renderPlImpl(){
   }
   const rows = pl.sortMode === 'album'
     ? plSortByAlbum(filtered, pl.artistName)
-    : (canReorder ? filtered : plSort(filtered));
+    : filtered;   // 照歌單順序（剛加的在最前面）；以前「全部」把還沒做好標準音的排到最後，剛加的歌就找不到
   pl.lastRenderedRows = rows;
   renderPlSelBar();
   const curListObj = plFindList(d, pl.list);
-  $('plCount').textContent = (!pl.loaded && ktv.server) ? '' : rows.length + ' 首' + (rows.length !== base.length ? (' / 共 ' + base.length + ' 首') : '');
+  $('plCount').textContent = (!pl.loaded && ktv.server) ? '' : rows.length !== base.length ? '' : rows.length + ' 首';
   $('plCount').title = canReorder && rows.length >= 2 ? '可拖曳排序或拖到上方分類' : '可拖曳歌曲到上方分類';
   if (typeof syncPlFiltNotice === 'function') syncPlFiltNotice(rows.length, base.length);
   if (typeof syncPlFiltBtn === 'function') syncPlFiltBtn();
@@ -6401,11 +6403,13 @@ function goPickSong(){
 }
 const narrow = () => !!(window.matchMedia && window.matchMedia('(max-width:700px)').matches);
 // 整首歌詞清單（#lyView＋上面的選句列）全站只有一份，放哪裡只由這裡決定：
-// 練唱分頁＝音高條左邊；手機的舊練唱畫面＝播放條下面；其他＝左欄（歌詞地圖 #progress 上面）
+// 練唱分頁＝左欄（直的螢幕和手機在音高條下面）；手機的舊練唱畫面＝播放條下面；其他＝左欄（歌詞地圖 #progress 上面）
 function placeLyView(){
   const lv = $('lyView'), mob = $('mobLySlot'), drawer = $('lyDrawer');
   const inMob = narrow() && !ui.other && (ui.state === 'ready' || ui.state === 'singing') && ktv.lines.length > 0;
-  const home = ui.listenSingTab ? $('lmSingLy') : inMob ? mob : drawer;
+  const singLy = $('lmSingLy'), singBox = matchMedia('(min-width:701px) and (orientation:landscape)').matches ? $('lmLeft') : $('lmSingBody');
+  if (singLy.parentNode !== singBox) singBox.append(singLy);
+  const home = ui.listenSingTab ? singLy : inMob ? mob : drawer;
   mob.hidden = home !== mob;
   if (lv.parentNode !== home){
     const before = home === drawer ? $('progress') : null;
@@ -7078,34 +7082,17 @@ function _ytCopyText(txt, okMsg){
     prompt('請手動複製這段內容：', txt);
   }
 }
-function appendYtQuickLinksRow(box, extraLinks){
+(function(){
   const qRow = el('div', 'ytQuickRow');
-  const mkLink = (href, text, title) => {
-    const a = document.createElement('a');
-    a.className = 'ytQuickLink';
-    a.href = href; a.target = '_blank'; a.rel = 'noopener';
-    a.textContent = text;
-    if (title) a.title = title;
-    return a;
-  };
-  const bExp = document.createElement('button');
-  bExp.type = 'button';
-  bExp.className = 'ytQuickBtn';
-  bExp.textContent = '↗ 匯出收藏至 YouTube';
-  bExp.title = '把本站收藏的歌打包成 YouTube 播放清單（免設 API 即可用）';
-  bExp.onclick = () => { if (typeof openPlExportYt === 'function') openPlExportYt(bExp); };
-  qRow.append(
-    mkLink('https://www.youtube.com/feed/playlists', '我的 YouTube 歌單 ↗', '直接開你的 YouTube 播放清單頁複製網址'),
-    mkLink('https://music.youtube.com/library/playlists', 'YT Music 媒體庫 ↗', '直接開你的 YouTube Music 歌單頁複製網址'),
-    bExp
-  );
-  if (Array.isArray(extraLinks)){
-    extraLinks.forEach(item => {
-      if (item && item.href) qRow.appendChild(mkLink(item.href, item.text, item.title));
-    });
+  for (const [href, text] of [['https://www.youtube.com/feed/playlists', '去 YouTube 複製歌單網址 ↗'], ['https://music.youtube.com/library/playlists', '去 YT Music 複製 ↗']]){
+    const a = el('a', 'ytQuickLink', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; qRow.appendChild(a);
   }
-  box.appendChild(qRow);
-}
+  const bExp = el('button', 'ytQuickBtn', '把收藏匯出到 YouTube'); bExp.type = 'button';
+  bExp.title = '把本站收藏的歌打包成 YouTube 播放清單（不用連結帳號）';
+  bExp.onclick = () => openPlExportYt(bExp);
+  qRow.appendChild(bExp);
+  $('ytQuickBox').appendChild(qRow);
+})();
 function _mkCopyPillRow(label, value, copyTip, isPerm){
   const r = el('div', 'ytCopyPill');
   const lb = el('span', 'ytCopyLbl' + (isPerm ? ' perm' : ''), label);
@@ -7306,14 +7293,14 @@ function appendYtGuideToggle(hdrRight, box, st, defaultOpen){
   gBox.id = 'ytOauthGuideBox';
   gBox.hidden = !defaultOpen;
   const syncToggleLabel = () => {
-    gBtn.textContent = gBox.hidden ? '設定精靈 / 排查 ▾' : '收起設定精靈 ▴';
+    gBtn.textContent = (st.has_secret ? '進階設定 ' : '第一次設定 ') + (gBox.hidden ? '▾' : '▴');
     gBtn.setAttribute('aria-expanded', gBox.hidden ? 'false' : 'true');
   };
   syncToggleLabel();
 
-  const stepState = _ytWizLoadSteps();
+  const stepState = st.has_secret ? {1: true, 2: true, 3: true, 4: true, 5: true} : _ytWizLoadSteps();
   const top = el('div', 'ytWizTop');
-  const wizTitle = el('span', 'ytWizTitle', '5 步完成一次性 Google OAuth 設定（照順序點，總計約 1 分鐘）');
+  const wizTitle = el('span', 'ytWizTitle', st.has_secret ? 'Google 憑證已經設定好，這 5 步不用再做（換憑證或排查問題才需要）' : '5 步完成一次性 Google 設定（照順序點）');
   const progWrap = el('div', 'ytWizProg');
   const progTxt = el('span', null, '0 / 5 完成');
   const progBar = el('div', 'ytWizBar');
@@ -7330,7 +7317,7 @@ function appendYtGuideToggle(hdrRight, box, st, defaultOpen){
     progFill.style.width = Math.round((done / 5) * 100) + '%';
   };
 
-  if (st && st.is_owner && st.is_ext){
+  if (st.is_owner && st.is_ext && !st.has_secret){
     const banner = el('div', 'ytWizBanner');
     banner.append(
       document.createTextNode('目前從外網瀏覽預覽精靈：你可以先照步驟 1–4 在 Google Cloud 建好憑證並下載 JSON；為保護安全，第 5 步上傳 JSON 需回到主機電腦開啟 '),
@@ -7469,14 +7456,10 @@ function renderGuestYtQuickGuide(box){
   box.textContent = '';
   const hdr = el('div', 'ytHead');
   const left = el('div', 'ytHeadLeft');
-  left.append(
-    el('span', 'plPathBadge path2', '方式 2'),
-    el('span', 'ytHeadTitle', 'YouTube 歌單快速連結')
-  );
+  left.append(el('span', 'ytHeadTitle', '連結 YouTube 帳號'));
   hdr.appendChild(left);
   box.appendChild(hdr);
-  appendYtQuickLinksRow(box);
-  box.appendChild(el('p', 'ytNote', '點上方連結可直接開啟你的 YouTube 歌單並複製網址貼回上方「方式 1」匯入；若要同步私人歌單與自動按讚，請先登入帳號並連結 YouTube。'));
+  box.appendChild(el('p', 'ytNote', '要匯入私人歌單、或按 ♥ 自動同步到 YouTube，請先登入這個網站的帳號。'));
 }
 async function loadYtOauthBox(){
   const box = $('ytOauthBox'); if (!box || !ktv.server) return;
@@ -7496,7 +7479,6 @@ async function loadYtOauthBox(){
     const hdr = el('div', 'ytHead');
     const leftH = el('div', 'ytHeadLeft');
     leftH.append(
-      el('span', 'plPathBadge path2', '方式 2'),
       el('span', 'ytHeadTitle', '連結 YouTube 帳號')
     );
     if (st.connected){
@@ -7507,7 +7489,7 @@ async function loadYtOauthBox(){
       );
       leftH.appendChild(badge);
     } else {
-      leftH.appendChild(el('span', 'ytHeadSub', '私人歌單 & 按 ♥ 自動同步'));
+      leftH.appendChild(el('span', 'ytHeadSub', '要匯入私人歌單、或按 ♥ 自動同步才需要'));
     }
     const rightH = el('div', 'ytHeadRight');
 
@@ -7565,27 +7547,24 @@ async function loadYtOauthBox(){
 
     // 情境 A：尚未設定 API 憑證
     if (!st.has_secret){
-      appendYtQuickLinksRow(box);
       if (canEditSecret){
         box.appendChild(el('p', 'ytNote', '尚未設定 Google API 憑證：只要一次照下方步驟 1 → 5 點完並丟入 JSON，自己和親友以後都能一鍵連結私人歌單。'));
         if (gBox) box.appendChild(gBox);
       } else if (st.is_owner && st.is_ext){
-        box.appendChild(el('p', 'ytNote', '目前從外網瀏覽：你可點上方「設定精靈 / 排查 ▾」先照步驟 1–4 建好憑證並下載 JSON；最後上傳 JSON 請回到主機電腦開啟 http://localhost:8765 操作。'));
+        box.appendChild(el('p', 'ytNote', '目前從外網瀏覽：你可點上方「第一次設定 ▾」先照步驟 1–4 建好憑證並下載 JSON；最後上傳 JSON 請回到主機電腦開啟 http://localhost:8765 操作。'));
         if (gBox) box.appendChild(gBox);
       } else {
-        box.appendChild(el('p', 'ytNote', '站主尚未完成一次性 Google 帳號同步設定。你現在就能直接用上方「方式 1」貼上公開或不公開的 YouTube / YT Music 歌單網址，免設 API、3 秒匯入。'));
+        box.appendChild(el('p', 'ytNote', '站主尚未完成一次性 Google 帳號同步設定。你現在就能直接用上面的「貼歌單網址匯入」，公開或不公開的歌單都可以。'));
       }
       return;
     }
 
     // 情境 B：已設定憑證，但此使用者尚未連結自己的 YouTube 帳號
     if (!st.connected){
-      appendYtQuickLinksRow(box);
-      const actBar = el('div', 'ytActBar');
       const authB = document.createElement('button');
       authB.type = 'button';
       authB.id = 'ytOauthLinkBtn';
-      authB.className = 'primary ytPrimaryCta' + (_ytJustSavedSecret ? ' ytPulseReady' : '');
+      authB.className = 'ytPrimaryCta' + (_ytJustSavedSecret ? ' ytPulseReady' : '');
       authB.textContent = _ytJustSavedSecret ? '立即連結我的 YouTube 帳號' : '連結我的 YouTube 帳號';
       const shouldHighlight = _ytJustSavedSecret;
       _ytJustSavedSecret = false;
@@ -7595,32 +7574,15 @@ async function loadYtOauthBox(){
         if (!rr.ok || !jj.url){ toast(jj.error || '無法取得授權連結', 3000, 'err'); return; }
         window.open(jj.url, 'yt_oauth', 'width=540,height=680');
       };
-      actBar.appendChild(authB);
+      rightH.prepend(authB);
 
-      if (showGuide && gBox){
-        const reGuide = document.createElement('button');
-        reGuide.type = 'button';
-        reGuide.className = 'ytGhostBtn';
-        reGuide.textContent = '重看 5 步教學';
-        reGuide.onclick = () => {
-          gBox.hidden = !gBox.hidden;
-          if (typeof gBox._syncToggleBtn === 'function') gBox._syncToggleBtn();
-        };
-        actBar.appendChild(reGuide);
-      }
       if (canEditSecret){
-        const reSec = document.createElement('button');
-        reSec.type = 'button';
-        reSec.id = 'ytOauthResetSecBtn';
-        reSec.className = 'ytGhostBtn';
-        reSec.textContent = '清除／更換憑證';
-        reSec.onclick = toggleSecEditor;
-        actBar.appendChild(reSec);
+        const reSec = el('button', 'ytGhostBtn', '清除／更換憑證');
+        reSec.type = 'button'; reSec.id = 'ytOauthResetSecBtn'; reSec.onclick = toggleSecEditor;
+        if (gBox) gBox.prepend(reSec);
       }
-      box.appendChild(actBar);
-      if (!st.is_owner){
-        box.appendChild(el('p', 'ytNote', '免建 Google 專案！直接點上方連結；若遇 403 請把 Gmail 給站主加進測試名單。'));
-      }
+      if (st.is_owner && st.is_ext) box.appendChild(el('p', 'ytNote', '最簡單：在主機那台電腦打開 http://localhost:8765，到這裡按一次「連結我的 YouTube 帳號」。連好之後你在每台電腦都通用。要讓朋友從外面也能連，先到「進階設定」第 4 步把外網網址登記到 Google，再把他們的 Gmail 加進測試名單。'));
+      else if (!st.is_owner) box.appendChild(el('p', 'ytNote', '連的是你自己的 YouTube，其他會員看不到也用不到。按下去如果被 Google 擋住，請站主先幫你開通。'));
       box.appendChild(secEditorSlot);
       if (gBox) box.appendChild(gBox);
       if (shouldHighlight) requestAnimationFrame(() => { try { authB.focus(); } catch(_){} });
@@ -7628,10 +7590,6 @@ async function loadYtOauthBox(){
     }
 
     // 情境 C：已連結 YouTube 帳號
-    appendYtQuickLinksRow(box, [
-      {href: 'https://myaccount.google.com/permissions', text: 'Google 權限管理 ↗', title: '前往 Google 帳號第三方權限頁面確認或管理授權'}
-    ]);
-
     const cfg = st.cfg || {};
     const optRow = el('div', 'ytSyncBar');
     const lbl = document.createElement('label');
@@ -7814,19 +7772,14 @@ window.addEventListener('message', e => {
     if (e.data.ok) toast('✓ 已成功授權連結你的 YouTube 帳號！', 2800, 'now');
   }
 });
-$('plImp').onclick=()=>plImport();
-if ($('plPasteImp')) $('plPasteImp').onclick = async () => {
-  if (!navigator.clipboard || !navigator.clipboard.readText){
-    $('plUrl').focus(); toast('請按 Ctrl+V 貼上歌單連結後按 Enter', 2200, 'now'); return;
-  }
-  try {
-    const txt = (await navigator.clipboard.readText() || '').trim();
-    if (!txt){ $('plUrl').focus(); toast('剪貼簿目前是空的，請先複製歌單網址', 2200, 'now'); return; }
+$('plImp').onclick = async () => {
+  if (!$('plUrl').value.trim()){   // 空著按：直接用剛複製的網址
+    let txt = '';
+    try { txt = (await navigator.clipboard.readText()).trim(); } catch(e){ plMsg('讀不到剪貼簿，請按 Ctrl+V 貼上歌單網址。', true); $('plUrl').focus(); return; }
+    if (!/^https?:\/\//.test(txt)){ plMsg('先複製歌單網址，再按「匯入」。', true); $('plUrl').focus(); return; }
     $('plUrl').value = txt;
-    plImport();
-  } catch(e){
-    $('plUrl').focus(); toast('請允許讀取剪貼簿，或直接按 Ctrl+V 貼上', 2400, 'now');
   }
+  plImport();
 };
 $('plUrl').addEventListener('keydown', e=>{ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); plImport(); } });
 $('plStart').onclick=()=>plStart(false);

@@ -11,8 +11,8 @@
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
 <link rel="stylesheet" href="/static/css/base.css?v=49723d67">
-<link rel="stylesheet" href="/static/css/views.css?v=3dee37d7">
-<link rel="stylesheet" href="/static/css/modes.css?v=e9664e69">
+<link rel="stylesheet" href="/static/css/views.css?v=3032bb3b">
+<link rel="stylesheet" href="/static/css/modes.css?v=78c323b1">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -326,6 +326,7 @@
           <button type="button" data-val="sleeve" class="on" aria-checked="true">封套</button>
           <button type="button" data-val="vinyl" aria-checked="false">黑膠</button>
         </div>
+        <div id="lmSingLy" aria-label="歌詞：點一句跳過去，按 ↻ 選起來重複練"></div>
         <div id="lmMvSlot" hidden aria-hidden="true">
           <div id="lmMvFrame"></div>
         </div>
@@ -409,7 +410,6 @@
             <span id="lmSingRecChip" class="small" hidden></span>
           </div>
           <div id="lmSingBody">
-            <div id="lmSingLy" aria-label="歌詞：點一句跳過去，按 ↻ 選起來重複練"></div>
             <div id="lmSingHost"></div>
           </div>
         </div>
@@ -507,16 +507,15 @@
       </div>
       <div id="plToolsDrawer" hidden>
         <section class="panel plToolCard">
-          <div class="plPathHead">
-            <span class="plPathBadge">方式 1</span>
-            <b>免設 API，直接貼歌單網址匯入</b>
-            <span class="small">公開或不公開歌單 · 3 秒完成、免 Google 設定</span>
-          </div>
-          <div class="row" style="gap:6px;flex-wrap:wrap"><input id="plUrl" type="url" inputmode="url" placeholder="貼上 YouTube / YT Music / Spotify 公開歌單連結（重貼即更新）" aria-label="歌單連結" autocomplete="off" style="flex:1 1 200px"><button id="plPasteImp" type="button" title="直接讀取剪貼簿的歌單網址並立刻匯入（免按 Ctrl+V）">貼上並匯入</button><button id="plImp" class="primary">匯入</button></div>
+          <div class="plPathHead"><b>貼歌單網址匯入</b><span class="small">歌單設「公開」或「不公開」都可以，不用連結帳號</span></div>
+          <div class="row" style="gap:6px;flex-wrap:wrap"><input id="plUrl" type="url" inputmode="url" placeholder="貼上 YouTube / YT Music / Spotify 歌單網址" aria-label="歌單網址" autocomplete="off" style="flex:1 1 200px"><button id="plImp" class="primary" title="網址框空著時，會直接讀你剛複製的網址">匯入</button></div>
           <div class="small" id="plImpWhy" hidden></div>
           <div class="small" id="plMsg" role="status"></div>
-          <div id="plProg" style="margin-top:8px"><span id="plProgTxt" class="small"></span><div id="plBar"><i></i></div></div>
-          <div class="plToolActs"><button id="plStart"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 7 5.2z"/></svg>開始預備</button><button id="plStop" hidden><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>暫停</button><button id="plRetry" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>重試失敗</button><span class="plToolHint">背景建標準音（約 40–60 秒／首）</span></div>
+          <div id="ytQuickBox"></div>
+          <div class="plPrepRow">
+            <div id="plProg"><span id="plProgTxt" class="small"></span><div id="plBar"><i></i></div></div>
+            <div class="plToolActs" title="先在背景把標準音做好，之後點歌就能練（一首約 40～60 秒）"><button id="plStart"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2v13.6a.9.9 0 0 0 1.38.76l11.2-6.8a.9.9 0 0 0 0-1.52l-11.2-6.8A.9.9 0 0 0 7 5.2z"/></svg>開始預備</button><button id="plStop" hidden><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>暫停</button><button id="plRetry" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>重試失敗</button></div>
+          </div>
           <div id="ytOauthBox" hidden class="ytOauthCard"></div>
         </section>
       </div>
@@ -808,7 +807,7 @@
 <script src="/static/js/03-player-lyrics.js?v=9e82217a"></script>
 <script src="/static/js/04-take-review.js?v=b09681c7"></script>
 <script src="/static/js/05-melody-mix.js?v=dff5f462"></script>
-<script src="/static/js/06-home-records.js?v=4bbaada5"></script>
+<script src="/static/js/06-home-records.js?v=e62353b7"></script>
 <script src="/static/js/07-teaching-boot.js?v=911d88ba"></script>
 <script src="/static/js/08-modes-bridge.js?v=1afc197f"></script>
 <script src="/static/js/09-tour.js?v=3f40c6b3"></script>
