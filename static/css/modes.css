@@ -1916,7 +1916,7 @@
   position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:var(--z-dock);
   width:min(920px,calc(100vw - 24px));height:68px;padding:13px 14px 4px 10px;
   border-radius:var(--r-md);border:1px solid var(--line2);
-  background:var(--dock-bg);backdrop-filter:var(--blur-subtle);-webkit-backdrop-filter:var(--blur-subtle);
+  background:var(--dock-bg);
   box-shadow:var(--shadow-md),inset 0 1px 0 var(--line);
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;
   overflow:visible;box-sizing:border-box;contain:layout style;

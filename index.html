@@ -10,9 +10,9 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=82f24600">
-<link rel="stylesheet" href="/static/css/views.css?v=781c357a">
-<link rel="stylesheet" href="/static/css/modes.css?v=e756ee0d">
+<link rel="stylesheet" href="/static/css/base.css?v=6620183b">
+<link rel="stylesheet" href="/static/css/views.css?v=23d631c3">
+<link rel="stylesheet" href="/static/css/modes.css?v=bc569dab">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">

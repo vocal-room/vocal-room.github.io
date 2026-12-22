@@ -1,7 +1,7 @@
 /* ========= 單一設計系統 Token（改這裡，全站 100% 同步） ========= */
 :root{
   --bg:#08090b; --panel:#101116; --panel2:#161820;
-  --dock-bg:rgba(12,13,18,.94); --pop-bg:rgba(16,18,24,.94); --canvas-bg:#0a0b10;
+  --dock-bg:rgb(12,13,18); --pop-bg:rgba(16,18,24,.94); --canvas-bg:#0a0b10;
   --overlay-bg:rgba(10,11,16,.84); --overlay-dim:rgba(10,11,16,.58);
   --vinyl-rgb:108,140,255;
   --surface:rgba(255,255,255,.04); --surface-hover:rgba(255,255,255,.075); --surface-active:rgba(255,255,255,.11);
@@ -21,7 +21,7 @@
 }
 :root[data-theme="midnight"]{
   --bg:#0a0f1a; --panel:#111827; --panel2:#172033;
-  --dock-bg:rgba(14,22,38,.94); --pop-bg:rgba(18,27,46,.94); --canvas-bg:#0c1424;
+  --dock-bg:rgb(14,22,38); --pop-bg:rgba(18,27,46,.94); --canvas-bg:#0c1424;
   --overlay-bg:rgba(12,20,36,.86); --overlay-dim:rgba(12,20,36,.62);
   --surface:rgba(160,188,255,.05); --surface-hover:rgba(160,188,255,.095); --surface-active:rgba(124,155,255,.18);
   --line:rgba(180,202,255,.08); --line2:rgba(180,202,255,.15); --hairline:rgba(180,202,255,.06);
@@ -31,7 +31,7 @@
 }
 :root[data-theme="warm"]{
   --bg:#0d0c0a; --panel:#151310; --panel2:#1e1b17;
-  --dock-bg:rgba(21,18,15,.94); --pop-bg:rgba(26,22,18,.94); --canvas-bg:#110f0c;
+  --dock-bg:rgb(21,18,15); --pop-bg:rgba(26,22,18,.94); --canvas-bg:#110f0c;
   --overlay-bg:rgba(17,14,11,.86); --overlay-dim:rgba(17,14,11,.62);
   --surface:rgba(255,244,230,.04); --surface-hover:rgba(255,244,230,.08); --surface-active:rgba(255,236,210,.12);
   --line:rgba(255,244,230,.07); --line2:rgba(255,244,230,.13); --hairline:rgba(255,244,230,.05);
@@ -273,6 +273,9 @@ select{background:var(--panel);border:1px solid var(--line2);border-radius:9px;p
 #week{display:flex;gap:4px;align-items:center} #week i{width:9px;height:9px;border-radius:50%;background:var(--line2);display:block} #week i.on{background:var(--good)}
 
 /* main */
+/* 各頁的主要長清單：捲動內容自成一層，捲的時候只搬移、不重畫。
+   透明底的捲動區瀏覽器不會自己這樣做，每捲一格就重畫整塊（12-22 首頁實測：無顯示卡 4K 重畫 3,728 → 11 ms） */
+#emptyView,#plView #plList,#histView,#mvListView,#listenLyrics,.lmQScroll,#lyView{will-change:scroll-position}
 #main{display:grid;gap:8px;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr) auto auto;overflow-y:auto;overflow-x:hidden}
 #app[data-state=review] #main{grid-template-rows:minmax(0,1fr) auto}
 #app[data-state=empty] #main{grid-template-rows:minmax(0,1fr)}
