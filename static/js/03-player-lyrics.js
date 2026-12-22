@@ -2458,13 +2458,13 @@ function cueStep(s, now, key, bad){
 // ===== CUE-END =====
 function cueNew(){ return {shown: null, shownAt: 0, cand: null, candDur: 0, lastT: 0, silentSince: 0}; }
 ui.cue = cueNew(); ui.cueBuf = [];
-// 這一格（或平滑後的音高）該怎麼判：回傳 {judged, cls, err, shown, fold, txt, tc, tgtTxt, tgt}
+// 這一格（或平滑後的音高）該怎麼判：回傳 {judged, sliding, cls, err, shown, fold, txt, tc, tgtTxt, tgt}
 function ktvJudge(midi, now, fr){
   const flt = fr ? fr.flt : null, k = fr ? fr.k : -1;
   // judge against the reference only where this line has one (and never when singing alone)
   const refMode = ktv.playing && !ktv.solo && !!ktv.melody && (k >= 0 ? (refLine(k) || lineHasNotes(k)) : true);
   const tgt = refMode && flt != null ? targetAt(flt) : null;
-  let judged = true, cls, err = 0, shown = midi, fold = 0, txt = '…', tc = '', tgtTxt = '';
+  let judged = true, sliding = false, cls, err = 0, shown = midi, fold = 0, txt = '…', tc = '', tgtTxt = '';
   if (refMode){
     // 只有真正差接近一整組八度（9～15 半音，或雙八度 21～27 半音）才折八度；只差 6～8 半音是偏低／偏高，絕不能亂 ±12 把線瞬移到對面！
     const safeFold = (m, tm) => {
@@ -2478,8 +2478,10 @@ function ktvJudge(midi, now, fr){
       err = pitchErr(shown, tm, refSpanAt(flt, tm)); tgtTxt = '目標：' + label(tm);
       const run = st.run, wNow = fr ? fr.w : -1;
       if (inTail(tgt, flt)){ judged = false; cls = 'tail'; txt = '收尾'; }
-      else if (slideCue(run, tgt, err, run ? now - run.t0 : Infinity, (k >= 0 && wNow >= 0 && refHasTech('slide_in', k, wNow)) || origSlideAt(flt))){
-        judged = false; cls = 'slide'; txt = '開口滑上來'; tc = 'warn';   // 原唱沒滑、你從下面滑上來：提示，不算錯
+      else if (slidingUp(run, tgt, err, run ? now - run.t0 : Infinity)){   // 滑的途中都不算分；原唱這裡沒滑才提示
+        judged = false; sliding = true;
+        if ((k >= 0 && wNow >= 0 && refHasTech('slide_in', k, wNow)) || origSlideAt(flt)) cls = 'neutral';
+        else { cls = 'slide'; txt = '開口滑上來'; tc = 'warn'; }
       } else { cls = classify(err, st.tol); txt = cls==='good' ? '在音上' : (err < 0 ? '偏低・往上' : '偏高・往下'); tc = cls; }
     } else if (tgt){   // 虛線框：照樣不判斷，但只有在真唱高低八度時才折到目標八度
       judged = false; cls = 'neutral'; const tm = tgt.midi + ktv.melShift; fold = safeFold(midi, tm); shown = midi - 12 * fold; tgtTxt = '目標：不判斷';
@@ -2488,7 +2490,7 @@ function ktvJudge(midi, now, fr){
     const ref = nearestRef(midi); err = (midi - ref)*100; cls = classify(err, NOREF_TOL);
     txt = cls==='good' ? '在音上' : (err < 0 ? '偏低・往上靠' : '偏高・往下靠'); tc = cls;
   }
-  return {judged, cls, err, shown, fold, txt, tc, tgtTxt, tgt};
+  return {judged, sliding, cls, err, shown, fold, txt, tc, tgtTxt, tgt};
 }
 function ktvFrame(midi, now, fr){
   const d = ui.state === 'drill' ? ktv.drill : null, listen = d && d.phase === 'listen';
@@ -2547,7 +2549,7 @@ function ktvFrame(midi, now, fr){
   else if (!fold){ if (ui.octSign !== 0){ ui.octSign = 0; ui.octSince = now; } if (now - ui.octSince > 1200) $('octChip').hidden = true; }
   ktv.pts.push({t:now, lt: flt, m:shown, fold: fold || 0, cls: listen ? 'neutral' : V.cls, tgt: judged && tgt ? tgt.midi + ktv.melShift : null}); trimPts(now);
   if (ui.state === 'singing' && flt != null) (ktv.takePts || (ktv.takePts = [])).push({lt: flt, m: shown, cls: judged || cls === 'tail' || cls === 'slide' ? cls : 'neutral'});
-  if (scoring()){ lfrPush(fr, midi, cls === 'slide'); ktvScore(fr, judged, cls === 'good', err, !!(tgt && tgt.conf === 'high')); }
+  if (scoring()){ lfrPush(fr, midi, J.sliding); ktvScore(fr, judged, cls === 'good', err, !!(tgt && tgt.conf === 'high')); }
 }
 function trimPts(now){ while (ktv.pts.length && now - ktv.pts[0].t > 12000) ktv.pts.shift(); }
 function ktvScore(fr, judged, ok, err, confWord){

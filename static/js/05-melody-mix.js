@@ -567,8 +567,8 @@ function onsetNoteOk(run, cur){
   if (!o || o.conf !== 'high' || run.changed) return false;
   return cur == null || sameNote(cur, o);
 }
-// 即時提示「開口滑上來」：出聲 250 ms 內、比目標低 60 音分以上、原唱這裡沒帶上來、而且是開口那個實心框
-function slideCue(run, tgt, err, dtMs, origSlide){ return !!(run && run.mel && dtMs <= 250 && err < -60 && !origSlide && onsetNoteOk(run, tgt)); }
+// 正在從下面滑上來：出聲 250 ms 內、比目標低 60 音分以上、而且是開口那個實心框
+function slidingUp(run, tgt, err, dtMs){ return !!(run && run.mel && dtMs <= 250 && err < -60 && onsetNoteOk(run, tgt)); }
 function targetAt(lt){
   const ns = ktv.melody && ktv.melody.notes; if (!ns || lt == null) return null;
   let lo = 0, hi = ns.length - 1, ans = -1;
