@@ -1850,13 +1850,15 @@ function syncListenPlayerUI(){
   const tDr = $('lmTuneDrawer'), tBtn = $('lmTuneBtn'), recRow = $('lmRecRow');
   const portraitDock = !!(window.matchMedia && window.matchMedia('(min-width:820px) and (orientation:portrait)').matches && !ui.lmShowVideo);
   const isMobView = window.innerWidth <= 700;
-  if (recRow) recRow.hidden = !!(ui.listenSingTab || portraitDock);
+  // 寬版：平常不放「邊聽邊錄」（底部播放列就有錄音鈕），錄音中才出現結束／放棄
+  if (recRow) recRow.hidden = !!(ui.listenSingTab || portraitDock || (!recNow && ui.lmFocusStage && isLmFocusSupported()));
   if (tDr && tBtn){
     // 手機練唱分頁：錄音按鈕在練唱面板裡（不在這個抽屜），混音／Key／倍速預設收起、按「混音 / 調音」展開／收起；
     // 開始錄音那一刻自動收起，音高條才有空間（12-18：錄音時被強制打開、收不起來，音高條只剩約 230 px）
     if (recNow && !ui._lmTuneRecWas) ui.lmSingTuneOpenM = false;
     ui._lmTuneRecWas = !!recNow;
-    const open = ui.listenSingTab ? (isMobView ? !!ui.lmSingTuneOpenM : !ui.lmSingTuneDismissed) : (recNow || !!ui.lmTuneOpen);
+    // 電腦橫螢幕：三個分頁共用一個開關（預設展開），切分頁左欄不會忽長忽短
+    const open = isLmFocusSupported() ? (!ui.lmTuneClosed || (recNow && !ui.listenSingTab)) : ui.listenSingTab ? (isMobView ? !!ui.lmSingTuneOpenM : !ui.lmSingTuneDismissed) : (recNow || !!ui.lmTuneOpen);
     tDr.hidden = !open;
     tBtn.classList.toggle('on', open);
     tBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -3065,17 +3067,6 @@ function mountSingInListen(on){
   placeLyView();
   if (typeof syncMicEco === 'function') syncMicEco();
   syncListenPlayerUI();
-  if (want){
-    if (typeof syncLmFocusUI === 'function') syncLmFocusUI();
-  } else {
-    queueMicrotask(() => {
-      if (typeof isLmFocusTabAllowed === 'function' && ui.lmFocusStage && !isLmFocusTabAllowed()){
-        if (typeof setLmFocusStage === 'function') setLmFocusStage(false, { silent: true });
-      } else if (typeof syncLmFocusUI === 'function'){
-        syncLmFocusUI();
-      }
-    });
-  }
 }
 function setListenTab(tab){
   const app = $('app');
@@ -3095,7 +3086,7 @@ function setListenTab(tab){
   const side = ui.listenSideTab === 'recent' ? 'recent' : 'queue';
   const isLy = split ? (mainT === 'lyrics') : (ui.listenTab === 'lyrics');
   const isSg = split ? (mainT === 'sing') : (ui.listenTab === 'sing');
-  const folded = split && !!ui.lmQueueFolded;
+  const folded = split && app.classList.contains('lmQueueFolded');
   const isQ = split ? (!folded && side === 'queue') : (ui.listenTab === 'queue');
   const isR = split ? (!folded && side === 'recent') : (ui.listenTab === 'recent');
   if ($('lmTabLyrics')){ $('lmTabLyrics').classList.toggle('on', isLy); $('lmTabLyrics').setAttribute('aria-selected', isLy ? 'true' : 'false'); }
@@ -3104,10 +3095,6 @@ function setListenTab(tab){
   if ($('lmTabRecent')){ $('lmTabRecent').classList.toggle('on', isR); $('lmTabRecent').setAttribute('aria-selected', isR ? 'true' : 'false'); $('lmTabRecent').title = isR ? '再次點擊收合最近播放' : '展開最近播放'; }
   if ($('listenLyrics')) $('listenLyrics').hidden = !isLy;
   mountSingInListen(isSg);
-  if (isLy && !(app && app.classList.contains('gtrListenOn'))){
-    if (ui.lmFocusStage && typeof setLmFocusStage === 'function') setLmFocusStage(false, { silent: true });
-    else if (typeof syncLmFocusUI === 'function') syncLmFocusUI();
-  }
   if ($('lmQueuePanel')) $('lmQueuePanel').hidden = !(split ? (side === 'queue') : isQ);
   if ($('lmRecentPanel')) $('lmRecentPanel').hidden = !(split ? (side === 'recent') : isR);
   if (isQ){ renderListenQueue(); lmQueueScrollToCur(); } else syncLmQueueBadge();
@@ -3780,7 +3767,7 @@ function syncListenStage(){
     setTimeout(syncListenMvPos, 160);
   }
   if (ktv.song && ktv.videoId && !ktv.loading && typeof saveTabCur === 'function') saveTabCur();
-  if (typeof syncLmFocusUI === 'function') syncLmFocusUI();
+  syncLmFocusUI();
   if (typeof renderAppSidebar === 'function') renderAppSidebar();
 }
 var _lmMvRo = null;
@@ -4744,8 +4731,7 @@ function setLmQueueFolded(on, opts){
   opts = opts || {};
   ui.lmQueueFolded = !!on;
   if (!opts.noSave) sset('sing-lm-q-folded', ui.lmQueueFolded);
-  const app = $('app');
-  if (app) app.classList.toggle('lmQueueFolded', ui.lmQueueFolded);
+  syncLmFocusUI();
   if (isListenSplitView()){
     const side = ui.listenSideTab === 'recent' ? 'recent' : 'queue';
     const isQ = !ui.lmQueueFolded && side === 'queue';
@@ -4821,12 +4807,10 @@ if ($('lmNextBtn')) $('lmNextBtn').addEventListener('click', () => listenStepSon
 if ($('lmShuffleBtn')) $('lmShuffleBtn').addEventListener('click', toggleListenShuffle);
 if ($('lmRepeatBtn')) $('lmRepeatBtn').addEventListener('click', cycleListenRepeat);
 if ($('lmFavBtn')) $('lmFavBtn').addEventListener('click', toggleFav);
+// 舞台寬版（預設）：歌詞／練唱／吉他譜共用同一個外框，切分頁只換中間，左欄、分頁鈕、右邊歌單都不動。
+// ui.lmFocusStage＝使用者的選擇（「還原」換回三欄，會記住）；app.lmFocusStage＝現在真的套用（要夠寬的橫螢幕）
 function isLmFocusSupported(){
   return window.innerWidth >= 1080 && window.innerWidth > window.innerHeight;
-}
-function isLmFocusTabAllowed(){
-  const app = $('app');
-  return !!(isListenActive() && (ui.listenSingTab || (app && app.classList.contains('gtrListenOn'))));
 }
 function ensureLmFocusBtn(){
   const tabs = $('lmTabs');
@@ -4839,7 +4823,6 @@ function ensureLmFocusBtn(){
     btn.className = 'lmFocusBtn';
     btn.setAttribute('aria-pressed', 'false');
     btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>專注</span>';
-    btn.title = '一鍵切換專注大舞台（縮窄左右欄、放大練唱／吉他譜，快捷鍵 F）';
     btn.addEventListener('click', () => setLmFocusStage(!ui.lmFocusStage));
     tabs.appendChild(btn);
   }
@@ -4848,93 +4831,39 @@ function ensureLmFocusBtn(){
 function syncLmFocusUI(){
   const btn = ensureLmFocusBtn();
   const app = $('app');
-  const allowed = isLmFocusTabAllowed();
-  if (ui.lmFocusStage && !allowed) ui.lmFocusStage = false;
-  const active = !!(ui.lmFocusStage && isLmFocusSupported() && allowed);
-  if (app) app.classList.toggle('lmFocusStage', active);
+  const active = !!(ui.lmFocusStage && isLmFocusSupported() && isListenActive());
+  if (app){
+    app.classList.toggle('lmFocusStage', active);
+    app.classList.toggle('lmQueueFolded', !!ui.lmQueueFolded && !active);   // 寬版的右邊只有一條封面，沒有「收合」
+  }
   if (btn){
     btn.classList.toggle('on', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.innerHTML = active
       ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg><span>還原</span>'
       : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>專注</span>';
-    btn.title = active ? '還原標準三欄舞台（快捷鍵 F 或 Esc）' : '一鍵切換專注大舞台（縮窄左右欄、放大練唱／吉他譜，快捷鍵 F）';
+    btn.title = active ? '換回三欄（右邊顯示完整待播歌單，快捷鍵 F）' : '放大中間、收窄左右欄（快捷鍵 F）';
   }
 }
-function setLmFocusStage(on, opts){
-  opts = opts || {};
-  const want = !!on && isLmFocusSupported() && isLmFocusTabAllowed();
-  const prev = !!ui.lmFocusStage;
-  ui.lmFocusStage = want;
-  if (want){
-    if (ui.lmQueueFolded && typeof setLmQueueFolded === 'function') setLmQueueFolded(false);
-    const qp = $('lmQueuePanel'), rp = $('lmRecentPanel');
-    if (qp && !qp.hidden && !qp.querySelector('.lmQRow') && typeof renderListenQueue === 'function') renderListenQueue();
-    if (rp && !rp.hidden && !rp.querySelector('.lmQRow') && typeof renderListenRecent === 'function') renderListenRecent();
-  }
+function setLmFocusStage(on){
+  ui.lmFocusStage = !!on;
+  sset('sing-stage-wide', ui.lmFocusStage);
   syncLmFocusUI();
-  if (want !== prev || !opts.silent){
-    requestAnimationFrame(() => {
-      if (typeof drawLane === 'function') drawLane(performance.now());
-      if (typeof syncListenMvPos === 'function') syncListenMvPos();
-      if (typeof PerfSched !== 'undefined' && PerfSched.wake) PerfSched.wake(true);
-      try { window.dispatchEvent(new Event('resize')); } catch(e){}
-      requestAnimationFrame(() => {
-        if (typeof drawLane === 'function') drawLane(performance.now());
-        if (typeof syncListenMvPos === 'function') syncListenMvPos();
-      });
-    });
-  }
-  if (!opts.silent && typeof toast === 'function'){
-    toast(want ? '已開啟專注大舞台（按 F 或 Esc 還原）' : '已還原標準三欄舞台', 1500, 'now');
-  }
-  return want;
+  requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
+    drawLane(performance.now());
+    syncListenMvPos();
+    PerfSched.wake(true);
+  });
 }
-_onReady(() => {
-  const app = $('app');
-  if (!app || typeof MutationObserver === 'undefined') return;
-  let prevGtr = app.classList.contains('gtrListenOn');
-  let prevSing = app.classList.contains('lmSingOn');
-  new MutationObserver(() => {
-    const g = app.classList.contains('gtrListenOn');
-    const s = app.classList.contains('lmSingOn');
-    if (g === prevGtr && s === prevSing) return;
-    prevGtr = g;
-    prevSing = s;
-    if (ui.lmFocusStage && !isLmFocusTabAllowed()){
-      setLmFocusStage(false, { silent: true });
-    } else {
-      syncLmFocusUI();
-    }
-  }).observe(app, { attributes: true, attributeFilter: ['class'] });
-});
 document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing) return;
   const uGate = $('uGate');
   if (uGate && !uGate.hidden) return;
-  if (e.key === 'Escape'){
-    if (!ui.lmFocusStage || !isListenActive()) return;
-    if (($('sug') && !$('sug').hidden)
-      || ($('artistModal') && !$('artistModal').hidden)
-      || ($('rangeModal') && !$('rangeModal').hidden)
-      || ($('miniQueuePop') && !$('miniQueuePop').hidden)
-      || ($('plRowMore') && !$('plRowMore').hidden)
-      || ($('plSelPop') && !$('plSelPop').hidden)
-      || (typeof floatOpen === 'function' && floatOpen())
-      || ($('app') && ($('app').classList.contains('searchOpen') || $('app').classList.contains('lyOpen')))
-      || ktv.rec
-      || ui.lmQSrcPopOpen || ui.lmQFiltOpen || ui.lmQSearchOpen || ui.lmQSearch
-      || ui.other
-      || ui.state === 'drill'
-      || document.querySelector('.gtrEditBar')) return;
-    e.preventDefault();
-    setLmFocusStage(false);
-    return;
-  }
   if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
     const tag = (e.target && e.target.tagName) || '';
     const typing = tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable) || (tag === 'INPUT' && !['range', 'checkbox', 'button'].includes(e.target.type));
-    if (typing || ui.other || !isLmFocusTabAllowed() || !isLmFocusSupported()) return;
+    if (typing || ui.other || !isListenActive() || !isLmFocusSupported()) return;
     if (($('artistModal') && !$('artistModal').hidden)
       || ($('rangeModal') && !$('rangeModal').hidden)
       || ($('miniQueuePop') && !$('miniQueuePop').hidden)
@@ -4947,12 +4876,6 @@ document.addEventListener('keydown', e => {
 if ($('lmTabLyrics')) $('lmTabLyrics').addEventListener('click', () => setListenTab('lyrics'));
 if ($('lmTabSing')) $('lmTabSing').addEventListener('click', () => setListenTab('sing'));
 if ($('lmTabQueue')) $('lmTabQueue').addEventListener('click', () => {
-  if (ui.lmFocusStage){
-    setLmFocusStage(false, { silent: true });
-    if (ui.lmQueueFolded) setLmQueueFolded(false);
-    setListenTab('queue');
-    return;
-  }
   if (isListenSplitView() && !ui.lmQueueFolded && (ui.listenSideTab || 'queue') === 'queue'){
     setLmQueueFolded(true);
     return;
@@ -4961,12 +4884,6 @@ if ($('lmTabQueue')) $('lmTabQueue').addEventListener('click', () => {
   setListenTab('queue');
 });
 if ($('lmTabRecent')) $('lmTabRecent').addEventListener('click', () => {
-  if (ui.lmFocusStage){
-    setLmFocusStage(false, { silent: true });
-    if (ui.lmQueueFolded) setLmQueueFolded(false);
-    setListenTab('recent');
-    return;
-  }
   if (isListenSplitView() && !ui.lmQueueFolded && ui.listenSideTab === 'recent'){
     setLmQueueFolded(true);
     return;
@@ -5058,7 +4975,8 @@ if (typeof paintRange === 'function'){
   paintRange($('railSeek')); paintRange($('lmSeek'));
 }
 if ($('lmTuneBtn')) $('lmTuneBtn').addEventListener('click', () => {
-  if (ui.listenSingTab){ if (window.innerWidth <= 700) ui.lmSingTuneOpenM = !ui.lmSingTuneOpenM; else ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed; }
+  if (isLmFocusSupported()) ui.lmTuneClosed = !ui.lmTuneClosed;
+  else if (ui.listenSingTab){ if (window.innerWidth <= 700) ui.lmSingTuneOpenM = !ui.lmSingTuneOpenM; else ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed; }
   else ui.lmTuneOpen = !ui.lmTuneOpen;
   syncListenPlayerUI();
 });
@@ -5086,6 +5004,7 @@ if ($('lmSeek')){
   ui.listenRepeat = LM_REPEAT_MODES.includes(savedRep) ? savedRep : 'all';
   ui.listenShuffle = !!sget('sing-listen-shuffle', false);
   ui.listenMode = true;
+  ui.lmFocusStage = !!sget('sing-stage-wide', true);
   setLmQueueFolded(!!sget('sing-lm-q-folded', false), { noSave: true });
 }
 let _lmResizeRaf = 0;

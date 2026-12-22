@@ -2976,93 +2976,105 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     padding:20px 26px 20px 24px;
   }
 
-  /* 5. 一鍵專注大舞台（.lmFocusStage，桌機寬橫屏 >=1080px 練唱與吉他譜專用：左欄 218px 精巧封套＋右欄 68px 專輯封面直列＋中間 ~980px 寬舞台） */
-  #app.listenMode:is(.lmSingOn,.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #lmFocusBtn{
+  /* 5. 舞台寬版（.lmFocusStage，桌機寬橫屏 >=1080px，預設；歌詞／練唱／吉他譜共用）：左欄 218px＋右欄 68px 封面直列＋中間全給內容 */
+  #app.listenMode:is([data-state=ready],[data-state=singing]):not(.other) #lmFocusBtn{
     display:inline-flex;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmShowVideo.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmShowVideo.lmMvLarge.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage,
+  #app.listenMode.lmShowVideo.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage,
+  #app.listenMode.lmShowVideo.lmMvLarge.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage{
     grid-template-columns:218px minmax(0,1fr) !important;
     gap:18px !important;
     padding:16px 18px !important;
   }
   /* 左欄 218px 精緻縮小（保留封套、歌名與混音／Key／倍速，零溢出、8度：原不截斷） */
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmLeft{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmLeft{
     padding:10px 0 !important;
     gap:9px !important;
     justify-content:flex-start !important;
   }
   /* 專注：封面縮成歌名旁的小圖（練唱、吉他譜一樣，切換不動），左欄剩下的高度給整首歌詞 */
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{position:absolute;left:0;top:10px;width:52px;height:52px;margin:0}
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{width:52px;height:52px;border-radius:8px}
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) :is(#lmGlow,#lmCoverSwitch){display:none}
-  :root[data-cover="sleeve"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{--sl-sz:52px;--vp-sz:46px;width:66px;height:52px}
-  :root[data-cover="sleeve"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{width:52px;height:52px;border-radius:8px}
-  :root[data-cover="vinyl"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmArt{inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
-  :root[data-cover="vinyl"] #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmHole{width:8px;height:8px}
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMeta{
+  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{position:absolute;left:0;top:10px;width:52px;height:52px;margin:0}
+  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{width:52px;height:52px;border-radius:8px}
+  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) :is(#lmGlow,#lmCoverSwitch){display:none}
+  :root[data-cover="sleeve"] #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmVinylWrap{--sl-sz:52px;--vp-sz:46px;width:66px;height:52px}
+  :root[data-cover="sleeve"] #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmDisc{width:52px;height:52px;border-radius:8px}
+  :root[data-cover="vinyl"] #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmArt{inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
+  :root[data-cover="vinyl"] #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmHole{width:8px;height:8px}
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMeta{
     max-width:218px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMeta{padding-left:76px;min-height:52px;box-sizing:border-box}
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSong{
+  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMeta{padding-left:76px;min-height:52px;box-sizing:border-box}
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSong{
     font-size:16.5px;line-height:1.26;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmArtist{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmArtist{
     font-size:12px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow{
-    max-width:218px;gap:5px;margin-top:0;
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow{
+    max-width:218px;gap:4px;margin-top:0;flex-wrap:nowrap;justify-content:flex-start;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow button{
-    height:27px;min-height:27px;padding:0 9px;font-size:11.5px;
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow button{
+    flex:1 1 auto;min-width:0;height:27px;min-height:27px;padding:0 5px;font-size:11.5px;white-space:nowrap;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer{
     max-width:218px;width:100%;gap:6px;padding-top:2px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar{
     max-width:218px;padding:2px;gap:2px;flex-wrap:nowrap;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn{
     height:26px;min-height:26px;padding:0 4px;gap:2px;font-size:11.5px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn:not(.cfg) .ico{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn:not(.cfg) .ico{
     display:none;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn.cfg{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn.cfg{
     flex:0 0 24px;width:24px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmKeyBar,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRateBar{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmKeyBar,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRateBar{
     max-width:218px;padding:2px 4px;gap:2px;flex-wrap:nowrap;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkLbl{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkLbl{
     min-width:0;padding:0 2px;font-size:10.5px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkBtn{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkBtn{
     min-width:22px;height:22px;min-height:22px;padding:0 2px;font-size:13px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal{
     flex:1 1 auto;min-width:0;height:22px;padding:0 3px;font-size:11px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkSep{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkSep{
     display:none;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkRomaji{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkRomaji{
     flex:0 0 auto;max-width:none;height:22px;min-height:22px;padding:0 5px;font-size:11px;
     white-space:nowrap;overflow:visible;text-overflow:clip;
     border-left:1px solid var(--line);border-radius:0 6px 6px 0;
   }
+  /* 歌詞分頁：整個中間都是歌詞，置中大字、目前這句最亮最大；專輯封面的顏色透出來當背景 */
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #lmBgArt{opacity:1;filter:blur(96px) saturate(1.35) brightness(.5)}
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #lmBgArt::after{background:linear-gradient(180deg,rgba(8,10,15,.22),rgba(8,10,15,.70))}
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #listenLyrics{align-items:center;gap:10px;padding:18px 24px 44%;scrollbar-gutter:auto;-webkit-mask-image:linear-gradient(#000 calc(100% - 96px),transparent);mask-image:linear-gradient(#000 calc(100% - 96px),transparent)}
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #listenLyrics > .lyFullBar{width:min(100%,640px);box-sizing:border-box}
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line{
+    width:min(100%,980px);box-sizing:border-box;padding:7px 64px;text-align:center;transform-origin:center;
+    font-size:clamp(23px,calc(var(--ly-lm-cur) * .3 + 1.15vw),40px);color:rgba(236,240,250,.40);
+  }
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line.cur{color:#fff;transform:scale(1.16)}
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line.past{color:rgba(236,240,250,.22)}
+  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line:hover{color:#fff}
   /* 頂部分頁列：隱藏懸空的待播／最近文字分頁，PiP／透明歌詞維持靠右對齊 */
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabQueue,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabRecent{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabQueue,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabRecent{
     display:none !important;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmPipBtn:not([hidden]),
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmPipBtn[hidden] + #lmDlBtn:not([hidden]){
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmPipBtn:not([hidden]),
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmPipBtn[hidden] + #lmDlBtn:not([hidden]){
     margin-left:auto;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingPanel,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingPanel,
   #app.listenMode.gtrListenOn.lmFocusStage:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #gtrHost,
   #app.listenMode.gtrListenOn.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #gtrHost{
     grid-column:1 !important;
@@ -3076,15 +3088,15 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
 }
 /* 專注大舞台右側 68px 專輯封面圖直列（寬分欄 >=1120px 橫屏：保留一鍵切歌、將中間舞台展寬至 ~980px！） */
 @media (min-width:1120px) and (orientation:landscape){
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRight,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRight,
   #app.listenMode.gtrListenOn.lmFocusStage:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmRight{
     display:grid !important;
     grid-template-columns:minmax(0,1fr) 68px !important;
     grid-template-rows:auto minmax(0,1fr) !important;
     gap:10px 14px !important;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel:not([hidden]),
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel:not([hidden]),
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel:not([hidden]),
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel:not([hidden]),
   #app.listenMode.gtrListenOn.lmFocusStage:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel:not([hidden]),
   #app.listenMode.gtrListenOn.lmFocusStage:not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel:not([hidden]){
     display:flex !important;
@@ -3096,56 +3108,56 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     align-items:center;
     box-sizing:border-box;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQTools,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQSecHead,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQNowDock,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQPlayedJump,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel .lmQSecHead,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQInfo,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQDur,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQRowActs,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQDiffEmpty{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQTools,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQSecHead,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQNowDock,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQPlayedJump,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel .lmQSecHead,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQInfo,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQDur,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQRowActs,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow .lmQDiffEmpty{
     display:none !important;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQScroll,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQScroll,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel{
     width:100%;padding:2px 0 20px;align-items:center;
     scrollbar-width:none;scrollbar-gutter:auto;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQScroll::-webkit-scrollbar,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel::-webkit-scrollbar{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmQueuePanel .lmQScroll::-webkit-scrollbar,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRecentPanel::-webkit-scrollbar{
     width:0;height:0;display:none;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQList,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQCurWrap,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQPlayed{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQList,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQCurWrap,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQPlayed{
     width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;
     margin-bottom:4px;padding-bottom:6px;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow,
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.upNext{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow,
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.upNext{
     display:flex !important;align-items:center;justify-content:center;
     width:52px;min-height:52px;height:52px;padding:4px;margin:0 auto;
     border-radius:10px;background:transparent;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow:hover{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow:hover{
     background:rgba(255,255,255,.06);
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur{
     background:rgba(255,255,255,.09);
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur::before{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur::before{
     display:none;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQCovWrap{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQCovWrap{
     width:44px;height:44px;border-radius:8px;
     transition:transform .15s ease,box-shadow .15s ease;
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow:hover .lmQCovWrap{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow:hover .lmQCovWrap{
     transform:scale(1.06);
     box-shadow:0 4px 14px rgba(0,0,0,.62),0 0 0 1.5px rgba(255,255,255,.32);
   }
-  #app.listenMode:is(.lmSingOn,.gtrListenOn).lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur .lmQCovWrap{
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur .lmQCovWrap{
     box-shadow:0 0 0 2px var(--accent),0 4px 14px rgba(0,0,0,.62);
   }
 }
