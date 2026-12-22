@@ -159,9 +159,10 @@
     {
       id: 'stage-focus',
       mode: 'first',
+      when: () => isSingTabActive() || isGuitarTabActive(),
       sel: ['#lmFocusBtn'],
       title: '放大中間／換回三欄（快捷鍵 F）',
-      text: '中間預設放到最大，右邊只留封面；想看完整的待播歌單，按「還原」。'
+      text: '練唱預設放到最大，右邊只留封面；按「還原」看完整的待播歌單。吉他譜按「專注」也能放大。'
     },
     {
       id: 'stage-dock',

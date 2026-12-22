@@ -1850,15 +1850,13 @@ function syncListenPlayerUI(){
   const tDr = $('lmTuneDrawer'), tBtn = $('lmTuneBtn'), recRow = $('lmRecRow');
   const portraitDock = !!(window.matchMedia && window.matchMedia('(min-width:820px) and (orientation:portrait)').matches && !ui.lmShowVideo);
   const isMobView = window.innerWidth <= 700;
-  // 寬版：平常不放「邊聽邊錄」（底部播放列就有錄音鈕），錄音中才出現結束／放棄
-  if (recRow) recRow.hidden = !!(ui.listenSingTab || portraitDock || (!recNow && ui.lmFocusStage && isLmFocusSupported()));
+  if (recRow) recRow.hidden = !!(ui.listenSingTab || portraitDock);
   if (tDr && tBtn){
     // 手機練唱分頁：錄音按鈕在練唱面板裡（不在這個抽屜），混音／Key／倍速預設收起、按「混音 / 調音」展開／收起；
     // 開始錄音那一刻自動收起，音高條才有空間（12-18：錄音時被強制打開、收不起來，音高條只剩約 230 px）
     if (recNow && !ui._lmTuneRecWas) ui.lmSingTuneOpenM = false;
     ui._lmTuneRecWas = !!recNow;
-    // 電腦橫螢幕：三個分頁共用一個開關（預設展開），切分頁左欄不會忽長忽短
-    const open = isLmFocusSupported() ? (!ui.lmTuneClosed || (recNow && !ui.listenSingTab)) : ui.listenSingTab ? (isMobView ? !!ui.lmSingTuneOpenM : !ui.lmSingTuneDismissed) : (recNow || !!ui.lmTuneOpen);
+    const open = ui.listenSingTab ? (isMobView ? !!ui.lmSingTuneOpenM : !ui.lmSingTuneDismissed) : (recNow || !!ui.lmTuneOpen);
     tDr.hidden = !open;
     tBtn.classList.toggle('on', open);
     tBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -3066,6 +3064,7 @@ function mountSingInListen(on){
   }
   placeLyView();
   if (typeof syncMicEco === 'function') syncMicEco();
+  syncLmFocusUI();
   syncListenPlayerUI();
 }
 function setListenTab(tab){
@@ -4807,10 +4806,14 @@ if ($('lmNextBtn')) $('lmNextBtn').addEventListener('click', () => listenStepSon
 if ($('lmShuffleBtn')) $('lmShuffleBtn').addEventListener('click', toggleListenShuffle);
 if ($('lmRepeatBtn')) $('lmRepeatBtn').addEventListener('click', cycleListenRepeat);
 if ($('lmFavBtn')) $('lmFavBtn').addEventListener('click', toggleFav);
-// 舞台寬版（預設）：歌詞／練唱／吉他譜共用同一個外框，切分頁只換中間，左欄、分頁鈕、右邊歌單都不動。
-// ui.lmFocusStage＝使用者的選擇（「還原」換回三欄，會記住）；app.lmFocusStage＝現在真的套用（要夠寬的橫螢幕）
+// 寬版：每個分頁各記各的選擇（ui.lmWide），練唱預設寬、吉他譜預設三欄、歌詞沒有寬版（12-23 使用者：只要改練唱，歌詞和吉他譜的大封面不要動）。
+// app.lmFocusStage＝現在真的套用。分頁鈕在寬版也停在三欄版的同一點（modes.css 的 --st-l）。
 function isLmFocusSupported(){
   return window.innerWidth >= 1080 && window.innerWidth > window.innerHeight;
+}
+function lmWideTab(){
+  if (!isListenActive() || !isLmFocusSupported() || $('app').classList.contains('lmMvLarge')) return '';   // MV 放到最大時不縮左欄
+  return $('app').classList.contains('gtrListenOn') ? 'gtr' : ui.listenSingTab ? 'sing' : '';
 }
 function ensureLmFocusBtn(){
   const tabs = $('lmTabs');
@@ -4823,7 +4826,7 @@ function ensureLmFocusBtn(){
     btn.className = 'lmFocusBtn';
     btn.setAttribute('aria-pressed', 'false');
     btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>專注</span>';
-    btn.addEventListener('click', () => setLmFocusStage(!ui.lmFocusStage));
+    btn.addEventListener('click', () => setLmFocusStage(!ui.lmWide[lmWideTab()]));
     tabs.appendChild(btn);
   }
   return btn;
@@ -4831,8 +4834,14 @@ function ensureLmFocusBtn(){
 function syncLmFocusUI(){
   const btn = ensureLmFocusBtn();
   const app = $('app');
-  const active = !!(ui.lmFocusStage && isLmFocusSupported() && isListenActive());
+  const active = !!ui.lmWide[lmWideTab()];
   if (app){
+    if (app.classList.contains('lmFocusStage') !== active) requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
+      drawLane(performance.now());
+      syncListenMvPos();
+      PerfSched.wake(true);
+    });
     app.classList.toggle('lmFocusStage', active);
     app.classList.toggle('lmQueueFolded', !!ui.lmQueueFolded && !active);   // 寬版的右邊只有一條封面，沒有「收合」
   }
@@ -4846,15 +4855,11 @@ function syncLmFocusUI(){
   }
 }
 function setLmFocusStage(on){
-  ui.lmFocusStage = !!on;
-  sset('sing-stage-wide', ui.lmFocusStage);
+  const tab = lmWideTab();
+  if (!tab) return;
+  ui.lmWide[tab] = !!on;
+  sset('sing-stage', ui.lmWide);
   syncLmFocusUI();
-  requestAnimationFrame(() => {
-    window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
-    drawLane(performance.now());
-    syncListenMvPos();
-    PerfSched.wake(true);
-  });
 }
 document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing) return;
@@ -4863,14 +4868,14 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
     const tag = (e.target && e.target.tagName) || '';
     const typing = tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable) || (tag === 'INPUT' && !['range', 'checkbox', 'button'].includes(e.target.type));
-    if (typing || ui.other || !isListenActive() || !isLmFocusSupported()) return;
+    if (typing || ui.other || !lmWideTab()) return;
     if (($('artistModal') && !$('artistModal').hidden)
       || ($('rangeModal') && !$('rangeModal').hidden)
       || ($('miniQueuePop') && !$('miniQueuePop').hidden)
       || (typeof floatOpen === 'function' && floatOpen())
       || ($('app') && $('app').classList.contains('searchOpen'))) return;
     e.preventDefault();
-    setLmFocusStage(!ui.lmFocusStage);
+    setLmFocusStage(!ui.lmWide[lmWideTab()]);
   }
 }, true);
 if ($('lmTabLyrics')) $('lmTabLyrics').addEventListener('click', () => setListenTab('lyrics'));
@@ -4975,8 +4980,7 @@ if (typeof paintRange === 'function'){
   paintRange($('railSeek')); paintRange($('lmSeek'));
 }
 if ($('lmTuneBtn')) $('lmTuneBtn').addEventListener('click', () => {
-  if (isLmFocusSupported()) ui.lmTuneClosed = !ui.lmTuneClosed;
-  else if (ui.listenSingTab){ if (window.innerWidth <= 700) ui.lmSingTuneOpenM = !ui.lmSingTuneOpenM; else ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed; }
+  if (ui.listenSingTab){ if (window.innerWidth <= 700) ui.lmSingTuneOpenM = !ui.lmSingTuneOpenM; else ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed; }
   else ui.lmTuneOpen = !ui.lmTuneOpen;
   syncListenPlayerUI();
 });
@@ -5004,7 +5008,7 @@ if ($('lmSeek')){
   ui.listenRepeat = LM_REPEAT_MODES.includes(savedRep) ? savedRep : 'all';
   ui.listenShuffle = !!sget('sing-listen-shuffle', false);
   ui.listenMode = true;
-  ui.lmFocusStage = !!sget('sing-stage-wide', true);
+  ui.lmWide = Object.assign({ sing: true, gtr: false }, sget('sing-stage', null));
   setLmQueueFolded(!!sget('sing-lm-q-folded', false), { noSave: true });
 }
 let _lmResizeRaf = 0;

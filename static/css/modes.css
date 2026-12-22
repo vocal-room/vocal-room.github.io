@@ -155,7 +155,8 @@
   #app.listenMode:is([data-state=ready],[data-state=singing]):not(.other) #listenStage{
     position:relative;
     display:grid !important;
-    grid-template-columns:clamp(240px,21vw,340px) minmax(0,1fr);
+    --st-l:clamp(240px,21vw,340px);   /* 左欄寬：練唱寬版也靠它把分頁鈕釘在原位 */
+    grid-template-columns:var(--st-l) minmax(0,1fr);
     gap:24px;
     min-height:0;
     height:100%;
@@ -171,7 +172,8 @@
 /* 橫向寬螢幕聽歌開啟 MV：黑膠退場，左欄升級劇院級 16:9 MV 主視覺；歌詞↔吉他譜切換全程維持完全相同欄寬與間距（0px 零失焦） */
 @media (min-width:701px) and (orientation:landscape){
   #app.listenMode.lmShowVideo:is([data-state=ready],[data-state=singing]):not(.other) #listenStage{
-    grid-template-columns:clamp(360px,33vw,468px) minmax(0,1fr);
+    --st-l:clamp(360px,33vw,468px);
+    grid-template-columns:var(--st-l) minmax(0,1fr);
     gap:24px;
   }
   #app.listenMode.lmShowVideo:is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow{
@@ -2976,17 +2978,18 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     padding:20px 26px 20px 24px;
   }
 
-  /* 5. 舞台寬版（.lmFocusStage，桌機寬橫屏 >=1080px，預設；歌詞／練唱／吉他譜共用）：左欄 218px＋右欄 68px 封面直列＋中間全給內容 */
-  #app.listenMode:is([data-state=ready],[data-state=singing]):not(.other) #lmFocusBtn{
+  /* 5. 寬版（.lmFocusStage，桌機寬橫屏 >=1080px）：練唱預設就是，吉他譜按「專注」才是，歌詞沒有。左欄 218px＋右欄 68px 封面直列＋中間全給內容 */
+  #app.listenMode:is(.lmSingOn,.gtrListenOn):not(.lmMvLarge):is([data-state=ready],[data-state=singing]):not(.other) #lmFocusBtn{
     display:inline-flex;
   }
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage,
-  #app.listenMode.lmShowVideo.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage,
-  #app.listenMode.lmShowVideo.lmMvLarge.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage{
+  #app.listenMode.lmShowVideo.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #listenStage{
     grid-template-columns:218px minmax(0,1fr) !important;
     gap:18px !important;
-    padding:16px 18px !important;
+    padding:20px 18px 16px !important;
   }
+  /* 左欄變窄，分頁鈕還是停在三欄版的同一點：（24＋左欄＋24）−（18＋218＋18） */
+  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabs{padding-left:calc(var(--st-l) - 206px)}
   /* 左欄 218px 精緻縮小（保留封套、歌名與混音／Key／倍速，零溢出、8度：原不截斷） */
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmLeft{
     padding:10px 0 !important;
@@ -3053,18 +3056,6 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
     white-space:nowrap;overflow:visible;text-overflow:clip;
     border-left:1px solid var(--line);border-radius:0 6px 6px 0;
   }
-  /* 歌詞分頁：整個中間都是歌詞，置中大字、目前這句最亮最大；專輯封面的顏色透出來當背景 */
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #lmBgArt{opacity:1;filter:blur(96px) saturate(1.35) brightness(.5)}
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #lmBgArt::after{background:linear-gradient(180deg,rgba(8,10,15,.22),rgba(8,10,15,.70))}
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #listenLyrics{align-items:center;gap:10px;padding:18px 24px 44%;scrollbar-gutter:auto;-webkit-mask-image:linear-gradient(#000 calc(100% - 96px),transparent);mask-image:linear-gradient(#000 calc(100% - 96px),transparent)}
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) #listenLyrics > .lyFullBar{width:min(100%,640px);box-sizing:border-box}
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line{
-    width:min(100%,980px);box-sizing:border-box;padding:7px 64px;text-align:center;transform-origin:center;
-    font-size:clamp(23px,calc(var(--ly-lm-cur) * .3 + 1.15vw),40px);color:rgba(236,240,250,.40);
-  }
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line.cur{color:#fff;transform:scale(1.16)}
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line.past{color:rgba(236,240,250,.22)}
-  #app.listenMode.lmFocusStage:not(.lmSingOn):not(.gtrListenOn):is([data-state=ready],[data-state=singing]):not(.other) .lm-line:hover{color:#fff}
   /* 頂部分頁列：隱藏懸空的待播／最近文字分頁，PiP／透明歌詞維持靠右對齊 */
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabQueue,
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabRecent{

@@ -2047,6 +2047,7 @@ function guitarStrumChord(midis, opts) {
         }
       }
     }
+    syncLmFocusUI();   // 進出吉他譜：寬版要不要套用跟著重算
   }
 
   function openGuitarInListen() {
