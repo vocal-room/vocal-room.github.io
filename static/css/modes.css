@@ -3283,7 +3283,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   & #lmSingHost #readout #rdMain.praise{font-size:17px;color:#0c1c14;background:#7fe6b4;border-color:transparent}
   & #lmSingHost #readout #rdMain.praise::before{display:none}
   &[data-state=singing] #lmSingHost #readout #rdMain:is(.warn,.bad){visibility:hidden}   /* 往上／往下直接寫在圓點旁邊（05 的 drawLane） */
-  & #lmSingHost #laneTop:has(#rdMain:not(:empty)) #laneTip{display:none !important}
+  & #lmSingHost #laneTop:has(:is(#rdMain,#kHint):not(:empty)) #laneTip{display:none !important}
   & #lmSingHost #laneTop > #laneTip{order:3;margin-left:6px;font-size:12.5px;color:rgba(236,240,248,.8);white-space:nowrap}
   &[data-state=ready]:not(:has(#lmSingMicBtn.on)) #lmSingHost #laneTip{display:block}
   /* 外放提醒：代替左邊那句說明 */
