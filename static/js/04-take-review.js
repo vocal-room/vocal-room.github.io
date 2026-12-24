@@ -2186,13 +2186,13 @@ function drawLinePitch(cv, k, playLt){
   if (hi - lo < 7){ const c = (hi + lo) / 2; lo = Math.floor(c - 3.5); hi = Math.ceil(c + 3.5); }
   const padL = 54*dpr, bot = 24*dpr, top = 6*dpr;
   const x = t => padL + (t - a) / (b - a) * (W - padL - 6*dpr), yRaw = m => top + (hi - m) / (hi - lo) * (H - bot - top), y = m => yRaw(Math.max(lo, Math.min(hi, m))), rowH = (H - bot - top) / (hi - lo);   // 超出的貼邊
-  const octInfo = typeof laneSolfOctInfo === 'function' ? laneSolfOctInfo(lo, hi, KL) : null;
+  const octInfo = laneSolfOctInfo((lo + hi) / 2, KL);
   g.textBaseline = 'middle';
   for (let m = lo; m <= hi; m++){
     if (!inScaleIn(m, KL)) continue;
     g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 1*dpr; g.beginPath(); g.moveTo(padL, y(m)); g.lineTo(W, y(m)); g.stroke();
     const rawLbl = solfIn(m, KL);
-    const lbl = rawLbl ? (octInfo ? octInfo.format(m, rawLbl) : rawLbl) : name(m);
+    const lbl = rawLbl ? octInfo.format(m, rawLbl) : name(m);
     g.fillStyle = '#c8d3e6'; g.font = '600 ' + (11.5*dpr)+'px '+font; g.fillText(lbl, 6*dpr, y(m), padL - 10*dpr);
   }
   if (ui.showPurple && ktv.melody && !ktv.solo) drawRefPitch(g, x, y, a, b, lo, hi, 2.5*dpr);   // 原唱音高線：預設不畫（設定「顯示原唱音高線」），跟技巧符號的開關無關

@@ -77,18 +77,11 @@ async function fetchLRC(song, artist){
   try { const r = await fetch(url); if (!r.ok) return []; return (await r.json()).filter(x => x && (x.syncedLyrics || x.plainLyrics)); } catch(e){ return []; }
 }
 // hint＝YouTube 影片標題＋頻道：歌手欄空白時，小幫手用它判斷是誰唱的（網易雲常常只有翻唱）
-// 影片標題裡的歌名候選：【白色風車 White Windmill】《小幸運》「間距」、或「歌手 - 歌名」
-function titleSongs(t){
-  const NOISE = /^(原唱|歌詞|歌词|動態歌詞|动态歌词|lyrics?|官方|mv|伴奏|純音樂|纯音乐|高音質|完整版|中文字幕|hd|4k|official)/i;
-  const out = [], add = x => {
-    x = String(x||'').replace(/[【《「『〈\[(（][^】》」』〉\])）]*[】》」』〉\])）]/g, ' ')        // 括號裡的東西拿掉
-      .replace(/(official|music video|mv|lyrics?|lyric video|audio).*$/i, '')
-      .replace(/\s*(歌詞版?|歌词版?|動態歌詞|动态歌词|官方版?|完整版|高音質)\s*$/, '')
-      .replace(/\s+[A-Za-z][A-Za-z0-9\s'’&.,!?-]*$/, '').replace(/[-–|｜:：\s]+$/, '').trim();
-    if (x && x.length <= 15 && !/[，。,！？!?]/.test(x) && !NOISE.test(x) && !out.includes(x)) out.push(x); };
-  for (const m of t.matchAll(/[【《「『〈\[]([^】》」』〉\]]+)[】》」』〉\]]/g)) add(m[1]);
-  const dash = t.split(/\s[-–|｜]\s/); if (dash.length >= 2){ add(dash[1]); add(dash[0]); }
-  return out.slice(0, 4);
+// 影片標題裡的歌名候選（最可能的在前）：拆法只有小幫手那一套，跟歌單匯入一樣
+async function titleSongs(v){
+  if (!v || !v.title || !ktv.server) return [];
+  try { const j = await (await fetch('/api/title_songs?title=' + encodeURIComponent(v.title) + '&channel=' + encodeURIComponent(v.channel || ''))).json(); return Array.isArray(j.songs) ? j.songs : []; }
+  catch(e){ return []; }
 }
 async function fetchWordLyrics(song, artist, dur, hint, vid){
   if (!ktv.server) return null;
@@ -167,7 +160,7 @@ async function ktvSearch(opts = {}){
       if (hit) v = Object.assign({}, hit, { mode, tags: hit.has_melody ? ['✓ 有標準音'] : [], score: 10 });
     } catch(e){}
     if (mySearchSeq !== _ktvSearchSeq || loadSeq !== ktv.loadSeq) return;
-    const pickedSong = (titleSongs(v.title || '')[0]) || v.title || directVid;
+    const pickedSong = (await titleSongs(v))[0] || v.title || directVid;
     $('toast').hidden = true;
     if (typeof sugHide === 'function') sugHide();
     if (typeof setSearchOpen === 'function') setSearchOpen(false);
@@ -475,7 +468,8 @@ async function pickVersion(v, mode, opts){
       const lt0 = lrcTitle(x);
       if (!isSameAsArtist(lt0)) cands.push([lt0, x.artistName || '']);
     }
-    for (const c of titleSongs(v.title || '')){
+    const fromTitle = await titleSongs(v); if (!isAlive()) return;
+    for (const c of fromTitle){
       if (!isSameAsArtist(c)) cands.push([c, '']);
     }
     let n = 0;
