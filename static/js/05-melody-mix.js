@@ -344,8 +344,8 @@ function setMelody(j){
   for (const n of j.notes){ if (n.line0 === undefined){ n.line0 = n.line; n.word0 = n.word; } }
   for (const q of (Array.isArray(j.techniques) ? j.techniques : [])){ if (q && q.line0 === undefined){ q.line0 = q.line; q.word0 = q.word; } }
   ktv.melFits = melodyFitsLyrics(j);
-  // 同一個歌詞版本卻對不上＝頁面還是沒校正的歌詞時間（標準音做的時候小幫手已經校正好了）→ 重抓歌詞
-  if (!ktv.melFits && ktv.words && j.lyrics_id != null && String(j.lyrics_id) === String(ktv.lyricsId)) refetchLyricsFor(ktv.loadSeq);
+  // 同一個歌詞版本卻對不上＝頁面還是沒校正的歌詞時間；版本不同而且時間不可信＝小幫手一時拿不到原本那份、換了別份 → 重抓歌詞
+  if (!ktv.melFits && ktv.words && j.lyrics_id != null && (String(j.lyrics_id) === String(ktv.lyricsId) || laneWordsOff())) refetchLyricsFor(ktv.loadSeq);
   remapNotes(j.notes); techIndex(j);
   ktv.melLines = new Set(j.notes.filter(n => n.conf === 'high' && n.line >= 0).map(n => n.line));
   ktv.melAny = new Set(j.notes.filter(n => n.line >= 0).map(n => n.line));
@@ -1581,9 +1581,11 @@ const LANE_LINES = [['rgba(226,232,246,.13)', 1, [2, 5, 9, 11]], ['rgba(226,232,
 //   hide＝不畫的幽靈虛線格（同一個字已有實線音條、換氣殘響、原唱幾乎沒出聲、沒有字）
 //   off＝音條上記的字跟歌詞時間差太遠（標準音做完後歌詞又對過時）：音條照畫、字以歌詞的時間為準
 //   gaps＝沒有音條的字：原唱唱得太輕、量不到音高。這段有音高線就給虛線框（box，不判斷），沒有就只標字，高度跟旁邊的音一樣
+// 歌詞跟標準音不是同一份、時間又不可信：字的位置是猜的，不要標在音條上（12-25〈誰〉配到別人的同名歌，字和音條整個錯開）
+function laneWordsOff(){ return !ktv.melFits && !!(ktv.lyTrust && ktv.lyTrust.ok === false); }
 const _laneWords = { notes: null, words: null, fits: null, hide: new Set(), off: new Set(), gaps: [] };
 function laneWords(){
-  const c = _laneWords, mel = ktv.melody, ns = mel.notes, W = ktv.words;
+  const c = _laneWords, mel = ktv.melody, ns = mel.notes, W = laneWordsOff() ? null : ktv.words;
   if (c.notes === ns && c.words === W && c.fits === ktv.melFits) return c;
   Object.assign(c, { notes: ns, words: W, fits: ktv.melFits, hide: new Set(), off: new Set(), gaps: [] });
   const P = mel.pitch, pm = P && Array.isArray(P.midi) && P.midi.length ? P.midi : null, hop = pm ? (P.hop || 0.05) : 0.05, base = pm ? (+P.t0 || 0) : 0;
@@ -1601,7 +1603,7 @@ function laneWords(){
       if (solid.has(key(n)) || !voiced || (!first && n.d < 0.25) || (W && W.length && !hasTxt((W[n.line] || [])[n.word]))){ c.hide.add(n); return; }
     }
     const w = W && W[n.line] && W[n.line][n.word];
-    if (w && (n.t > +w[0] + +w[1] + 0.6 || n.t + n.d < +w[0] - 0.6)) c.off.add(n); else shown.add(key(n));
+    if (!W || w && (n.t > +w[0] + +w[1] + 0.6 || n.t + n.d < +w[0] - 0.6)) c.off.add(n); else shown.add(key(n));
     vis.push(n);
   });
   if (!vis.length) return c;
@@ -2018,12 +2020,6 @@ function drawLane(now){
           }
           g.strokeStyle = grd; g.stroke();
         }
-      }
-      // 同一個音連唱好幾個字：每個字的起點切一條細縫，看得出哪裡換字
-      g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.62)';
-      for (let k = 1; k < ph.length; k++){
-        const a = ph[k-1], b = ph[k];
-        if (a.m === b.m && a.n.word !== b.n.word) g.fillRect(Math.round(x(b.n.t) - dpr), y(b.m) - coreH*.5, 2*dpr, coreH);
       }
       g.restore();
     }
