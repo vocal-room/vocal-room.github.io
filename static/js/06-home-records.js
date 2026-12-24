@@ -4880,6 +4880,15 @@ const ExploreMod = (() => {
     const s = getSt(k);
     return s.items.length ? s.items : [];
   }
+  // 這台瀏覽器以前就有的最近播放：第一次開探索時交給小幫手一次，不必從零開始累積
+  async function sendOldPlays(){
+    if (sget('sing-plays-sent', false)) return;
+    const plays = loadPlayHistory().filter(x => x.mode !== 'kara').map(x => ({ vid: x.vid, song: x.song, artist: x.artist || '', ts: Math.floor((+x.ts || 0) / 1000) }));
+    try {
+      const r = plays.length ? await fetch('/api/explore/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'history', plays }) }) : { ok: true };
+      if (r.ok) sset('sing-plays-sent', true);
+    } catch (_) {}      // 沒送成下次開探索再送
+  }
   async function load(cat, opts){
     const o = opts || {};
     const raw = String(cat || 'mix_all').trim().toLowerCase();
@@ -4900,6 +4909,7 @@ const ExploreMod = (() => {
     s.err = '';
     if (ui && ui.charts) ui.charts.langLoading = k;
     notify(k);
+    await sendOldPlays();
 
     let added = 0;
     try {
@@ -4952,7 +4962,7 @@ const ExploreMod = (() => {
       fetch('/api/explore/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, vid, artist, cat: k }),
+        body: JSON.stringify({ action, vid, artist, song: String((item && item.song) || '') }),
       }).catch(() => {});
     } catch (_) {}
   }

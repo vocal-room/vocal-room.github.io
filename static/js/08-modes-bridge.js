@@ -2236,7 +2236,6 @@ function renderLmQueueScroll(scrollBox, q, pn){
       }
       ui.listenAutoPlay = true;
       ktv._manualPickAt = performance.now();
-      if (isExp && typeof ExploreMod !== 'undefined') ExploreMod.sendFeedback('like_implicit', it, expCat);
       switchToQuickItem(it, { keepView: true });
     };
     row.addEventListener('click', playIt);

@@ -644,7 +644,21 @@ if (typeof window !== 'undefined'){
 });
   setInterval(() => {
     if (ktv.song && ktv.videoId && !ktv.loading && (ktv.playing || ktv.ytStateCode === 1)) saveTabCur();
+    countPlay();
   }, 2000);
+}
+// 同一支影片真的播滿 30 秒才算「聽過」，告訴小幫手（探索用來推類似的歌；每次載入只送一次；伴奏版不算）
+const PLAY_COUNT_S = 30;
+const playCount = { vid: '', sec: 0, at: 0, sent: false };
+function countPlay(){
+  const vid = String(ktv.videoId || ''), now = performance.now();
+  if (vid !== playCount.vid) Object.assign(playCount, { vid, sec: 0, at: 0, sent: false });
+  const on = !!(vid && ktv.song && !ktv.loading && ktv.mode !== 'kara' && ktv.ytStateCode !== 3 && pipIsPlaying());
+  if (on && playCount.at) playCount.sec += (now - playCount.at) / 1000;
+  playCount.at = on ? now : 0;
+  if (playCount.sent || playCount.sec < PLAY_COUNT_S) return;
+  playCount.sent = true;
+  ExploreMod.sendFeedback('played', { vid, song: ktv.song, artist: ktv.artist || '' });
 }
 function rememberRecent(){
   const song = ktv.song, artist = ktv.artist; if (!song || !ktv.videoId) return;
@@ -703,6 +717,7 @@ function removePlayHistoryItem(vid, song){
     return true;
   });
   sset('sing-play-history', hist);
+  if (v) ExploreMod.sendFeedback('forget', { vid: v });
   const rec = loadRecent().filter(x => {
     const xv = String((x.v && x.v.id) || '').trim();
     if (v && xv === v) return false;
@@ -717,6 +732,7 @@ function removePlayHistoryItem(vid, song){
 }
 function clearPlayHistory(){
   sset('sing-play-history', []);
+  ExploreMod.sendFeedback('forget_all');
   sset('sing-recent', []);
   if (typeof renderListenRecent === 'function') renderListenRecent();
   if (ui.state === 'empty' && typeof renderRecent === 'function') renderRecent();
