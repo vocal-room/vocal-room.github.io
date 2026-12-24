@@ -297,7 +297,7 @@ function renderEarTip(){
   const on = ui.state === 'ready' && !ui.other && !!ktv.song && !ktv.quick && (!ui.listenMode || ui.listenSingTab) && leak && !spOn;
   if (sp){
     if (on){ if (sp.parentElement !== e) e.appendChild(sp); }
-    else if (sp.parentElement === e){ const st = $('app').classList.contains('singStage'); st ? $('lmTuneDrawer').append(sp) : $('laneTop').insertBefore(sp, $('axisModeBtn').parentElement === $('laneTop') ? $('axisModeBtn') : null); }
+    else if (sp.parentElement === e){ const st = $('app').classList.contains('singStage'); st ? $('srMix').append(sp) : $('laneTop').insertBefore(sp, $('axisModeBtn').parentElement === $('laneTop') ? $('axisModeBtn') : null); }
   }
   e.hidden = !on; if (!on) return;
   e.classList.toggle('warn', true);

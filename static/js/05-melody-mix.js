@@ -424,8 +424,6 @@ if ($('axisModeBtn')) $('axisModeBtn').onclick = () => {
 };
 if ($('railOctBtn')) $('railOctBtn').onclick = () => cycleOctaveShift();
 if ($('lmOctBtn')) $('lmOctBtn').onclick = () => cycleOctaveShift();
-$('lmOctDn').onclick = () => setOctaveShift((ktv.octShift || 0) - 12);
-$('lmOctUp').onclick = () => setOctaveShift((ktv.octShift || 0) + 12);
 // the line/word numbers saved with a melody belong to the lyric list of that day; the list can change (a header line
 // dropped, another version), so every note is matched to the lyrics loaded now by its time instead
 function remapNotes(notes){
@@ -951,9 +949,9 @@ function drawLaneKtvBand(g, o){
     lineFs = Math.max(Math.round((small ? 11 : 14) * dpr), Math.floor(fs * avail / totW));
     totW = layout(lineFs);
   }
-  // 置中的位置可以往播放線靠（cx）：眼睛從正在唱的音往下看就是歌詞；再長的句子也不超出兩邊
-  const centerAt = w => Math.round(Math.max(xMin, Math.min(xMax - w, (cx == null ? (xMin + xMax) * 0.5 : cx) - w * 0.5)));
-  const x0 = centerAt(Math.min(totW, avail));
+  // cx＝舞台中線（寬版跟按鈕排對齊）；再長的句子也不超出兩邊
+  const centerAt = (w, mid) => Math.round(Math.max(xMin, Math.min(xMax - w, mid - w * 0.5)));
+  const lineW = Math.min(totW, avail), x0 = centerAt(lineW, cx == null ? (xMin + xMax) * 0.5 : cx);
   const fr = items.map(it => lyWordFrac(k, hasWords ? it.wi : 0, ltLy));
   // 最小字級仍放不下的超長句：跟著掃色點平移，掃到的位置永遠看得到
   let pan = 0;
@@ -1015,7 +1013,7 @@ function drawLaneKtvBand(g, o){
     while (chars.length > 1 && _laneMeasure(g, nFont, chars.join('') + '…') > avail) chars.pop();
     nTxt = chars.join('') + '…';
   }
-  const nw = _laneMeasure(g, nFont, nTxt), xt = centerAt(nw);
+  const nw = _laneMeasure(g, nFont, nTxt), xt = centerAt(nw, x0 + lineW * 0.5);
   g.font = nFont; g.fillStyle = col.next; g.fillText(nTxt, xt, nyb);
   if (hits) hits.push({ x0: xt / dpr, x1: (xt + nw) / dpr, y0: (nyb - nFs * 1.4) / dpr, y1: H / dpr, t: Math.max(0, T[nk] + ktv.offset), k: nk, text: String(ktv.lines[nk]) });
 }
@@ -1328,22 +1326,27 @@ function _laneMeasure(g, fontStr, txt){
   return w;
 }
 const _laneSize = { w: 0, h: 0, wired: false };
+function _measureLane(cv, w, h){
+  _laneSize.w = w; _laneSize.h = h;
+  // 寬版：大歌詞跟下面那排按鈕對齊同一條中線（整個舞台的正中間），其他版面就在音高條正中間
+  const wide = $('app').classList.contains('singStage'), s = wide && $('listenStage').getBoundingClientRect();
+  _laneSize.cx = wide ? s.left + s.width / 2 - cv.getBoundingClientRect().left : null;
+}
 function _getLaneCssSize(cv){
   if (!_laneSize.wired && cv){
     _laneSize.wired = true;
-    _laneSize.w = cv.clientWidth || 0;
-    _laneSize.h = cv.clientHeight || 0;
+    _measureLane(cv, cv.clientWidth || 0, cv.clientHeight || 0);
     if (typeof ResizeObserver !== 'undefined'){
       try {
         new ResizeObserver(entries => {
           for (const e of entries){
             const cr = e.contentRect;
-            if (cr && cr.width > 0 && cr.height > 0){ _laneSize.w = cr.width; _laneSize.h = cr.height; }
+            if (cr && cr.width > 0 && cr.height > 0) _measureLane(cv, cr.width, cr.height);
           }
         }).observe(cv);
       } catch(e){}
     }
-    window.addEventListener('resize', () => { _laneSize.w = cv.clientWidth || 0; _laneSize.h = cv.clientHeight || 0; });
+    window.addEventListener('resize', () => _measureLane(cv, cv.clientWidth || 0, cv.clientHeight || 0));
   }
   if (!_laneSize.w || !_laneSize.h){
     _laneSize.w = cv.clientWidth || 0;
@@ -1580,6 +1583,7 @@ function _laneEdgeFade(g, x0, x1, h, dpr){
   g.fillStyle = c.r; g.fillRect(x1 - wr, 0, wr, h);
   g.restore();
 }
+const LANE_LINES = [['rgba(226,232,246,.13)', 1, [2, 5, 9, 11]], ['rgba(226,232,246,.22)', 1, [4, 7]], ['rgba(226,232,246,.42)', 1.5, [0]]];
 function drawLane(now){
   if (ui.klineMode){ drawLaneKline(now); return; }
   const cv = $('lane'); if (!cv) return;
@@ -1614,7 +1618,7 @@ function drawLane(now){
   // E2：底部歌詞放大成主要歌詞（桌機 30 px、手機 20 px），留一條自己的位置，不蓋到最下面的格子
   const cssW = W / dpr, small = cssW < 560, lyOn = !!(ktv.times && !ktv.solo) && !(typeof lyFull === 'function' && lyFull());   // 全部歌詞模式底部不畫目前這句：不留空白帶
   const rmOnLane = typeof romajiActive === 'function' && romajiActive();
-  const lyFs = (small ? 20 : 36) * dpr, lyBand = lyOn ? lyFs + ((rmOnLane ? 14 : 0) + (small ? 32 : 58))*dpr : 0;
+  const lyFs = (small ? 20 : 36) * dpr, lyBand = lyOn ? lyFs + ((rmOnLane ? 14 : 0) + (small ? 32 : 50))*dpr : 0;
   const topPad = (small && (H - lyBand) >= 140*dpr) ? 24*dpr : 0;
   const availH = Math.max(80 * dpr, H - lyBand - topPad);
   const availCssH = availH / dpr;
@@ -1689,7 +1693,6 @@ function drawLane(now){
   } else {
     keySegs.push({ x0: padL, x1: W, key: K, splitX: null });
   }
-  // 格線退到最後面：Do 稍亮，其他一樣淡
   for (let si = 0; si < keySegs.length; si++){
     const seg = keySegs[si];
     if (seg.splitX != null) continue;
@@ -1702,14 +1705,11 @@ function drawLane(now){
         if (MAJOR.includes(segRel(m))) g.fillRect(sx0, y(m) - band, sw, band * 2);
       }
     }
-    g.lineWidth = 1 * dpr;
-    for (const tonic of [false, true]){
-      g.strokeStyle = tonic ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.045)';
+    // 像五線譜一樣看得清楚：Do 最亮最粗，Mi／Sol 次之，其他也看得到；都比彩帶暗
+    for (const [ink, lw, on] of LANE_LINES){
+      g.strokeStyle = ink; g.lineWidth = Math.max(1, Math.round(lw * dpr));
       g.beginPath();
-      for (let m = lo; m <= hi; m++){
-        const r = segRel(m);
-        if (tonic ? r === 0 : (r !== 0 && MAJOR.includes(r))){ const ym = Math.round(y(m)); g.moveTo(sx0, ym); g.lineTo(sx1, ym); }
-      }
+      for (let m = lo; m <= hi; m++) if (on.includes(segRel(m))){ const ym = Math.round(y(m)) + (g.lineWidth % 2) * .5; g.moveTo(sx0, ym); g.lineTo(sx1, ym); }
       g.stroke();
     }
   }
@@ -1946,7 +1946,7 @@ function drawLane(now){
       }
     };
 
-    const coreH = Math.max(6*dpr, Math.min(h * 0.7, 28*dpr)), barGrad = _laneBarGrad(g, th, padL, xNow, W, !!d);
+    const coreH = Math.max(12*dpr, h + 5*dpr), barGrad = _laneBarGrad(g, th, padL, xNow, W, !!d);
     // 兩段彩帶中間的空檔：一條很淡的點線牽到下一個音，看得到下一口從多高開始。頭尾的鄰居可能在畫面外，各多找一個
     if (phrases.length || dw1 < ns.length){
       const nearHi = (i, step) => { while (i >= 0 && i < ns.length && ns[i].conf !== 'high') i += step; const n = ns[i]; return n ? { x0: x(n.t), x1: x(n.t + n.d), m: n.midi + ktv.melShift } : null; };
@@ -1969,10 +1969,8 @@ function drawLane(now){
       g.save();
       g.lineCap = 'round'; g.lineJoin = 'round';
       tracePhraseCenter(ph);
-      // 外圈很淡＝唱在裡面都算準（±st.tol）；中間的實心線＝原唱的音。亮度由 _laneBarGrad 決定：唱過的暗、現在最亮、越遠越淡
-      g.strokeStyle = barGrad;
-      g.globalAlpha = .15; g.lineWidth = h; g.stroke();
-      g.globalAlpha = 1; g.lineWidth = coreH; g.stroke();
+      // 彩帶的粗細＝唱在裡面都算準（±st.tol，再加你那條線自己的粗細）。亮度由 _laneBarGrad 決定：唱過的暗、現在最亮、越遠越淡
+      g.strokeStyle = barGrad; g.lineWidth = coreH; g.stroke();
       // 唱準變綠、唱偏變橘：合併成幾個區間，整條樂句每種顏色只重畫 1 次（取代原本逐點重畫 100+ 次造成嚴重掉幀）
       if (lt >= phStart && hitSrc.length) for (const [key, rgb, al] of HIT_INK){
         const segs = [];
@@ -2113,7 +2111,7 @@ function drawLane(now){
   if (ktv.times && lt != null && !ktv.solo){
     const rmSubLane = rmOnLane && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
     drawLaneKtvBand(g, { W, H, padL, lyBand, dpr, font, small, fs: rmOnLane ? Math.round((small ? 19 : 26) * dpr) : lyFs, origFs: Math.round((small ? 10.5 : 11.5) * dpr),
-      yb: Math.round(H - (small ? 24 : 42)*dpr), cx: d || small ? null : xNow, ltLy: ltLy ?? lt, rmOn: rmOnLane, rmSub: rmSubLane, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
+      yb: Math.round(H - (small ? 24 : 35)*dpr), cx: d || sz.cx == null ? null : sz.cx * dpr, ltLy: ltLy ?? lt, rmOn: rmOnLane, rmSub: rmSubLane, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
       MK: {good: '#8cebbd', warn: '#ffb070', bad: '#ffb070'},
       col: { sung: '#ffffff', unsung: 'rgba(226,232,246,.46)', next: 'rgba(226,232,246,.55)', sub: 'rgba(176,192,218,.78)', subNow: 'rgba(232,240,255,.94)', dots: '#f5c542' } });
   }
@@ -2986,8 +2984,8 @@ function mixApplyVolumes(){
   }
 }
 const MIX_ICO = {
-  mic: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg>',
-  micOff: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v5M5 10v1a7 7 0 0 0 11.4 5.4M12 18v4M3 3l18 18"/></svg>',
+  voc: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0"/><path d="M17.5 5.5a4 4 0 0 1 0 5M20.3 3.4a8 8 0 0 1 0 9.2"/></svg>',
+  vocOff: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 9.7A4 4 0 1 0 8.4 4.4M3 20a7 7 0 0 1 11.6-5.3M17 20a7 7 0 0 0-.4-2.3M3 3l18 18"/></svg>',
   music: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
   musicOff: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V9M13 4.3 21 3v11M3 3l18 18"/><circle cx="6" cy="18" r="3"/></svg>',
   piano: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v8M15 5v8M7 13v6M12 13v6M17 13v6"/></svg>',
@@ -3029,7 +3027,7 @@ function mixUpdateBtn(){
     if (rv){
       const vocCls = busy ? ' busy' : (ready ? (mix.vocOn ? (mix.aiMode ? '' : ' on') : ' muted') : ' on');
       rv.className = 'rmBtn' + vocCls;
-      rv.innerHTML = busy ? (MIX_ICO.spin + '<span>拆軌中</span>') : ((ready && !mix.vocOn ? MIX_ICO.micOff : MIX_ICO.mic) + '<span>原唱</span>');
+      rv.innerHTML = busy ? (MIX_ICO.spin + '<span>拆軌中</span>') : ((ready && !mix.vocOn ? MIX_ICO.vocOff : MIX_ICO.voc) + '<span>原唱</span>');
       rv.title = mix.aiMode ? '點擊切回原唱人聲' : (ready ? (mix.vocOn ? '點擊關閉原唱人聲' : '點擊開啟原唱人聲') : '點擊自動拆出人聲與伴奏（約 4～6 秒）並關閉人聲');
     }
     if (ri){
@@ -3073,8 +3071,8 @@ function mixUpdateBtn(){
     if (ob){ ob.textContent = oTxt; ob.classList.toggle('on', os !== 0); ob.setAttribute('aria-pressed', os !== 0 ? 'true' : 'false'); }
   }
   const prNorm = mixClampRate(pr);
-  // 調音抽屜收起來時，改過的 Key／八度／速度寫在按鈕上，不會忘記自己調過
-  setTxt($('lmTuneSum'), [ks ? (ks > 0 ? '+' : '−') + Math.abs(ks) : '', os ? (os > 0 ? '高 8 度' : '低 8 度') : '', Math.abs(prNorm - 1) > 0.001 ? mixFmtRateNum(prNorm) + 'x' : ''].filter(Boolean).join('・'));
+  // 八度收在「更多」裡：改過就寫在按鈕上，不會忘記自己調過
+  setTxt($('lmTuneSum'), os ? (os > 0 ? '高 8 度' : '低 8 度') : '');
   const rTxt = Math.abs(prNorm - 1) < 0.001 ? '原速 (1x)' : (mixFmtRateNum(prNorm) + 'x');
   for (const [rbId, dnId, valId, upId] of [
     ['railRateBar', 'railRateDn', 'railRateVal', 'railRateUp'],
@@ -3516,7 +3514,7 @@ function renderMixPop(){
       rw.append(tb, sl, pc);
       return rw;
     };
-    pop.appendChild(mkTrackRow(MIX_ICO.mic, MIX_ICO.micOff, mix.aiMode ? 'AI人聲：開' : '原唱：開', '人聲：關', mix.vocOn, mix.vocVol, () => { mix.vocOn = !mix.vocOn; }, v => { mix.vocVol = v; }));
+    pop.appendChild(mkTrackRow(MIX_ICO.voc, MIX_ICO.vocOff, mix.aiMode ? 'AI人聲：開' : '原唱：開', '人聲：關', mix.vocOn, mix.vocVol, () => { mix.vocOn = !mix.vocOn; }, v => { mix.vocVol = v; }));
     pop.appendChild(mkTrackRow(MIX_ICO.music, MIX_ICO.musicOff, '伴奏：開', '伴奏：關', mix.instOn, mix.instVol, () => { mix.instOn = !mix.instOn; }, v => { mix.instVol = v; }));
 
     const pre = el('div', 'mixPresets');

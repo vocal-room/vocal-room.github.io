@@ -806,10 +806,12 @@
 #lmSingRecBar button:hover{background:rgba(255,255,255,.15);color:#fff}
 #lmSingRecBar button[hidden]{display:none !important}
 #lmSingRecBar .ico{width:13px;height:13px;flex:none;margin:0}
-#lmTuneMore,#laneTip,#app:not(.singStage) .lmOctX{display:none}
-#lmSingMore{display:contents}   /* 只有寬版是浮出的選單；其他版面這幾顆直接排在這一列 */
+#laneTip{display:none}
+#srMix,#srGo,#srAct{display:contents}   /* 只有寬版分三組；其他版面這幾顆直接排在這一列，只有字 */
+#app:not(.singStage) :is(#srAct > button > .ico,#syncReopenBtn .ico,#lmTuneBtn .ico,#lmTuneBtn .wdTxt){display:none}
 #lmSingMicBtn{order:-1}
-#app:not(.singStage) #lmSingMoreBtn,#app:not(.singStage) #lmTuneSum{display:none}
+#app:not(.singStage) #lmTuneSum{display:none}
+#lmSingMicBtn .swSt,#topSpeakerBtn .sp-st{margin-left:-5px}
 #lmSingMicBtn.on .ico{color:#49c98f}
 #lmSingMicBtn.err{color:#ff948a !important}
 /* 開始唱／結束並分析：同一個位置、同一個大小、同一個紅 */
@@ -3148,67 +3150,67 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   & #rdMain:is(.warn,.bad):not(.stale)::before{background:rgb(var(--off));box-shadow:0 0 8px rgba(var(--off),.55)}
   & #lmSingLy .lyline .dot:is(.warn,.bad){background:rgb(var(--off))}
   & #lmFocusBtn span{visibility:hidden}   /* 只留圖示；寬度不變，跟吉他譜頁同一個位置、同一個大小 */
-  /* 控制列：調音、原唱、伴奏｜上一句、暫停、下一句｜開始唱／結束｜只練這句、從頭唱、歌詞對時。每格寬度固定，藏起來或換字都不會推到別人。
-     質感照歌詞頁：不畫框，次要的只有字、滑過去才浮出淡底；有底的只有中間那組（淡）和「開始唱」（紅） */
-  & #listenStage{grid-template-rows:minmax(0,1fr) auto;row-gap:10px}
+  /* 控制列：跟視訊通話那排一樣，每顆都是圓圖示＋下面一行字。開著＝白底黑圖示，關著＝暗底加斜線；整排唯一有顏色的是「開始唱」。
+     聲音（麥克風、原唱、伴奏、導唱、防錄伴奏、Key、倍速、更多）｜上一句、暫停、下一句、開始唱｜只練這句、歌詞對時、從頭唱、查看分析。每格寬度固定，換字換狀態都不會推到別人 */
+  & #listenStage{grid-template-rows:minmax(0,1fr) auto;row-gap:4px}
   & :is(#lmLeft,#lmRight){grid-row:1;min-height:0}
   & :is(#lmSubRow,#lmSourceTag){display:none}
-  & #lmSingRecBar{grid-row:2;grid-column:1/-1;justify-self:center;position:relative;display:grid;grid-template-columns:72px 66px 66px 294px 150px 34px 78px 70px 76px;align-items:center;gap:0 4px;width:max-content;height:50px;min-height:50px;margin:0;padding:0 5px;border:none;background:none;overflow:visible}
-  & #lmSingRecBar > *{grid-row:1;margin:0;width:100%;min-width:0;max-width:none}
-  & #lmSingRecBar button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:40px;min-height:40px;padding:0 4px;border:none;border-radius:20px;background:transparent;color:rgba(236,240,248,.62);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s ease,color .15s ease}
-  & #lmSingRecBar button:hover{background:var(--ctl-h);color:#fff}
-  & #lmSingRecBar > #lmTuneBtn{grid-column:1} & #lmSingRecBar > #lmMixVoc{grid-column:2} & #lmSingRecBar > #lmMixInst{grid-column:3} & #lmSingRecBar > #songJumpBar{grid-column:4}
-  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop){grid-column:5} & #lmSingRecBar > #lmSingMoreBtn{grid-column:6}
-  & #lmSingRecBar > #lmSingDrillBtn{grid-column:7} & #lmSingRecBar > #lmSingFromStart{grid-column:8} & #lmSingRecBar > #syncReopenBtn{grid-column:9}
-  & #lmSingRecBar > #lmSingRecChip{grid-column:7/9;padding:0 0 0 12px;text-align:left}
-  & #lmSingRecBar > :is(#lmTuneBtn,#syncReopenBtn).on{background:rgba(255,255,255,.1);color:#fff}
-  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst):not(.busy) .ico{display:none}
-  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst):not(.busy)::before{content:'';width:6px;height:6px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(236,240,248,.4)}
-  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst).muted{color:rgba(236,240,248,.4)}
-  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst).on:not(:hover){background:none;color:#fff}
-  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst).on::before{background:#fff;box-shadow:none}
-  & #lmSingRecBar > #syncWarn:not([hidden]){position:absolute;right:0;bottom:58px;z-index:19;width:max-content;max-width:100%;margin:0;padding:6px 10px;border:none;border-radius:14px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55)}   /* 歌詞對時：貼著按鈕往上開 */
-  & #songJumpBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-radius:20px;background:rgba(255,255,255,.07);width:auto;height:40px;margin:0 12px;overflow:visible}
-  & #songJumpBar > button{grid-row:1;color:#fff}
-  & #songJumpBar > #seekPrev{grid-column:1} & #songJumpBar > #lmSingPause{grid-column:2} & #songJumpBar > #seekNext{grid-column:3}
-  & #songJumpBar > #skipIntroBtn:not([hidden]){grid-column:3;z-index:1;width:100%;margin:0;background:#33333a}   /* 前奏時蓋在「下一句」那一格，不另外佔位置 */
-  & #lmTuneBtn::after{content:'';width:5px;height:5px;margin:-3px 0 0 3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.7}
-  & #lmTuneBtn .lgTxt{display:none}
-  & #lmTuneSum:not(:empty){color:#fff;font-variant-numeric:tabular-nums;font-size:11.5px}
-  /* 調音抽屜：一列一項的設定清單。字靠左、控制靠右對齊；開關＝滑桿，數值＝− ＋，會打開東西的＝›。平常只露常用的，其他在「更多設定」 */
-  & #lmTuneBtn.on::after{transform:rotate(-135deg);margin-top:3px}
-  & #lmTuneDrawer:not([hidden]){display:flex;flex-direction:column;gap:0;position:absolute;right:calc(100% - 77px);bottom:58px;z-index:20;width:250px;max-height:calc(100vh - 250px);padding:8px 6px;margin:0;box-sizing:border-box;border:none;border-radius:14px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55);overflow:hidden auto;scrollbar-width:none}   /* 貼著「調音」按鈕往上開，不推擠任何東西 */
-  @media (max-width:1440px){& #lmTuneDrawer:not([hidden]){right:auto;left:0}}
-  & #lmTuneDrawer > #lmMixBar:not([hidden]){display:contents}
-  & #lmTuneDrawer :is(.rmBtn,#topSpeakerBtn,#axisModeBtn,#lmRomajiBtn,#lmMvBtn,#lmAddPlBtn,#legBtn,#lmTuneMore):not([hidden]){display:flex;align-items:center;justify-content:flex-start;gap:0;flex:none;min-width:0;width:100%;height:32px;min-height:32px;margin:0;padding:0 8px;border:none;border-radius:8px;background:none;color:rgba(236,240,248,.86);font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden}
-  & #lmTuneDrawer button:hover{background:rgba(255,255,255,.08) !important;color:#fff !important}
-  & #lmTuneDrawer :is(.rmBtn:not(.busy),#topSpeakerBtn) .ico,& #topSpeakerBtn .sp-st{display:none}
-  & #lmMixGuide{order:1} & #lmMixAi{order:2} & #lmKeyBar{order:3} & #lmRateBar{order:4} & #topSpeakerBtn{order:5} & #lmMvBtn{order:6} & #lmTuneDrawer > #lmTuneMore{order:7;color:rgba(236,240,248,.6)}
-  & #axisModeBtn{order:8} & #lmRomajiBtn{order:9} & #lmTuneDrawer #legBtn{order:10} & #lmMixCfg{order:11} & #lmAddPlBtn{order:13}
-  & #lmTuneDrawer:not(.moreOpen) :is(#axisModeBtn,#lmRomajiBtn,#legBtn,#lmMixCfg,#lmAddPlBtn){display:none !important}
-  & #lmTuneDrawer :is(#legBtn,#lmAddPlBtn){font-size:0 !important}
-  & #lmTuneDrawer :is(#lmMixCfg,#legBtn,#lmAddPlBtn)::before{font-size:12.5px;content:'各軌音量'}
-  & #lmTuneDrawer #legBtn::before{content:'圖例說明'}
-  & #lmTuneDrawer #lmAddPlBtn::before{content:'加入歌單'}
-  /* 一句白話說明 */
-  & #lmTuneDrawer :is(#lmMixGuide,#lmMixAi:not(.busy),#topSpeakerBtn)::before{order:1;margin-left:8px;font-size:11px;font-weight:400;color:rgba(236,240,248,.68)}
-  & #lmTuneDrawer #lmMixGuide::before{content:'用琴聲帶你唱'}
-  & #lmTuneDrawer #lmMixAi:not(.busy)::before{content:'用你的聲音'}
-  & #lmTuneDrawer #topSpeakerBtn::before{content:'用喇叭時開'}
-  /* 右邊的控制 */
-  & #lmTuneDrawer :is(#lmMixGuide,#lmMixAi:not(.busy),#topSpeakerBtn,#lmMvBtn)::after{content:'';order:2;flex:none;width:25px;height:15px;margin-left:auto;border-radius:8px;background:radial-gradient(circle at 7.5px 50%,rgba(236,240,248,.75) 5px,#0000 5.6px) rgba(255,255,255,.13)}
-  & #lmTuneDrawer :is(#lmMixGuide.on,#lmMixAi.ai,#topSpeakerBtn.on,#lmMvBtn.on)::after{background:radial-gradient(circle at 17.5px 50%,#14161c 5px,#0000 5.6px) rgba(255,255,255,.88)}
-  & #lmTuneDrawer :is(#lmTuneMore,#axisModeBtn,#lmRomajiBtn,#lmMixCfg,#legBtn,#lmAddPlBtn)::after{content:'';flex:none;width:5px;height:5px;margin:0 4px 0 auto;border:solid rgba(236,240,248,.5);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-  & #lmTuneDrawer #lmTuneMore::after{transform:rotate(135deg);margin-top:-3px}
-  & #lmTuneDrawer.moreOpen #lmTuneMore::after{transform:rotate(-45deg);margin-top:3px}
-  & #lmTuneDrawer > :is(#lmKeyBar,#lmRateBar):not([hidden]){display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;gap:0;width:100%;max-width:none;height:auto;margin:0;padding:3px 8px;box-sizing:border-box;border:none;border-radius:8px;background:none}
-  & #lmTuneDrawer .rkLbl{display:block;flex:1 1 0;white-space:nowrap;padding:0;font-size:12.5px;font-weight:500;color:rgba(236,240,248,.86)}
-  & #lmTuneDrawer .rkSep{display:block;flex:0 0 100%;width:100%;height:6px;margin:0;background:none;border:none}   /* 換行：下面是八度 */
-  & #lmKeyBar .rkLbl:first-child::after,& #lmKeyBar .lmOctX.rkLbl::after{content:'太高就降';margin-left:8px;font-size:11px;font-weight:400;color:rgba(236,240,248,.56)}
-  & #lmKeyBar .lmOctX.rkLbl::after{content:'男唱女歌'}
-  & #lmTuneDrawer .rkVal::before{content:none !important}
-  & #lmTuneDrawer :is(#lmKeyDn,#lmKeyUp,#lmOctDn,#lmOctUp,#lmRateDn,#lmRateUp){flex:none;width:26px;min-width:26px;height:26px;min-height:26px;padding:0;border:none;border-radius:8px;background:rgba(255,255,255,.09);color:#fff}
-  & #lmTuneDrawer :is(#lmKeyVal,#lmOctBtn,#lmRateVal){display:block;text-align:center;min-width:0;max-width:none;flex:none;width:66px;height:26px;min-height:26px;line-height:26px;margin:0;padding:0;border:none;border-radius:8px;background:none;color:rgba(236,240,248,.86);font-size:12px;font-weight:500}
+  & #lmSingRecBar{grid-row:2;grid-column:1/-1;justify-self:center;position:relative;display:flex;align-items:flex-start;gap:0;width:max-content;height:62px;min-height:62px;margin:0;padding:0;border:none;background:none;overflow:visible;
+    --b:min(64px,calc((100vw - 150px) / 21.2));--c:min(38px,calc(var(--b) - 8px));--fs:min(12px,calc(var(--b) * .232))}   /* 一格寬、圓圖示、字：跟著視窗等比縮，不換行 */
+  & :is(#srMix,#srGo,#srAct){position:relative;display:flex;align-items:flex-start;flex:none}
+  & #srGo{margin:0 12px;padding:0 12px;border:solid rgba(255,255,255,.09);border-width:0 1px}
+  & :is(#srMix,#songJumpBar,#srAct) > button:not([hidden]){display:flex;flex:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:var(--b);min-width:0;height:62px;min-height:62px;margin:0;padding:2px 0 0;border:none;border-radius:12px;background:none;box-shadow:none;color:rgba(236,240,248,.86);font-size:var(--fs);font-weight:500;line-height:1.25;white-space:nowrap;overflow:visible;transform:none;transition:color .15s ease}
+  & :is(#srMix,#songJumpBar,#srAct) > button > .ico{order:-1;flex:none;box-sizing:border-box;width:var(--c);height:var(--c);margin:0;padding:calc((var(--c) - 18px) / 2);border-radius:50%;background:rgba(255,255,255,.09);color:#eceff6;transition:background .15s ease,color .15s ease}
+  & :is(#srMix,#songJumpBar,#srAct) > button:hover{background:none;color:#fff}
+  & :is(#srMix,#songJumpBar,#srAct) > button:hover > .ico{background:rgba(255,255,255,.18)}
+  & #srMix > :is(#lmSingMicBtn,.rmBtn,#topSpeakerBtn):not(.on,.ai,.busy){color:rgba(236,240,248,.56)}
+  & #srMix > :is(#lmSingMicBtn,.rmBtn,#topSpeakerBtn):not(.on,.ai,.busy) > .ico{color:rgba(236,240,248,.62)}
+  & #srMix > :is(#lmSingMicBtn,.rmBtn,#topSpeakerBtn):is(.on,.ai) > .ico{background:#e8ebf3;color:#14161c}
+  & #srMix > :is(#lmSingMicBtn,.rmBtn,#topSpeakerBtn):is(.on,.ai):hover > .ico{background:#fff}
+  & :is(#srMix > #lmTuneBtn,#srAct > #syncReopenBtn).on > .ico{background:rgba(255,255,255,.24)}
+  & :is(#srMix,#songJumpBar,#srAct) > button:disabled{opacity:.36;cursor:default}
+  & #srMix > #lmSingMicBtn.on:disabled{opacity:1}   /* 錄音中不能關，但它是開著的 */
+  & #srMix > #lmSingMicBtn{order:0} & #srMix > #lmSingMicBtn.err > .ico{color:#ff948a}
+  & #srMix :is(.swSt,.sp-st,.sp-short,.lgTxt,.tnTxt),& #lmTuneSum:empty,& #lmTuneSum:not(:empty) + .wdTxt{display:none}
+  & #lmTuneSum{color:#fff}
+  /* Key、倍速：上面 − 名稱 ＋，下面寫現在是多少（點一下還原） */
+  & #srMix > :is(#lmKeyBar,#lmRateBar):not([hidden]){--s:min(30px,calc(var(--b) * .52));display:grid;grid-template:var(--c) auto / var(--s) minmax(0,1fr) var(--s);gap:6px 0;align-items:center;flex:none;width:calc(var(--b) * 1.9);max-width:none;height:62px;margin:0;padding:2px calc(var(--b) * .08) 0;box-sizing:border-box;border:none;background:none}
+  & #srMix > div > .rkSep{display:none}
+  & #srMix > div > .rkLbl{grid-area:1/2;padding:0;text-align:center;font-size:var(--fs);font-weight:500;color:rgba(236,240,248,.86)}
+  & #srMix > div > .rkBtn{grid-area:1/3;width:var(--s);min-width:0;height:var(--s);min-height:0;padding:0;border:none;border-radius:50%;background:rgba(255,255,255,.09);color:#eceff6;font-size:16px}
+  & #srMix > div > .rkBtn:is(#lmKeyDn,#lmRateDn){grid-column:1}
+  & #srMix > div > .rkBtn:hover{background:rgba(255,255,255,.18)}
+  & #srMix > div > .rkVal{grid-area:2/1/auto/-1;height:auto;min-height:0;padding:0;border:none;background:none;color:rgba(236,240,248,.6);font-size:var(--fs);font-weight:500;line-height:1.25;white-space:nowrap}
+  & #srMix > div > .rkVal.on{color:#fff;font-weight:500}
+  /* 上一句、暫停、下一句 */
+  & #songJumpBar{display:grid;grid-template-columns:repeat(3,var(--b));gap:0;width:auto;margin:0;overflow:visible}
+  & #songJumpBar > button{grid-row:1}
+  & #songJumpBar > #seekPrev{grid-column:1} & #songJumpBar > #lmSingPause{grid-column:2} & #songJumpBar > :is(#seekNext,#skipIntroBtn){grid-column:3}
+  & #songJumpBar:has(> #skipIntroBtn:not([hidden])) > #seekNext{visibility:hidden}   /* 前奏時「跳過前奏」用「下一句」那一格，不另外佔位置 */
+  /* 開始唱／結束：同一個位置、同一個大小；錄音中換成深紅底，一眼分得開 */
+  & #srGo > :is(#lmSingStart,#lmSingStop){order:2;align-self:center;width:calc(var(--b) * 2.45);min-width:0;height:46px;margin:0 0 0 10px;padding:0;border:none;border-radius:23px;background:#e2505c;color:#fff;font-size:calc(var(--fs) + 1.5px);font-weight:700}
+  & #srGo > :is(#lmSingStart,#lmSingStop):hover{background:#ee6470}
+  &[data-state=singing] #srGo > #lmSingStop{background:#3a1a20;color:#ffc2c2}
+  &[data-state=singing] #srGo > #lmSingStop:hover{background:#54232b;color:#fff}
+  /* 練習那組四格固定：錄音中「只練這句」換成錄音時間、「查看分析」換成「放棄」 */
+  & #srAct{display:grid;grid-template-columns:repeat(4,var(--b))}
+  & #srAct > *{grid-row:1} & #srAct > :is(#lmSingDrillBtn,#lmSingRecChip){grid-column:1} & #srAct > #syncReopenBtn{grid-column:2} & #srAct > #lmSingFromStart{grid-column:3} & #srAct > :is(#lmSingReviewBtn,#lmSingCancel){grid-column:4}
+  & #srAct > #lmSingRecChip:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:2px 0 0;font-size:var(--fs);line-height:1.25}
+  & #srAct > #lmSingRecChip::before{display:block;width:10px;height:10px;margin:calc((var(--c) - 10px) / 2) 0}
+  /* 「更多」和歌詞對時：貼著自己的按鈕往上開，不推擠任何東西 */
+  & #srAct > #syncWarn:not([hidden]){position:absolute;right:0;bottom:70px;z-index:19;width:max-content;max-width:100vw;margin:0;padding:6px 10px;border:none;border-radius:14px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55)}
+  & #srMix > #lmTuneDrawer:not([hidden]){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;position:absolute;left:auto;right:0;bottom:70px;z-index:20;width:210px;max-width:none;height:auto;min-height:0;max-height:calc(100vh - 250px);padding:6px;margin:0;box-sizing:border-box;border:none;border-radius:14px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55);overflow:hidden auto;scrollbar-width:none}
+  & #lmTuneDrawer > :is(#lmMixBar,#lmRecRow){display:none}
+  & #lmTuneDrawer > button:not([hidden]){display:flex;align-items:center;justify-content:flex-start;flex:none;gap:0;width:100%;min-width:0;max-width:none;height:34px;min-height:34px;margin:0;padding:0 10px;border:none;border-radius:8px;background:none;color:rgba(236,240,248,.86);font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden}
+  & #lmTuneDrawer > button:hover{background:rgba(255,255,255,.08);color:#fff}
+  & #lmTuneDrawer > :is(#lmMixCfg,#legBtn,#lmAddPlBtn){font-size:0}
+  & #lmTuneDrawer > :is(#lmMixCfg,#legBtn,#lmAddPlBtn) > *{display:none}
+  & #lmTuneDrawer > :is(#lmOctBtn,#lmMixCfg,#legBtn,#lmAddPlBtn)::before{font-size:12.5px;content:'各軌音量'}
+  & #lmTuneDrawer > #lmOctBtn{justify-content:space-between} & #lmTuneDrawer > #lmOctBtn::before{content:'男唱女歌、女唱男歌'}
+  & #lmTuneDrawer > #legBtn::before{content:'圖例說明'}
+  & #lmTuneDrawer > #lmAddPlBtn::before{content:'加入歌單'}
+  & #lmTuneDrawer > #lmMvBtn::after{content:'';flex:none;width:25px;height:15px;margin-left:auto;border-radius:8px;background:radial-gradient(circle at 7.5px 50%,rgba(236,240,248,.75) 5px,#0000 5.6px) rgba(255,255,255,.13)}
+  & #lmTuneDrawer > #lmMvBtn.on::after{background:radial-gradient(circle at 17.5px 50%,#14161c 5px,#0000 5.6px) rgba(255,255,255,.88)}
   /* 歌詞清單：只有字，↻ 滑到才出現；選了句子才在最下面浮出選句列（不推擠清單） */
   & #lmSingLy{position:relative;margin-top:4px}
   & #lmSingLy #lyLoopBar.none{display:none}
@@ -3243,25 +3245,6 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   & #lmSingHost{gap:0}
   & #lmSingHost #lyrics{padding:0;gap:0}
   & #lmSingHost #songSeekRow{display:none}
-  /* 一顆紅鈕＋旁邊的小箭頭，準備和錄音同形狀、同位置。準備時選單＝試唱；錄音中＝重錄、放棄 */
-  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop,#lmSingMoreBtn){background:#e2505c;color:#fff;font-weight:700}
-  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop){border-radius:20px 0 0 20px}
-  & #lmSingRecBar > #lmSingMoreBtn{width:37px;margin-left:-3px;border-radius:0 20px 20px 0}
-  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop,#lmSingMoreBtn):hover{background:#ee6470}
-  /* 錄音中同一個位置換成深紅底、不畫框，一眼跟「開始」分得開 */
-  &[data-state=singing] #lmSingRecBar > :is(#lmSingStop,#lmSingMoreBtn){background:#3a1a20;color:#ffc2c2;box-shadow:none}
-  &[data-state=singing] #lmSingRecBar > :is(#lmSingStop,#lmSingMoreBtn):hover{background:#54232b;color:#fff}
-  & #lmSingRecBar #lmSingMore #lmSingCancel{order:3;margin:0;gap:0;color:#ff9d96}
-  & #lmSingMore #lmSingCancel::after{content:'這次錄音'}
-  &[data-state=singing] #lmSingMore #lmSingFromStart::after{content:'這段不保留';margin-left:auto;font-size:11px;font-weight:400;color:rgba(236,240,248,.56)}
-  & #lmSingRecBar > #lmSingMore{display:none;position:absolute;grid-column:5/7;right:0;bottom:54px;z-index:20;width:190px;padding:6px;border-radius:12px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55)}
-  & #lmSingRecBar > #lmSingMore.open{display:grid;gap:2px}
-  & #lmSingRecBar #lmSingMore button{justify-content:flex-start;width:100%;height:36px;padding:0 10px;border-radius:8px;background:transparent;font-weight:500;font-size:13px}
-  & #lmSingRecBar #lmSingMore button:hover{background:var(--ctl-h);color:#fff}
-  & #lmSingRecBar #lmSingMore #lmSingMicBtn{font-size:0;gap:0}
-  & #lmSingMore #lmSingMicBtn::after{content:'試唱，不錄音';font-size:13px}
-  & #lmSingMore #lmSingMicBtn.on::after{content:'關閉麥克風'}
-  & #lmSingMore .ico{display:none}
   /* 錄音中：左欄上半（歌詞淡掉空出來的地方）放這次的準度和麥克風音量；滑過歌詞就讓開 */
   &[data-state=singing] #lineScore{display:block;position:absolute;left:9px;right:9px;top:max(14px,calc(33% - 142px));z-index:1;pointer-events:none;transition:opacity .18s ease}
   &[data-state=singing] #lmSingLy:is(:hover,:focus-within) #lineScore{opacity:0}

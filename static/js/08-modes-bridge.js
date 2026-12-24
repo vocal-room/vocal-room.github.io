@@ -1842,11 +1842,8 @@ function syncListenPlayerUI(){
   }
   if ($('lmSingCancel')) $('lmSingCancel').hidden = !recNow;
   if ($('lmSingRecChip')) $('lmSingRecChip').hidden = !recNow;
-  if ($('lmSingMicBtn')) $('lmSingMicBtn').hidden = recNow;   // 錄音中麥克風一定開著，改看「錄音中 0:08」
-  if ($('lmSingReviewBtn')){
-    const hasRev = !recNow && !!(ktv.live || (ktv.lastOut && !ktv.lastOut.error));
-    $('lmSingReviewBtn').hidden = !hasRev;
-  }
+  singSlot($('lmSingMicBtn'), !recNow);   // 錄音中麥克風一定開著、不能關
+  singSlot($('lmSingReviewBtn'), !!(ktv.live || (ktv.lastOut && !ktv.lastOut.error)), recNow);
   if (typeof syncSingMicUI === 'function') syncSingMicUI();
   if (typeof syncSingMetaUI === 'function') syncSingMetaUI();
   const tDr = $('lmTuneDrawer'), tBtn = $('lmTuneBtn'), recRow = $('lmRecRow');
@@ -1863,7 +1860,6 @@ function syncListenPlayerUI(){
     const open = ui.listenSingTab ? (ui.lmSingTune ?? !fold) : (recNow || !!ui.lmTuneOpen);
     if (tDr.hidden === open){
       tDr.hidden = !open;
-      if (!open) setTuneMore(false);
       if (fold && ui.listenSingTab && ktv.i >= 0) scrollListTo(ktv.i, true);   // 歌詞清單變高變矮：把目前這句帶回看得到的地方
     }
     tBtn.classList.toggle('on', open);
@@ -2989,23 +2985,21 @@ function isListenSplitView(){
   const w = window.innerWidth, h = window.innerHeight;
   return (w >= 1120 && w > h) || (w >= 820 && h >= w);
 }
+// 控制列的一格。寬版：現在不能用就變淡、留在原位，按鈕不會忽然消失、旁邊的也不會跑；其他版面照舊藏起來。gone＝這一格現在換別顆
+function singSlot(b, ok, gone){
+  if (!b) return;
+  const wide = $('app').classList.contains('singStage');
+  b.hidden = !!gone || (!ok && !wide);
+  b.disabled = !ok;
+}
 function syncSingMetaUI(){
   const recNow = !!(ktv.rec || ui.state === 'singing');
-  placeSingTools($('app').classList.contains('singStage'));   // 「從頭唱」準備時擺在紅鈕旁，錄音中（＝從頭重錄）收進選單
-  const drill = $('lmSingDrillBtn');
-  if (drill) drill.hidden = !(!recNow && ui.state === 'ready' && !!ktv.videoId && !!ktv.times && !!(ktv.lines && ktv.lines.length));
+  singSlot($('lmSingDrillBtn'), ui.state === 'ready' && !!ktv.videoId && !!ktv.times && !!(ktv.lines && ktv.lines.length), recNow);
   const fs = $('lmSingFromStart');
   if (fs){
-    if (recNow){
-      fs.textContent = '從頭重錄';
-      fs.title = '放棄剛才那段並從歌曲開頭重新錄音';
-      fs.hidden = !ktv.videoId;
-    } else {
-      const sec = typeof ytTime === 'function' ? (ytTime() || 0) : 0;
-      fs.textContent = '從頭唱';
-      fs.title = '從歌曲最開頭錄完整首';
-      fs.hidden = !(ktv.videoId && sec > 1.5);
-    }
+    const txt = recNow ? '從頭重錄' : '從頭唱';
+    if (fs.dataset.lbl !== txt){ fs.dataset.lbl = txt; ICO.set(fs, 'restart', txt); fs.title = recNow ? '放棄剛才那段並從歌曲開頭重新錄音' : '從歌曲最開頭錄完整首'; }
+    singSlot(fs, !!ktv.videoId && (recNow || (ytTime() || 0) > 1.5));
   }
   const mb = $('lmSingMelBtn'), mc = $('melChip');
   if (mb){
@@ -4769,25 +4763,6 @@ if ($('lmRecStop')) $('lmRecStop').addEventListener('click', () => endTake({ sho
 if ($('lmRecCancel')) $('lmRecCancel').addEventListener('click', () => cancelTake());
 if ($('lmSingMicBtn')) $('lmSingMicBtn').addEventListener('click', () => { if (st.started) stopMic(); else start(); });
 if ($('lmSingStart')) $('lmSingStart').addEventListener('click', () => beginTake(!ktv.videoId, { stayHere: true }));
-// 「開始唱」右邊的箭頭：其他開始方式。只有寬版是浮出的選單，其他版面這幾顆直接排在那一列
-function setTuneMore(open){
-  $('lmTuneDrawer').classList.toggle('moreOpen', open);
-  $('lmTuneMore').setAttribute('aria-expanded', open ? 'true' : 'false');
-}
-$('lmTuneMore').addEventListener('click', () => {
-  setTuneMore(!$('lmTuneDrawer').classList.contains('moreOpen'));
-  if (ktv.i >= 0) scrollListTo(ktv.i, true);
-});
-function setSingMore(open){
-  $('lmSingMore').classList.toggle('open', open);
-  $('lmSingMoreBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-}
-$('lmSingMoreBtn').addEventListener('click', e => { e.stopPropagation(); setSingMore(!$('lmSingMore').classList.contains('open')); });
-document.addEventListener('click', () => { if ($('lmSingMore').classList.contains('open')) setSingMore(false); });
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !$('lmSingMore').classList.contains('open')) return;
-  e.stopImmediatePropagation(); setSingMore(false); $('lmSingMoreBtn').focus();
-}, true);
 if ($('lmSingFromStart')) $('lmSingFromStart').addEventListener('click', () => {
   if (ktv.rec && ui.state === 'singing') restartTakeFromStart();
   else beginTake(!ktv.videoId, { fromStart: true, stayHere: true });
@@ -4855,21 +4830,22 @@ function ensureLmFocusBtn(){
   }
   return btn;
 }
-// 練唱寬版：唱歌要按的全部在最下面同一排（#lmSingRecBar，格子寬度固定、換字不動）；音高條上緣只有狀態和即時提示；其他開關收進調音面板。離開寬版放回原位
+// 練唱寬版：唱歌要按的全部在最下面同一排（#lmSingRecBar 三組，每格寬度固定）；音高條上緣只有狀態和即時提示；少用的在「更多」。離開寬版放回原位
 const SING_TOOLS = {
   listenStage: ['lmSingRecBar'],
-  lmSingRecBar: ['lmTuneDrawer', 'lmTuneBtn', 'lmMixVoc', 'lmMixInst', 'songJumpBar', 'lmSingDrillBtn', 'syncReopenBtn', 'syncWarn'],
+  srMix: ['lmMixVoc', 'lmMixInst', 'lmMixGuide', 'lmMixAi', 'topSpeakerBtn', 'lmKeyBar', 'lmRateBar', 'lmTuneBtn', 'lmTuneDrawer'],
+  srGo: ['songJumpBar'],
   songJumpBar: ['lmSingPause'],
+  srAct: ['syncReopenBtn', 'syncWarn'],
   laneTop: ['lmSingMelBtn', 'lmSingFitBtn', 'lyStrip', 'readout'],
-  lmSingMore: ['lmSingFromStart', 'lmSingCancel'],
-  lmTuneDrawer: ['topSpeakerBtn', 'axisModeBtn', 'lmRomajiBtn', 'lmMvBtn', 'lmAddPlBtn', 'legBtn']
+  lmTuneDrawer: ['lmOctBtn', 'lmMixCfg', 'axisModeBtn', 'lmRomajiBtn', 'legBtn', 'lmMvBtn', 'lmAddPlBtn']
 };
 const singToolHome = {};
 function placeSingTools(wide){
   for (const box in SING_TOOLS) for (const id of SING_TOOLS[box]){
-    const e = $(id), to = wide && (id !== 'lmSingFromStart' || !!ktv.rec || ui.state === 'singing');
+    const e = $(id);
     if (!singToolHome[id]){ e.before(singToolHome[id] = document.createComment(id)); }
-    if (to !== (e.parentElement === $(box)) && e.parentElement.id !== 'earTip') to ? $(box).append(e) : singToolHome[id].after(e);   // 外放提醒正借用「防錄伴奏」時不搶
+    if (wide !== (e.parentElement === $(box)) && e.parentElement.id !== 'earTip') wide ? $(box).append(e) : singToolHome[id].after(e);   // 外放提醒正借用「防錄伴奏」時不搶
   }
 }
 function syncLmFocusUI(){
@@ -4879,7 +4855,7 @@ function syncLmFocusUI(){
   const stage = active && lmWideTab() === 'sing';
   placeSingTools(stage);
   if (app){
-    if (app.classList.contains('singStage') !== stage){ app.classList.toggle('singStage', stage); setSingMore(false); syncListenPlayerUI(); }
+    if (app.classList.contains('singStage') !== stage){ app.classList.toggle('singStage', stage); syncListenPlayerUI(); }
     if (app.classList.contains('lmFocusStage') !== active) requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
       drawLane(performance.now());

@@ -424,7 +424,7 @@ function syncTopSpeakerBtn(){
   b.setAttribute('aria-pressed', spOn ? 'true' : 'false');
   b.title = spOn ? '防錄伴奏已開啟（點擊可關閉；iPhone 若音樂變小聲可關閉）' : '防錄伴奏已關閉（點擊可開啟，外放較不易錄到伴奏）';
   b.textContent = '';
-  const ic = ICO.node(spOn ? 'volOff' : 'volOn');
+  const ic = ICO.node('shield');
   if (ic) b.appendChild(ic);
   b.append(
     el('span', 'sp-full', '防錄伴奏'), el('span', 'sp-full sp-st', spOn ? '：開' : '：關'),
@@ -453,7 +453,7 @@ function syncSingMicUI(){
   btn.classList.toggle('err', isErr);
   btn.setAttribute('aria-pressed', st.started ? 'true' : 'false');
   if (typeof ICO !== 'undefined' && ICO.set){
-    ICO.set(btn, st.started ? 'mic' : 'micOff', st.started ? '麥克風：開' : '麥克風：關');
+    ICO.set(btn, st.started ? 'mic' : 'micOff', '麥克風'); btn.append(el('span', 'swSt', st.started ? '：開' : '：關'));
   }
   btn.title = st.started
     ? (st.speakerOn ? '麥克風已開啟（防錄伴奏模式，點擊關閉）' : '麥克風已開啟（點擊關閉）')

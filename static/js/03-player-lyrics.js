@@ -2160,7 +2160,7 @@ function ktvTick(){
   if (ktv.rec){
     const recTxt = ktv.paused ? '暫停中 '+mmss(recSecs(ktv.paused)) : '錄音中 '+mmss(recSecs(nowMs));
     setTxt($('recChip'), (ktv.paused ? '⏸ ' : '● ') + recTxt);
-    setTxt($('lmSingRecChip'), recTxt);
+    setTxt($('lmSingRecChip'), $('app').classList.contains('singStage') ? (ktv.paused ? '已暫停' : recTxt.slice(4)) : recTxt);   // 寬版一格寬：紅點＋時間
   }
   if (ktv.solo) return;
   const t = activePlayTime(); if (t == null) return;

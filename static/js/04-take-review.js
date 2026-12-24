@@ -167,8 +167,7 @@ function updStartLbl(t){
     const sp = lb.querySelector('span');
     if (sp) sp.textContent = lbl;
   }
-  const fs = $('lmSingFromStart');
-  if (fs) fs.hidden = !(ktv.videoId && !ktv.rec && sec > 1.5);
+  singSlot($('lmSingFromStart'), !!ktv.videoId && (!!ktv.rec || sec > 1.5));
 }
 function renderTransport(){
   renderTopActSlot();
