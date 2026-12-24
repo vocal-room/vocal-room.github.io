@@ -3268,7 +3268,6 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   /* 音高條：沒有外框沒有底色；上緣一排只有小字 */
   & #lmSingHost #stripRow{border:none;border-radius:0;background:none}
   & #lmSingHost #laneWrap{background:none}
-  & #lane{border-radius:14px}
   & #lmSingHost #laneTop{position:relative;height:36px;min-height:36px;padding:0 0 4px 12px;gap:10px;border:none;overflow:hidden}
   & #lmSingHost #laneTop > *{order:1}
   & #lmSingHost #laneTop :is(.topListenBtn,#autoOctBtn,#klineChip,#topActSlot:empty){display:none}
