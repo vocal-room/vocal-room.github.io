@@ -10,9 +10,9 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=49723d67">
+<link rel="stylesheet" href="/static/css/base.css?v=c60649f9">
 <link rel="stylesheet" href="/static/css/views.css?v=3032bb3b">
-<link rel="stylesheet" href="/static/css/modes.css?v=3ab73591">
+<link rel="stylesheet" href="/static/css/modes.css?v=de8445eb">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -126,7 +126,7 @@
         <button type="button" class="rkVal" id="railKeyVal" title="點擊還原原調">原調 (0)</button>
         <button type="button" class="rkBtn" id="railKeyUp" title="升 1 個半音" aria-label="升 1 個半音">+</button>
         <span class="rkSep" aria-hidden="true"></span>
-        <button type="button" class="rkRomaji" id="railOctBtn" title="升降一個八度（伴奏保持原音質不變調，音階表與導唱移 ±12 半音）">8度：原</button>
+        <button type="button" class="rkRomaji" id="railOctBtn" title="升降一個八度（伴奏保持原音質不變調，音階表與導唱移 ±12 半音）">原八度</button>
       </div>
       <div id="railRateBar" hidden title="太快跟不上按 − 放慢，練熟按 + 回原速（音高不變）">
         <span class="rkLbl">倍速</span>
@@ -241,6 +241,7 @@
 
     <section id="stripRow" hidden>
       <div id="laneTop">
+        <span id="laneTip">聲音跟著彩帶高低走，唱準變綠、偏了變橘</span>
         <div id="focusBar" hidden><span id="kFocus"></span></div>
         <span class="laneChip" id="noRefChip" hidden>這首還沒有標準音</span>
         <button id="topSpeakerBtn" type="button" aria-pressed="false" title="防錄伴奏開關：外放練唱建議開啟，戴耳機或 iPhone 音樂變小聲時可關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg><span class="sp-full">防錄伴奏：關</span><span class="sp-short">防伴奏：關</span></button>
@@ -274,7 +275,7 @@
         <div id="laneCue" aria-hidden="true"></div>
         <div id="blindCover" hidden></div>
       </div>
-        <div id="techLegend" hidden><span id="legLine"><span id="legBox"><b class="lgSolid">▭</b> 實心＝標準音(計分)　<b class="lgDash">┄</b> 虛線＝氣音/弱音(不扣分)　<b style="color:#d2b4ff">♪</b> 原唱加唱　</span><span id="legYou">你的線 <b style="color:#3ccf8a">綠</b>準 <b style="color:#f0b43c">黃</b>差一點 <b style="color:#ff7466">紅</b>差很多</span></span><div id="legMore" hidden><div><b>實線條 vs 虛線框差在哪？</b> 實心藍條＝原唱音高明確、會計分（唱完卡片同色）；灰色虛線框＝氣音、過渡或音高較模糊的字，僅供對照參考、<b>不判斷也不扣分</b>；<b style="color:#d2b4ff">紫虛線 ♪</b>＝歌詞沒寫但原唱有唱的重複／加唱音（不計分，可自由跟唱）。</div><div><b>滑鼠左右拖曳音高條</b>：可直接微調時間點，放開立刻從該處開唱！</div><div>你的線：黃也可能是開口滑上來；<b style="color:#c9d3e3">白</b>＝這裡不判斷；<b style="color:#f0b43c">▲▼</b>＝往這邊修。</div><div>需要研究原唱真實滑音與轉音走勢時，可在「設定」開啟 <b style="color:#c896ff">顯示原唱音高線（紫色細線）</b>。</div><div id="legTech"><b style="color:#c896ff">╱</b> 滑上去　<b style="color:#c896ff">╲</b> 收尾往下　<b style="color:#c896ff">〰</b> 顫音　<b style="color:#c896ff">⌇</b> 轉音　<b style="color:#c896ff">━</b> 長音（紫色＝原唱的唱法，不是你的錯；設定裡可以關掉符號）</div><div>最下面一排是歌詞：亮白加底線＝唱到這裡，唱過的字變綠／黃／紅＝你唱得怎樣。</div></div></div>
+        <div id="techLegend" hidden><span id="legLine"><span id="legBox"><b class="lgSolid">▭</b> 實心＝標準音(計分)　<b class="lgDash">┄</b> 虛線＝氣音/弱音(不扣分)　<b style="color:#d2b4ff">♪</b> 原唱加唱　</span><span id="legYou">你的線 <b style="color:#3ccf8a">綠</b>準 <b style="color:#ff9a4d">橘</b>偏了</span></span><div id="legMore" hidden><div><b>實線條 vs 虛線框差在哪？</b> 實心藍條＝原唱音高明確、會計分（唱完卡片同色）；灰色虛線框＝氣音、過渡或音高較模糊的字，僅供對照參考、<b>不判斷也不扣分</b>；<b style="color:#d2b4ff">紫虛線 ♪</b>＝歌詞沒寫但原唱有唱的重複／加唱音（不計分，可自由跟唱）。</div><div><b>滑鼠左右拖曳音高條</b>：可直接微調時間點，放開立刻從該處開唱！</div><div>你的線：黃也可能是開口滑上來；<b style="color:#c9d3e3">白</b>＝這裡不判斷；<b style="color:#f0b43c">▲▼</b>＝往這邊修。</div><div>需要研究原唱真實滑音與轉音走勢時，可在「設定」開啟 <b style="color:#c896ff">顯示原唱音高線（紫色細線）</b>。</div><div id="legTech"><b style="color:#c896ff">╱</b> 滑上去　<b style="color:#c896ff">╲</b> 收尾往下　<b style="color:#c896ff">〰</b> 顫音　<b style="color:#c896ff">⌇</b> 轉音　<b style="color:#c896ff">━</b> 長音（紫色＝原唱的唱法，不是你的錯；設定裡可以關掉符號）</div><div>最下面一排是歌詞：亮白加底線＝唱到這裡，唱過的字變綠／黃／紅＝你唱得怎樣。</div></div></div>
     </section>
     <section id="lyrics" hidden aria-live="polite">
       <div id="readout" aria-live="polite">
@@ -300,7 +301,7 @@
       <div id="songSeekRow" hidden>
         <div id="seekPreview" hidden></div>
         <div id="songSeekBar"><span id="songCurTxt">0:00</span><input type="range" id="songSeek" min="0" max="100" step="0.5" value="0" aria-label="歌曲播放進度"><span id="songDurTxt">0:00</span></div>
-        <div id="songJumpBar"><button id="seekPrev" type="button" title="跳回上一句（往前退 2 秒預備換氣）"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>上一句</button><button id="seekNext" type="button">下一句<svg class="ico ml" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button id="skipIntroBtn" type="button" hidden><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14"/><path d="M6 6l9 6-9 6V6z"/></svg>跳過前奏</button><button id="syncReopenBtn" type="button" title="開啟歌詞時間微調（支援 0.1 秒精細調整）">調對時</button></div>
+        <div id="songJumpBar"><button id="seekPrev" type="button" title="跳回上一句（往前退 2 秒預備換氣）"><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>上一句</button><button id="seekNext" type="button">下一句<svg class="ico ml" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button id="skipIntroBtn" type="button" hidden><svg class="ico mr" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14"/><path d="M6 6l9 6-9 6V6z"/></svg>跳過前奏</button><button id="syncReopenBtn" type="button" title="開啟歌詞時間微調（支援 0.1 秒精細調整）">歌詞對時</button></div>
       </div>
       <div id="mobLySlot" hidden></div>
     </section>
@@ -326,7 +327,7 @@
           <button type="button" data-val="sleeve" class="on" aria-checked="true">封套</button>
           <button type="button" data-val="vinyl" aria-checked="false">黑膠</button>
         </div>
-        <div id="lmSingLy" aria-label="歌詞：點一句跳過去，按 ↻ 選起來重複練"></div>
+        <div id="lmSingLy" aria-label="歌詞：點一句跳過去，按 ↻ 選起來重複練"><div id="lineScore"><div><b id="lsPct">–</b><span><em id="lsRun"></em>整次準度</span></div><div id="lsMic" title="麥克風收到的音量"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><i></i></div></div></div>
         <div id="lmMvSlot" hidden aria-hidden="true">
           <div id="lmMvFrame"></div>
         </div>
@@ -351,11 +352,12 @@
         <div id="lmSubRow">
           <label id="lmVolWrap" title="音樂音量（滑鼠移到此處滾輪上下可調）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="range" id="lmVol" min="0" max="100" value="80" aria-label="聽歌音量"></label>
           <button type="button" id="lmAddPlBtn" title="快速將目前歌曲加入歌單分類">＋ 歌單</button>
-          <button type="button" id="lmTuneBtn" aria-expanded="false" title="展開或收合原唱／伴奏／導唱、Key、倍速與邊聽邊錄">混音 / 調音</button>
+          <button type="button" id="lmTuneBtn" aria-expanded="false" title="展開或收合原唱／伴奏／導唱、Key、倍速與邊聽邊錄"><span class="lgTxt">混音 / </span>調音<span id="lmTuneSum"></span></button>
           <button type="button" id="lmMvBtn" aria-pressed="false" title="顯示或隱藏 YouTube 影片視窗">MV</button>
           <button id="lmRomajiBtn" type="button" title="切換日文／台語羅馬拼音顯示">日文拼音：關</button>
         </div>
         <div id="lmTuneDrawer" hidden>
+          <button type="button" id="lmTuneMore" aria-expanded="false">更多設定</button>
           <div id="lmMixBar" hidden>
             <button type="button" class="rmBtn on" id="lmMixVoc" title="一鍵開關原唱人聲（未拆音軌時會自動拆）"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg>原唱</button>
             <button type="button" class="rmBtn on" id="lmMixInst" title="一鍵開關背景伴奏"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>伴奏</button>
@@ -369,7 +371,10 @@
             <button type="button" class="rkVal" id="lmKeyVal" title="點擊還原原調">原調 (0)</button>
             <button type="button" class="rkBtn" id="lmKeyUp" title="升 1 個半音" aria-label="升 1 個半音">+</button>
             <span class="rkSep" aria-hidden="true"></span>
-            <button type="button" class="rkRomaji" id="lmOctBtn" title="升降一個八度（伴奏保持原音質，音階表與導唱移 ±12 半音）">8度：原</button>
+            <span class="rkLbl lmOctX">八度</span>
+            <button type="button" class="rkBtn lmOctX" id="lmOctDn" title="降一個八度" aria-label="降一個八度">−</button>
+            <button type="button" class="rkRomaji" id="lmOctBtn" title="升降一個八度（伴奏保持原音質，音階表與導唱移 ±12 半音）">原八度</button>
+            <button type="button" class="rkBtn lmOctX" id="lmOctUp" title="升一個八度" aria-label="升一個八度">+</button>
           </div>
           <div id="lmRateBar" hidden title="太快跟不上按 − 放慢，練熟按 + 回原速（音高不變）">
             <span class="rkLbl">倍速</span>
@@ -397,11 +402,14 @@
         <div id="listenLyrics" aria-label="大字歌詞"></div>
         <div id="lmSingPanel" hidden aria-label="練唱音高與即時歌詞">
           <div id="lmSingRecBar">
-            <button id="lmSingMicBtn" type="button" title="開啟或關閉麥克風（開著就能即時看到音高線）" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M12 19v3M8 22h8"/></svg><span>麥克風：關</span></button>
             <button id="lmSingStart" type="button"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><span>開始錄音練唱</span></button>
-            <button id="lmSingFromStart" type="button" hidden title="從歌曲最開頭重錄整首">從頭錄</button>
-            <button id="lmSingDrillBtn" type="button" hidden title="針對目前這一句進入反覆單句練習">只練這句</button>
-            <button id="lmSingReviewBtn" type="button" hidden title="查看這首歌剛剛的錄音分析與評分">查看分析</button>
+            <button id="lmSingMoreBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="lmSingMore" title="試唱、從頭重錄、放棄這次錄音" aria-label="其他開始方式與錄音選項"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <button id="lmSingFromStart" type="button" hidden title="從歌曲最開頭重錄整首">從頭唱</button>
+            <div id="lmSingMore">
+              <button id="lmSingDrillBtn" type="button" hidden title="針對目前這一句進入反覆單句練習">只練這句</button>
+              <button id="lmSingMicBtn" type="button" title="開啟或關閉麥克風（開著就能即時看到音高線）" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M12 19v3M8 22h8"/></svg><span>麥克風：關</span></button>
+              <button id="lmSingReviewBtn" type="button" hidden title="查看這首歌剛剛的錄音分析與評分">查看分析</button>
+            </div>
             <button id="lmSingStop" type="button" hidden><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>結束並分析</button>
             <button id="lmSingPause" type="button" hidden>暫停</button>
             <button id="lmSingCancel" type="button" hidden>放棄</button>
@@ -803,13 +811,13 @@
 <div id="uGate" hidden role="dialog" aria-modal="true" aria-label="使用者"><div id="uBox"></div></div>
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=61e5117c"></script>
-<script src="/static/js/02-pitch-core.js?v=6e7f68f1"></script>
-<script src="/static/js/03-player-lyrics.js?v=9897aa2f"></script>
+<script src="/static/js/02-pitch-core.js?v=d8f7e416"></script>
+<script src="/static/js/03-player-lyrics.js?v=fe559ccd"></script>
 <script src="/static/js/04-take-review.js?v=d3935728"></script>
-<script src="/static/js/05-melody-mix.js?v=86b86452"></script>
+<script src="/static/js/05-melody-mix.js?v=ab2be253"></script>
 <script src="/static/js/06-home-records.js?v=e62353b7"></script>
-<script src="/static/js/07-teaching-boot.js?v=911d88ba"></script>
-<script src="/static/js/08-modes-bridge.js?v=45846852"></script>
+<script src="/static/js/07-teaching-boot.js?v=ec80d371"></script>
+<script src="/static/js/08-modes-bridge.js?v=aae9b8ba"></script>
 <script src="/static/js/09-tour.js?v=686340ae"></script>
 <script src="/static/js/10-guitar-chords.js?v=dfec4e0e"></script>
 <script src="/static/js/11-mascot.js?v=e68d710a"></script>

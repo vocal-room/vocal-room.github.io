@@ -806,6 +806,10 @@
 #lmSingRecBar button:hover{background:rgba(255,255,255,.15);color:#fff}
 #lmSingRecBar button[hidden]{display:none !important}
 #lmSingRecBar .ico{width:13px;height:13px;flex:none;margin:0}
+#lmTuneMore,#laneTip,#app:not(.singStage) .lmOctX{display:none}
+#lmSingMore{display:contents}   /* 只有寬版是浮出的選單；其他版面這幾顆直接排在這一列 */
+#lmSingMicBtn{order:-1}
+#app:not(.singStage) #lmSingMoreBtn,#app:not(.singStage) #lmTuneSum{display:none}
 #lmSingMicBtn.on .ico{color:#49c98f}
 #lmSingMicBtn.err{color:#ff948a !important}
 /* 開始唱／結束並分析：同一個位置、同一個大小、同一個紅 */
@@ -1912,7 +1916,7 @@
 }
 #kVol::-webkit-slider-runnable-track,#lmVol::-webkit-slider-runnable-track,#miniVol::-webkit-slider-runnable-track,#monVol::-webkit-slider-runnable-track{
   height:3px;border-radius:999px;
-  background:linear-gradient(90deg,var(--accent) var(--pct,0%),rgba(255,255,255,.16) var(--pct,0%));
+  background:linear-gradient(90deg,#dfe4ee var(--pct,0%),rgba(255,255,255,.16) var(--pct,0%));
   transition:height .12s ease;
 }
 #lmSeek:hover::-webkit-slider-runnable-track,#railSeek:hover::-webkit-slider-runnable-track,#songSeek:hover::-webkit-slider-runnable-track,
@@ -2363,6 +2367,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #miniCtrl .miniBtn .ico{width:19px;height:19px}
   #miniCtrl .miniBtn.play{width:44px;height:44px;min-width:44px;min-height:44px;margin:0 2px}
   #miniCtrl .miniBtn.play .ico{width:20px;height:20px}
+  #miniCtrl #miniRec{order:1;margin-left:4px}   /* 排在時間後面：練唱寬版藏起來時，其他按鈕 0 位移 */
   #miniTime{display:inline-block;margin-left:10px;min-width:86px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
   #miniMid{justify-self:stretch;justify-content:center}
   #miniInfo{flex:0 1 auto;max-width:calc(100% - 44px)}
@@ -3004,31 +3009,32 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmSong{font-size:18.5px;line-height:1.2}
   #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmArtist{font-size:12.5px;line-height:1.3}
   #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMetaTxt{gap:1px}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow{
+  /* 吉他譜「專注」的左欄控制（練唱寬版在下面 .singStage 那一段） */
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow{
     max-width:218px;gap:4px;margin-top:0;flex-wrap:nowrap;justify-content:flex-start;
   }
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow button{
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmSubRow button{
     flex:1 1 auto;min-width:0;height:27px;min-height:27px;padding:0 5px;font-size:11.5px;white-space:nowrap;
   }
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer:not([hidden]){
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer:not([hidden]){
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:218px;width:100%;padding:0;
   }
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer > :not(#lmKeyBar,#lmRateBar){grid-column:1 / -1}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) :is(#lmMixBar,#lmKeyBar,#lmRateBar){
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer > :not(#lmKeyBar,#lmRateBar){grid-column:1 / -1}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) :is(#lmMixBar,#lmKeyBar,#lmRateBar){
     max-width:218px;width:100%;box-sizing:border-box;padding:2px;gap:0;flex-wrap:nowrap;justify-content:space-between;
     border:none;border-radius:9px;background:rgba(255,255,255,.045);
   }
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn{height:26px;min-height:26px;padding:0 4px;gap:2px;font-size:11.5px}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar{gap:2px}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn.on{border-color:transparent;background:rgba(255,255,255,.18);color:#fff}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn:not(.cfg) .ico{display:none}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn.cfg{flex:0 0 24px;width:24px}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer :is(.rkLbl,.rkSep){display:none}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkBtn{flex:none;min-width:24px;width:24px;height:32px;min-height:32px;padding:0;font-size:13px}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal::before{content:'Key';font-size:9.5px;font-weight:600;line-height:12px;color:var(--muted)}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer #lmRateVal::before{content:'速度'}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal{flex:1 1 auto;flex-direction:column;line-height:14px;min-width:0;height:32px;padding:0;font-size:11px;color:rgba(226,232,244,.78);background:transparent}
-  #app.listenMode.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal.on{color:#fff}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn{height:26px;min-height:26px;padding:0 4px;gap:2px;font-size:11.5px}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar{gap:2px}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn.on{border-color:transparent;background:rgba(255,255,255,.18);color:#fff}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn:not(.cfg) .ico{display:none}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmMixBar .rmBtn.cfg{flex:0 0 24px;width:24px}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer :is(.rkLbl,.rkSep){display:none}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkBtn{flex:none;min-width:24px;width:24px;height:32px;min-height:32px;padding:0;font-size:13px}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal::before{content:'Key';font-size:9.5px;font-weight:600;line-height:12px;color:var(--muted)}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer #lmRateVal::before{content:'速度'}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal{flex:1 1 auto;flex-direction:column;line-height:14px;min-width:0;height:32px;padding:0;font-size:11px;color:rgba(226,232,244,.78);background:transparent}
+  #app.listenMode.gtrListenOn.lmFocusStage:not(.lmShowVideo):is([data-state=ready],[data-state=singing]):not(.other) #lmTuneDrawer .rkVal.on{color:#fff}
   /* 頂部分頁列：隱藏懸空的待播／最近文字分頁，PiP／透明歌詞維持靠右對齊 */
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabQueue,
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmTabRecent{
@@ -3050,52 +3056,6 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #app.listenMode.gtrListenOn.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #gtrHost{
     display:flex !important;
   }
-}
-@container sing (min-width:690px){
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar{height:32px;min-height:32px;padding:0;margin:-53px 0 22px calc(var(--tab-x,0px) + 270px)}
-}
-@container sing (max-width:800px){
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingMicBtn{font-size:0;gap:0}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar button:not(#lmSingStart,#lmSingStop){padding:0 10px}
-}
-@media (min-width:1080px) and (orientation:landscape){
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar::before{content:'';order:0;margin-left:auto}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar > *{order:3;margin-left:0}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar > :is(#lmSingCancel,#lmSingMicBtn){order:1}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar > :is(#lmSingRecChip,#lmSingReviewBtn){order:2}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar > #lmSingPause{order:4}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingRecBar > :is(#lmSingStart,#lmSingStop){order:5}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost{gap:0}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #lyrics{padding:0;gap:0 10px}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #songSeekRow{display:none}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop{height:34px;min-height:34px;padding:0 6px;gap:4px;overflow:hidden}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > *{order:1}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > #legBtn{order:2}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > .lmSingMeta{order:3}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > #lyStrip{order:3;position:static;margin-left:8px}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > #readout{order:4;flex:1 1 0;width:auto;min-width:0;border:none}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > #songJumpBar{order:5}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(.topListenBtn,#autoOctBtn){display:none}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(.lmSingMeta,#lmOctBtn,#songJumpBar button){
-    flex:none;display:inline-flex;align-items:center;min-width:0;height:26px;min-height:26px;padding:0 8px;border:none;border-radius:7px;
-    background:transparent;color:var(--muted);font-size:11.5px;font-weight:500;white-space:nowrap;cursor:pointer;
-  }
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(.lmSingMeta,#lmOctBtn,#songJumpBar button):hover{background:rgba(255,255,255,.07);color:#fff}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(.lmSingMeta,#songJumpBar button)[hidden]{display:none}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(#topSpeakerBtn,#axisModeBtn,#legBtn,#lmOctBtn,#songJumpBar button){height:24px;min-height:24px;border:none;border-radius:7px;background:rgba(255,255,255,.07);color:rgba(238,243,252,.86)}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(#topSpeakerBtn,#axisModeBtn,#legBtn,#lmOctBtn,#songJumpBar button):hover{background:rgba(255,255,255,.15);color:#fff}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop #songJumpBar{gap:4px}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop #songJumpBar :is(#seekPrev,#seekNext){padding:0 11px;color:#fff;font-size:12px;font-weight:600}
-  #app:has(#songSeekRow[hidden]) #lmSingHost #laneTop #songJumpBar{display:none}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #earTip{right:210px;height:34px;max-width:calc(100% - 390px);border-radius:0}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #stripRow:has(#earTip:not([hidden])) :is(#readout,#lyStrip){visibility:hidden}
-}
-@container sing (max-width:900px){
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > #lmSingFitBtn{display:none !important}
-}
-@container sing (max-width:760px){
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop > #lmSingMelBtn{display:none !important}
-  #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) #lmSingHost #laneTop :is(#topSpeakerBtn,#axisModeBtn,#legBtn,#lmOctBtn,#songJumpBar button){padding:0 6px !important}
 }
 /* 專注大舞台右側 68px 專輯封面圖直列（寬分欄 >=1120px 橫屏：保留一鍵切歌、將中間舞台展寬至 ~980px！） */
 @media (min-width:1120px) and (orientation:landscape){
@@ -3171,6 +3131,184 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #app.listenMode.lmFocusStage:is([data-state=ready],[data-state=singing]):not(.other) .lmQRow.cur .lmQCovWrap{
     box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 4px 14px rgba(0,0,0,.62);
   }
+}
+
+#lineScore{display:none}
+/* 寬版練唱（.singStage，08 的 syncLmFocusUI 決定）。原則：音高條是唯一主角；唱歌要按的全部在最下面同一排，上面只有歌名、分頁和提示 */
+@media (min-width:1080px) and (orientation:landscape){
+#app.listenMode.lmSingOn.singStage:is([data-state=ready],[data-state=singing]):not(.other){
+  --ctl:rgba(255,255,255,.06);--ctl-h:rgba(255,255,255,.12);
+  /* 舞台底：從封面取一個顏色，柔柔一團光落在播放線後面（靜態，不逐格重算）；整張封面模糊會混出好幾種髒色 */
+  & #lmBgArt{filter:none;transform:none;opacity:1;background-image:none !important}
+  & #lmBgArt::after{background:radial-gradient(ellipse 62% 78% at 40% 40%,var(--glow1),var(--glow2) 55%,transparent 84%),#0b0c10}
+  --glow1:rgba(var(--vinyl-rgb),.34);--glow2:rgba(var(--vinyl-rgb),.12);   /* 只借封面的色相，亮度和濃度固定：封面再暗，光還是看得到 */
+  @supports (color:oklch(from red l c h)){--glow1:oklch(from rgb(var(--vinyl-rgb)) .6 min(calc(c*1.5),.1) h / .25);--glow2:oklch(from rgb(var(--vinyl-rgb)) .5 min(calc(c*1.5),.09) h / .1)}
+  --off:255,154,77;   /* 唱偏一律用橘色系；紅色只留給錄音 */
+  & #rdMain:is(.warn,.bad):not(.stale){color:#ffcda6;background:rgba(var(--off),.12);border-color:rgba(var(--off),.28)}
+  & #rdMain:is(.warn,.bad):not(.stale)::before{background:rgb(var(--off));box-shadow:0 0 8px rgba(var(--off),.55)}
+  & #lmSingLy .lyline .dot:is(.warn,.bad){background:rgb(var(--off))}
+  & #lmFocusBtn span{visibility:hidden}   /* 只留圖示；寬度不變，跟吉他譜頁同一個位置、同一個大小 */
+  /* 控制列：調音、原唱、伴奏｜上一句、暫停、下一句｜開始唱／結束｜只練這句、從頭唱、歌詞對時。每格寬度固定，藏起來或換字都不會推到別人。
+     質感照歌詞頁：不畫框，次要的只有字、滑過去才浮出淡底；有底的只有中間那組（淡）和「開始唱」（紅） */
+  & #listenStage{grid-template-rows:minmax(0,1fr) auto;row-gap:10px}
+  & :is(#lmLeft,#lmRight){grid-row:1;min-height:0}
+  & :is(#lmSubRow,#lmSourceTag){display:none}
+  & #lmSingRecBar{grid-row:2;grid-column:1/-1;justify-self:center;position:relative;display:grid;grid-template-columns:72px 66px 66px 294px 150px 34px 78px 70px 76px;align-items:center;gap:0 4px;width:max-content;height:50px;min-height:50px;margin:0;padding:0 5px;border:none;background:none;overflow:visible}
+  & #lmSingRecBar > *{grid-row:1;margin:0;width:100%;min-width:0;max-width:none}
+  & #lmSingRecBar button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:40px;min-height:40px;padding:0 4px;border:none;border-radius:20px;background:transparent;color:rgba(236,240,248,.62);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s ease,color .15s ease}
+  & #lmSingRecBar button:hover{background:var(--ctl-h);color:#fff}
+  & #lmSingRecBar > #lmTuneBtn{grid-column:1} & #lmSingRecBar > #lmMixVoc{grid-column:2} & #lmSingRecBar > #lmMixInst{grid-column:3} & #lmSingRecBar > #songJumpBar{grid-column:4}
+  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop){grid-column:5} & #lmSingRecBar > #lmSingMoreBtn{grid-column:6}
+  & #lmSingRecBar > #lmSingDrillBtn{grid-column:7} & #lmSingRecBar > #lmSingFromStart{grid-column:8} & #lmSingRecBar > #syncReopenBtn{grid-column:9}
+  & #lmSingRecBar > #lmSingRecChip{grid-column:7/9;padding:0 0 0 12px;text-align:left}
+  & #lmSingRecBar > :is(#lmTuneBtn,#syncReopenBtn).on{background:rgba(255,255,255,.1);color:#fff}
+  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst):not(.busy) .ico{display:none}
+  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst):not(.busy)::before{content:'';width:6px;height:6px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(236,240,248,.4)}
+  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst).muted{color:rgba(236,240,248,.4)}
+  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst).on:not(:hover){background:none;color:#fff}
+  & #lmSingRecBar > :is(#lmMixVoc,#lmMixInst).on::before{background:#fff;box-shadow:none}
+  & #lmSingRecBar > #syncWarn:not([hidden]){position:absolute;right:0;bottom:58px;z-index:19;width:max-content;max-width:100%;margin:0;padding:6px 10px;border:none;border-radius:14px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55)}   /* 歌詞對時：貼著按鈕往上開 */
+  & #songJumpBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-radius:20px;background:rgba(255,255,255,.07);width:auto;height:40px;margin:0 12px;overflow:visible}
+  & #songJumpBar > button{grid-row:1;color:#fff}
+  & #songJumpBar > #seekPrev{grid-column:1} & #songJumpBar > #lmSingPause{grid-column:2} & #songJumpBar > #seekNext{grid-column:3}
+  & #songJumpBar > #skipIntroBtn:not([hidden]){grid-column:3;z-index:1;width:100%;margin:0;background:#33333a}   /* 前奏時蓋在「下一句」那一格，不另外佔位置 */
+  & #lmTuneBtn::after{content:'';width:5px;height:5px;margin:-3px 0 0 3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.7}
+  & #lmTuneBtn .lgTxt{display:none}
+  & #lmTuneSum:not(:empty){color:#fff;font-variant-numeric:tabular-nums;font-size:11.5px}
+  /* 調音抽屜：一列一項的設定清單。字靠左、控制靠右對齊；開關＝滑桿，數值＝− ＋，會打開東西的＝›。平常只露常用的，其他在「更多設定」 */
+  & #lmTuneBtn.on::after{transform:rotate(-135deg);margin-top:3px}
+  & #lmTuneDrawer:not([hidden]){display:flex;flex-direction:column;gap:0;position:absolute;right:calc(100% - 77px);bottom:58px;z-index:20;width:250px;max-height:calc(100vh - 250px);padding:8px 6px;margin:0;box-sizing:border-box;border:none;border-radius:14px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55);overflow:hidden auto;scrollbar-width:none}   /* 貼著「調音」按鈕往上開，不推擠任何東西 */
+  @media (max-width:1440px){& #lmTuneDrawer:not([hidden]){right:auto;left:0}}
+  & #lmTuneDrawer > #lmMixBar:not([hidden]){display:contents}
+  & #lmTuneDrawer :is(.rmBtn,#topSpeakerBtn,#axisModeBtn,#lmRomajiBtn,#lmMvBtn,#lmAddPlBtn,#legBtn,#lmTuneMore):not([hidden]){display:flex;align-items:center;justify-content:flex-start;gap:0;flex:none;min-width:0;width:100%;height:32px;min-height:32px;margin:0;padding:0 8px;border:none;border-radius:8px;background:none;color:rgba(236,240,248,.86);font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden}
+  & #lmTuneDrawer button:hover{background:rgba(255,255,255,.08) !important;color:#fff !important}
+  & #lmTuneDrawer :is(.rmBtn:not(.busy),#topSpeakerBtn) .ico,& #topSpeakerBtn .sp-st{display:none}
+  & #lmMixGuide{order:1} & #lmMixAi{order:2} & #lmKeyBar{order:3} & #lmRateBar{order:4} & #topSpeakerBtn{order:5} & #lmMvBtn{order:6} & #lmTuneDrawer > #lmTuneMore{order:7;color:rgba(236,240,248,.6)}
+  & #axisModeBtn{order:8} & #lmRomajiBtn{order:9} & #lmTuneDrawer #legBtn{order:10} & #lmMixCfg{order:11} & #lmAddPlBtn{order:13}
+  & #lmTuneDrawer:not(.moreOpen) :is(#axisModeBtn,#lmRomajiBtn,#legBtn,#lmMixCfg,#lmAddPlBtn){display:none !important}
+  & #lmTuneDrawer :is(#legBtn,#lmAddPlBtn){font-size:0 !important}
+  & #lmTuneDrawer :is(#lmMixCfg,#legBtn,#lmAddPlBtn)::before{font-size:12.5px;content:'各軌音量'}
+  & #lmTuneDrawer #legBtn::before{content:'圖例說明'}
+  & #lmTuneDrawer #lmAddPlBtn::before{content:'加入歌單'}
+  /* 一句白話說明 */
+  & #lmTuneDrawer :is(#lmMixGuide,#lmMixAi:not(.busy),#topSpeakerBtn)::before{order:1;margin-left:8px;font-size:11px;font-weight:400;color:rgba(236,240,248,.68)}
+  & #lmTuneDrawer #lmMixGuide::before{content:'用琴聲帶你唱'}
+  & #lmTuneDrawer #lmMixAi:not(.busy)::before{content:'用你的聲音'}
+  & #lmTuneDrawer #topSpeakerBtn::before{content:'用喇叭時開'}
+  /* 右邊的控制 */
+  & #lmTuneDrawer :is(#lmMixGuide,#lmMixAi:not(.busy),#topSpeakerBtn,#lmMvBtn)::after{content:'';order:2;flex:none;width:25px;height:15px;margin-left:auto;border-radius:8px;background:radial-gradient(circle at 7.5px 50%,rgba(236,240,248,.75) 5px,#0000 5.6px) rgba(255,255,255,.13)}
+  & #lmTuneDrawer :is(#lmMixGuide.on,#lmMixAi.ai,#topSpeakerBtn.on,#lmMvBtn.on)::after{background:radial-gradient(circle at 17.5px 50%,#14161c 5px,#0000 5.6px) rgba(255,255,255,.88)}
+  & #lmTuneDrawer :is(#lmTuneMore,#axisModeBtn,#lmRomajiBtn,#lmMixCfg,#legBtn,#lmAddPlBtn)::after{content:'';flex:none;width:5px;height:5px;margin:0 4px 0 auto;border:solid rgba(236,240,248,.5);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+  & #lmTuneDrawer #lmTuneMore::after{transform:rotate(135deg);margin-top:-3px}
+  & #lmTuneDrawer.moreOpen #lmTuneMore::after{transform:rotate(-45deg);margin-top:3px}
+  & #lmTuneDrawer > :is(#lmKeyBar,#lmRateBar):not([hidden]){display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;gap:0;width:100%;max-width:none;height:auto;margin:0;padding:3px 8px;box-sizing:border-box;border:none;border-radius:8px;background:none}
+  & #lmTuneDrawer .rkLbl{display:block;flex:1 1 0;white-space:nowrap;padding:0;font-size:12.5px;font-weight:500;color:rgba(236,240,248,.86)}
+  & #lmTuneDrawer .rkSep{display:block;flex:0 0 100%;width:100%;height:6px;margin:0;background:none;border:none}   /* 換行：下面是八度 */
+  & #lmKeyBar .rkLbl:first-child::after,& #lmKeyBar .lmOctX.rkLbl::after{content:'太高就降';margin-left:8px;font-size:11px;font-weight:400;color:rgba(236,240,248,.56)}
+  & #lmKeyBar .lmOctX.rkLbl::after{content:'男唱女歌'}
+  & #lmTuneDrawer .rkVal::before{content:none !important}
+  & #lmTuneDrawer :is(#lmKeyDn,#lmKeyUp,#lmOctDn,#lmOctUp,#lmRateDn,#lmRateUp){flex:none;width:26px;min-width:26px;height:26px;min-height:26px;padding:0;border:none;border-radius:8px;background:rgba(255,255,255,.09);color:#fff}
+  & #lmTuneDrawer :is(#lmKeyVal,#lmOctBtn,#lmRateVal){display:block;text-align:center;min-width:0;max-width:none;flex:none;width:66px;height:26px;min-height:26px;line-height:26px;margin:0;padding:0;border:none;border-radius:8px;background:none;color:rgba(236,240,248,.86);font-size:12px;font-weight:500}
+  /* 歌詞清單：只有字，↻ 滑到才出現；選了句子才在最下面浮出選句列（不推擠清單） */
+  & #lmSingLy{position:relative;margin-top:4px}
+  & #lmSingLy #lyLoopBar.none{display:none}
+  & #lmSingLy #lyLoopBar{position:absolute;left:0;right:4px;bottom:0;z-index:2;height:38px;margin:0;border:none;border-radius:10px;background:#22242c}
+  & #lmSingLy #lyView{scrollbar-gutter:auto;scrollbar-width:none;padding:6px 0 44px;-webkit-mask-image:linear-gradient(#0000,#000 22px calc(100% - 40px),#0000);mask-image:linear-gradient(#0000,#000 22px calc(100% - 40px),#0000)}
+  & #lmSingLy #lyView::-webkit-scrollbar{display:none}
+  & #lmSingLy #lyView .lyline{min-height:36px;padding:5px 0 5px 9px;gap:0;border-left:none;border-radius:9px;color:rgba(236,240,248,.54)}
+  & #lmSingLy #lyView .lyline:hover{color:#fff}
+  & #lmSingLy #lyView .lyline.cur{background:none;color:#fff;font-weight:600}
+  & #lmSingLy .lyline.cur :is(.lyw,.lyTxt){color:#fff;background:none}   /* 逐字變色只留中間那行大字，左邊只負責找句子 */
+  & #lmSingLy .lyline{position:relative}
+  & #lmSingLy .lyline .dot{position:absolute;left:0;top:50%;width:5px;height:5px;margin:-2.5px 0 0}   /* 唱得如何的圓點放在字左邊的空隙，出現時不擠字、不換行 */
+  & #lmSingLy .lyline .dot:not(.good,.warn,.bad){display:none}
+  & #lmSingLy .lyline .lyPick{position:absolute;right:0;top:50%;transform:translateY(-50%)}   /* 不佔字的寬度，長句才不會為了一顆藏著的鈕換行 */
+  & #lmSingLy .lyline:is(:hover,:focus-within,.inLoop) .lyPick{background-color:#22242c}
+  & #lmSingLy .lyline:not(:hover,:focus-within,.inLoop) .lyPick{opacity:0}
+  /* 唱的時候左邊從前一句開始往下越來越淡，上面讓給成績（要跳句時滑過去，整份就亮回來） */
+  &[data-state=singing] #lmSingLy .lyline{transition:opacity .2s ease}
+  @media (hover:hover){   /* 觸控螢幕沒有「滑過去」，就全部照常顯示 */
+  &[data-state=singing] #lmSingLy:not(:hover,:focus-within) .lyline:not(.cur){opacity:0}
+  &[data-state=singing] #lmSingLy:not(:hover,:focus-within) :is(.lyline.cur + .lyline,.lyline:has(+ .cur)){opacity:.9}
+  &[data-state=singing] #lmSingLy:not(:hover,:focus-within) .lyline.cur + .lyline + .lyline{opacity:.6}
+  &[data-state=singing] #lmSingLy:not(:hover,:focus-within) .lyline.cur + .lyline + .lyline ~ .lyline{opacity:.34}
+  }
+  /* 最底下是整個網站的播放列：練唱的暫停在控制列裡，這裡退一步，錄音中更淡，滑過去才亮 */
+  & #miniPlay{background:rgba(255,255,255,.1);color:#fff;box-shadow:none}
+  & #miniDock :is(#miniPrev,#miniPlay,#miniNext,#miniFav,#miniRight > :not(#miniVolWrap)){transition:opacity .18s ease}
+  @media (hover:hover){&[data-state=singing] #miniDock:not(:hover,:focus-within) :is(#miniPrev,#miniPlay,#miniNext,#miniFav,#miniRight > :not(#miniVolWrap)){opacity:.4}}
+  /* 唱的時候頂列（搜尋）也退到後面，滑過去才亮 */
+  & #top{transition:opacity .18s ease}
+  @media (hover:hover){&[data-state=singing] #top:not(:hover,:focus-within){opacity:.4}}
+  & #lmSingHost{gap:0}
+  & #lmSingHost #lyrics{padding:0;gap:0}
+  & #lmSingHost #songSeekRow{display:none}
+  /* 一顆紅鈕＋旁邊的小箭頭，準備和錄音同形狀、同位置。準備時選單＝試唱；錄音中＝重錄、放棄 */
+  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop,#lmSingMoreBtn){background:#e2505c;color:#fff;font-weight:700}
+  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop){border-radius:20px 0 0 20px}
+  & #lmSingRecBar > #lmSingMoreBtn{width:37px;margin-left:-3px;border-radius:0 20px 20px 0}
+  & #lmSingRecBar > :is(#lmSingStart,#lmSingStop,#lmSingMoreBtn):hover{background:#ee6470}
+  /* 錄音中同一個位置換成深紅底、不畫框，一眼跟「開始」分得開 */
+  &[data-state=singing] #lmSingRecBar > :is(#lmSingStop,#lmSingMoreBtn){background:#3a1a20;color:#ffc2c2;box-shadow:none}
+  &[data-state=singing] #lmSingRecBar > :is(#lmSingStop,#lmSingMoreBtn):hover{background:#54232b;color:#fff}
+  & #lmSingRecBar #lmSingMore #lmSingCancel{order:3;margin:0;gap:0;color:#ff9d96}
+  & #lmSingMore #lmSingCancel::after{content:'這次錄音'}
+  &[data-state=singing] #lmSingMore #lmSingFromStart::after{content:'這段不保留';margin-left:auto;font-size:11px;font-weight:400;color:rgba(236,240,248,.56)}
+  & #lmSingRecBar > #lmSingMore{display:none;position:absolute;grid-column:5/7;right:0;bottom:54px;z-index:20;width:190px;padding:6px;border-radius:12px;background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 40px rgba(0,0,0,.55)}
+  & #lmSingRecBar > #lmSingMore.open{display:grid;gap:2px}
+  & #lmSingRecBar #lmSingMore button{justify-content:flex-start;width:100%;height:36px;padding:0 10px;border-radius:8px;background:transparent;font-weight:500;font-size:13px}
+  & #lmSingRecBar #lmSingMore button:hover{background:var(--ctl-h);color:#fff}
+  & #lmSingRecBar #lmSingMore #lmSingMicBtn{font-size:0;gap:0}
+  & #lmSingMore #lmSingMicBtn::after{content:'試唱，不錄音';font-size:13px}
+  & #lmSingMore #lmSingMicBtn.on::after{content:'關閉麥克風'}
+  & #lmSingMore .ico{display:none}
+  /* 錄音中：左欄上半（歌詞淡掉空出來的地方）放這次的準度和麥克風音量；滑過歌詞就讓開 */
+  &[data-state=singing] #lineScore{display:block;position:absolute;left:9px;right:9px;top:max(14px,calc(33% - 142px));z-index:1;pointer-events:none;transition:opacity .18s ease}
+  &[data-state=singing] #lmSingLy:is(:hover,:focus-within) #lineScore{opacity:0}
+  &.lmShowVideo #lineScore{display:none}
+  & #lineScore > div:first-child{display:flex;align-items:flex-end;gap:10px;white-space:nowrap}
+  & #lsPct{font-size:44px;line-height:1;font-weight:700;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+  & #lsPct + span{font-size:12.5px;line-height:1.45;font-weight:500;color:rgba(236,240,248,.66)}
+  & #lsRun{display:block;font-style:normal;font-weight:600;color:#7fe6b4}
+  & #lsMic{display:flex;align-items:center;gap:8px;margin-top:14px;color:rgba(236,240,248,.6)}
+  & #lsMic .ico{width:14px;height:14px;flex:none}
+  & #lsMic i{position:relative;width:118px;height:5px;overflow:hidden;--seg:repeating-linear-gradient(90deg,#000 0 7px,#0000 7px 10px);-webkit-mask:var(--seg);mask:var(--seg);background:rgba(255,255,255,.14)}
+  & #lsMic i::before{content:'';position:absolute;inset:0;background:rgba(236,240,248,.85);transform-origin:0 50%;transform:scaleX(calc(var(--lv,0) / 12))}
+  & #laneTop #kVerdict{display:none !important}   /* 上一句的結果已經寫成百分比，不用再一個「穩」 */
+  & #lmArtist :is(.smSep,.smAlbum,.smPlain){display:none}   /* 專輯名在歌詞頁看得到；這裡只留歌手 */
+  & #miniProgFill{background:rgba(236,240,248,.7)}   /* 綠和橘只留給音準 */
+  /* 音高條：沒有外框沒有底色；上緣一排只有小字 */
+  & #lmSingHost #stripRow{border:none;border-radius:0;background:none}
+  & #lmSingHost #laneWrap{background:none}
+  & #lmSingHost #laneTop{position:relative;height:36px;min-height:36px;padding:0 0 4px 12px;gap:10px;border:none;overflow:hidden}
+  & #lmSingHost #laneTop > *{order:1}
+  & #lmSingHost #laneTop :is(.topListenBtn,#autoOctBtn,#klineChip,#topActSlot:empty){display:none}
+  & #lmSingHost #laneTop > .lmSingMeta:not([hidden]){order:2;display:inline-flex;align-items:center;height:32px;min-height:32px;padding:0;border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:500}
+  & #lmSingHost #laneTop > .lmSingMeta:hover{color:#fff}
+  & #lmSingHost #laneTop > #lmSingMelBtn.ok{display:none}   /* 標準音正常就不提；有問題才出現 */
+  & #lmSingHost #laneTop > #lmSingFitBtn.ok::before{display:none}
+  & #lmSingHost #laneTop > #lyStrip{order:3;position:static}
+  /* 即時提示：正對播放線（left 由 placeCue 給），眼睛不用離開正在唱的地方 */
+  & #lmSingHost #laneTop > #readout{order:4;position:absolute;top:3px;transform:translateX(-50%);width:auto;max-width:280px;height:30px;min-height:30px;max-height:30px;border:none;padding:0}
+  & #laneCue{display:none !important}   /* 上緣已經有同一句提示 */
+  & #lmSingHost #readout #rdMain{font-size:16px;font-weight:700;padding:5px 13px}
+  & #lmSingHost #readout #rdMain.praise{font-size:17px;color:#0c1c14;background:#7fe6b4;border-color:transparent}
+  & #lmSingHost #readout #rdMain.praise::before{display:none}
+  &[data-state=singing] #lmSingHost #readout #rdMain:is(.warn,.bad){visibility:hidden}   /* 往上／往下直接寫在圓點旁邊（05 的 drawLane） */
+  & #lmSingHost #laneTop:has(#rdMain:not(:empty)) #laneTip{display:none !important}
+  & #lmSingHost #laneTop > #laneTip{order:3;margin-left:6px;font-size:12.5px;color:rgba(236,240,248,.8);white-space:nowrap}
+  &[data-state=ready]:not(:has(#lmSingMicBtn.on)) #lmSingHost #laneTip{display:block}
+  /* 外放提醒：代替左邊那句說明 */
+  & #lmSingHost #earTip{left:0;right:auto;height:32px;top:2px;max-width:100%;padding:0 4px 0 10px;border-radius:9px}
+  & #stripRow:has(#earTip:not([hidden])) :is(#readout,#lyStrip,#laneTip,.lmSingMeta){visibility:hidden}
+}
+#app.singStage:has(#songSeekRow[hidden]) #songJumpBar{visibility:hidden}
+#app.singStage #miniRec{display:none !important}   /* 控制列已經有「開始唱」 */
+}
+@media (min-width:1120px) and (orientation:landscape){
+  /* 寬版練唱沒有右邊那條封面，整塊給音高條；準備和錄音同寬，按下開始唱畫面不動。待播清單在歌詞頁 */
+  #app.listenMode.lmSingOn.singStage:is([data-state=ready],[data-state=singing]):not(.other) #lmRight{grid-template-columns:minmax(0,1fr) !important}
+  #app.listenMode.lmSingOn.singStage:is([data-state=ready],[data-state=singing]):not(.other) :is(#lmQueuePanel,#lmRecentPanel):not([hidden]){display:none !important}
 }
 
 /* ===== 全部歌詞模式（歌詞時間不可信）：一行提示＋「全部歌詞／跟唱」切換 =====
@@ -3296,3 +3434,4 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   #app.listenMode.lmSingOn #lmSingRecBar #lmSingDrillBtn{padding-left:9px;padding-right:9px}
   #app.listenMode.lmSingOn #lmSingRecBar :is(#lmSingStart,#lmSingStop){min-width:0;padding-left:10px;padding-right:10px}
 }
+#app.listenMode.lmSingOn:not(.singStage)[data-state=singing] #rdMain{visibility:hidden}   /* 三欄和直式：同一句提示已經在音高條上緣（#laneCue），不寫兩次 */

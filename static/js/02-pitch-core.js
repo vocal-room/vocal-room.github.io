@@ -427,7 +427,7 @@ function syncTopSpeakerBtn(){
   const ic = ICO.node(spOn ? 'volOff' : 'volOn');
   if (ic) b.appendChild(ic);
   b.append(
-    el('span', 'sp-full', spOn ? '防錄伴奏：開' : '防錄伴奏：關'),
+    el('span', 'sp-full', '防錄伴奏'), el('span', 'sp-full sp-st', spOn ? '：開' : '：關'),
     el('span', 'sp-short', spOn ? '防伴奏：開' : '防伴奏：關')
   );
 }
@@ -860,7 +860,7 @@ function edgeMsg(t, bad){
 }
 // the live verdict ("準 ✓", "再高一點 ↑", "換你唱") under the current lyric line; "…" (nothing heard) shows nothing
 function setCue(t, c){
-  const e = $('cueMain'), v = t === '…' ? '' : t; e.textContent = v; e.className = c || '';
+  const e = $('cueMain'), v = t === '…' ? '' : t; e.textContent = v; e.className = c || ''; ui.cueTxt = v; ui.cueCls = c || '';
   // 音高條上的放大版（只在唱歌中／練這一句時出現）
   const L = $('laneCue'); if (!L) return;
   const live = (ui.state === 'singing' && !ktv.paused) || ui.state === 'drill';

@@ -1836,8 +1836,9 @@ function syncListenPlayerUI(){
   if ($('lmSingStart')) $('lmSingStart').hidden = recNow;
   if ($('lmSingStop')) $('lmSingStop').hidden = !recNow;
   if ($('lmSingPause')){
-    $('lmSingPause').hidden = !recNow;
-    ICO.set($('lmSingPause'), ktv.paused ? 'play' : 'pause', ktv.paused ? '繼續' : '暫停');
+    const wide = $('app').classList.contains('singStage'), run = recNow ? !ktv.paused : pipIsPlaying();   // 寬版準備時也在：暫停／播放音樂
+    $('lmSingPause').hidden = !recNow && !wide;
+    ICO.set($('lmSingPause'), run ? 'pause' : 'play', (run ? '暫停' : recNow ? '繼續' : '播放') + (recNow && wide ? '錄音' : ''));
   }
   if ($('lmSingCancel')) $('lmSingCancel').hidden = !recNow;
   if ($('lmSingRecChip')) $('lmSingRecChip').hidden = !recNow;
@@ -1855,10 +1856,16 @@ function syncListenPlayerUI(){
   if (tDr && tBtn){
     // 手機練唱分頁：錄音按鈕在練唱面板裡（不在這個抽屜），混音／Key／倍速預設收起、按「混音 / 調音」展開／收起；
     // 開始錄音那一刻自動收起，音高條才有空間（12-18：錄音時被強制打開、收不起來，音高條只剩約 230 px）
-    if (recNow && !ui._lmTuneRecWas) ui.lmSingTuneOpenM = false;
+    // 寬版練唱也一樣：平常只留「原唱｜伴奏｜調音」一排，其他都在這個抽屜裡
+    const fold = isMobView || $('app').classList.contains('singStage');
+    if (recNow && !ui._lmTuneRecWas && fold) ui.lmSingTune = false;
     ui._lmTuneRecWas = !!recNow;
-    const open = ui.listenSingTab ? (isMobView ? !!ui.lmSingTuneOpenM : !ui.lmSingTuneDismissed) : (recNow || !!ui.lmTuneOpen);
-    tDr.hidden = !open;
+    const open = ui.listenSingTab ? (ui.lmSingTune ?? !fold) : (recNow || !!ui.lmTuneOpen);
+    if (tDr.hidden === open){
+      tDr.hidden = !open;
+      if (!open) setTuneMore(false);
+      if (fold && ui.listenSingTab && ktv.i >= 0) scrollListTo(ktv.i, true);   // 歌詞清單變高變矮：把目前這句帶回看得到的地方
+    }
     tBtn.classList.toggle('on', open);
     tBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
@@ -2984,6 +2991,7 @@ function isListenSplitView(){
 }
 function syncSingMetaUI(){
   const recNow = !!(ktv.rec || ui.state === 'singing');
+  placeSingTools($('app').classList.contains('singStage'));   // 「從頭唱」準備時擺在紅鈕旁，錄音中（＝從頭重錄）收進選單
   const drill = $('lmSingDrillBtn');
   if (drill) drill.hidden = !(!recNow && ui.state === 'ready' && !!ktv.videoId && !!ktv.times && !!(ktv.lines && ktv.lines.length));
   const fs = $('lmSingFromStart');
@@ -2994,7 +3002,7 @@ function syncSingMetaUI(){
       fs.hidden = !ktv.videoId;
     } else {
       const sec = typeof ytTime === 'function' ? (ytTime() || 0) : 0;
-      fs.textContent = '從頭錄';
+      fs.textContent = '從頭唱';
       fs.title = '從歌曲最開頭錄完整首';
       fs.hidden = !(ktv.videoId && sec > 1.5);
     }
@@ -3018,7 +3026,7 @@ function syncSingMetaUI(){
       keyTxt = ks !== 0 ? (KEY_DISP[(st.key + ks + 120) % 12] + ' 調（' + (ks > 0 ? '+' + ks : ks) + '）') : (KEY_DISP[st.key] + ' 調');
     }
     const fitTxt = (fc && !fc.hidden && fc.textContent && !recNow) ? fc.textContent : '';
-    const joined = [keyTxt, fitTxt].filter(Boolean).join(' · ');
+    const joined = [fitTxt, keyTxt].filter(Boolean).join(' · ');
     fb.hidden = !joined;
     if (joined){
       fb.textContent = joined;
@@ -3037,7 +3045,7 @@ function mountSingInListen(on){
   const ly = $('lyrics');
   const prevSing = !!ui.listenSingTab;
   const want = !!(on && host && panel && isListenActive());
-  if (want && !prevSing) ui.lmSingTuneDismissed = false;
+  if (want && !prevSing) ui.lmSingTune = undefined;   // 進練唱：回到這個版面的預設（手機和寬版收起、三欄版展開）
   ui.listenSingTab = want;
   if (app) app.classList.toggle('lmSingOn', want);
   if (want){
@@ -4761,6 +4769,25 @@ if ($('lmRecStop')) $('lmRecStop').addEventListener('click', () => endTake({ sho
 if ($('lmRecCancel')) $('lmRecCancel').addEventListener('click', () => cancelTake());
 if ($('lmSingMicBtn')) $('lmSingMicBtn').addEventListener('click', () => { if (st.started) stopMic(); else start(); });
 if ($('lmSingStart')) $('lmSingStart').addEventListener('click', () => beginTake(!ktv.videoId, { stayHere: true }));
+// 「開始唱」右邊的箭頭：其他開始方式。只有寬版是浮出的選單，其他版面這幾顆直接排在那一列
+function setTuneMore(open){
+  $('lmTuneDrawer').classList.toggle('moreOpen', open);
+  $('lmTuneMore').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('lmTuneMore').addEventListener('click', () => {
+  setTuneMore(!$('lmTuneDrawer').classList.contains('moreOpen'));
+  if (ktv.i >= 0) scrollListTo(ktv.i, true);
+});
+function setSingMore(open){
+  $('lmSingMore').classList.toggle('open', open);
+  $('lmSingMoreBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('lmSingMoreBtn').addEventListener('click', e => { e.stopPropagation(); setSingMore(!$('lmSingMore').classList.contains('open')); });
+document.addEventListener('click', () => { if ($('lmSingMore').classList.contains('open')) setSingMore(false); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !$('lmSingMore').classList.contains('open')) return;
+  e.stopImmediatePropagation(); setSingMore(false); $('lmSingMoreBtn').focus();
+}, true);
 if ($('lmSingFromStart')) $('lmSingFromStart').addEventListener('click', () => {
   if (ktv.rec && ui.state === 'singing') restartTakeFromStart();
   else beginTake(!ktv.videoId, { fromStart: true, stayHere: true });
@@ -4783,12 +4810,7 @@ if ($('lmSingFitBtn')) $('lmSingFitBtn').addEventListener('click', e => {
 });
 // 跟「開始唱」同一個位置：連點兩下開始唱時，第二下不算結束
 if ($('lmSingStop')) $('lmSingStop').addEventListener('click', e => { if (e.detail < 2) endTake({ showReview: true }); });
-if ($('lmSingPause')) $('lmSingPause').addEventListener('click', () => {
-  if (ktv.rec && ui.state === 'singing'){
-    if (ktv.paused) takeResume(false); else takePause();
-    syncListenPlayerUI();
-  }
-});
+if ($('lmSingPause')) $('lmSingPause').addEventListener('click', lmTogglePlay);
 if ($('lmSingCancel')) $('lmSingCancel').addEventListener('click', () => cancelTake());
 function lmTogglePlay(){
   if (ktv.rec && ui.state === 'singing'){
@@ -4833,22 +4855,31 @@ function ensureLmFocusBtn(){
   }
   return btn;
 }
-// 練唱寬版：狀態、八度、即時提示、上一句／下一句都放進音高條上緣那一排，底下不再多佔一排；離開寬版放回原位
-const SING_TOOLS = ['lmOctBtn', 'lmSingMelBtn', 'lmSingFitBtn', 'lyStrip', 'readout', 'songJumpBar'];
+// 練唱寬版：唱歌要按的全部在最下面同一排（#lmSingRecBar，格子寬度固定、換字不動）；音高條上緣只有狀態和即時提示；其他開關收進調音面板。離開寬版放回原位
+const SING_TOOLS = {
+  listenStage: ['lmSingRecBar'],
+  lmSingRecBar: ['lmTuneDrawer', 'lmTuneBtn', 'lmMixVoc', 'lmMixInst', 'songJumpBar', 'lmSingDrillBtn', 'syncReopenBtn', 'syncWarn'],
+  songJumpBar: ['lmSingPause'],
+  laneTop: ['lmSingMelBtn', 'lmSingFitBtn', 'lyStrip', 'readout'],
+  lmSingMore: ['lmSingFromStart', 'lmSingCancel'],
+  lmTuneDrawer: ['topSpeakerBtn', 'axisModeBtn', 'lmRomajiBtn', 'lmMvBtn', 'lmAddPlBtn', 'legBtn']
+};
 const singToolHome = {};
 function placeSingTools(wide){
-  for (const id of SING_TOOLS){
-    const e = $(id);
-    if (!singToolHome[id]) e.before(singToolHome[id] = document.createComment(id));
-    if (wide !== (e.parentElement === $('laneTop'))) wide ? $('laneTop').append(e) : singToolHome[id].after(e);
+  for (const box in SING_TOOLS) for (const id of SING_TOOLS[box]){
+    const e = $(id), to = wide && (id !== 'lmSingFromStart' || !!ktv.rec || ui.state === 'singing');
+    if (!singToolHome[id]){ e.before(singToolHome[id] = document.createComment(id)); }
+    if (to !== (e.parentElement === $(box)) && e.parentElement.id !== 'earTip') to ? $(box).append(e) : singToolHome[id].after(e);   // 外放提醒正借用「防錄伴奏」時不搶
   }
 }
 function syncLmFocusUI(){
   const btn = ensureLmFocusBtn();
   const app = $('app');
   const active = !!ui.lmWide[lmWideTab()];
-  placeSingTools(active && lmWideTab() === 'sing');
+  const stage = active && lmWideTab() === 'sing';
+  placeSingTools(stage);
   if (app){
+    if (app.classList.contains('singStage') !== stage){ app.classList.toggle('singStage', stage); setSingMore(false); syncListenPlayerUI(); }
     if (app.classList.contains('lmFocusStage') !== active) requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
       drawLane(performance.now());
@@ -4993,7 +5024,7 @@ if (typeof paintRange === 'function'){
   paintRange($('railSeek')); paintRange($('lmSeek'));
 }
 if ($('lmTuneBtn')) $('lmTuneBtn').addEventListener('click', () => {
-  if (ui.listenSingTab){ if (window.innerWidth <= 700) ui.lmSingTuneOpenM = !ui.lmSingTuneOpenM; else ui.lmSingTuneDismissed = !ui.lmSingTuneDismissed; }
+  if (ui.listenSingTab) ui.lmSingTune = $('lmTuneDrawer').hidden;
   else ui.lmTuneOpen = !ui.lmTuneOpen;
   syncListenPlayerUI();
 });

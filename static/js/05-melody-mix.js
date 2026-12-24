@@ -424,6 +424,8 @@ if ($('axisModeBtn')) $('axisModeBtn').onclick = () => {
 };
 if ($('railOctBtn')) $('railOctBtn').onclick = () => cycleOctaveShift();
 if ($('lmOctBtn')) $('lmOctBtn').onclick = () => cycleOctaveShift();
+$('lmOctDn').onclick = () => setOctaveShift((ktv.octShift || 0) - 12);
+$('lmOctUp').onclick = () => setOctaveShift((ktv.octShift || 0) + 12);
 // the line/word numbers saved with a melody belong to the lyric list of that day; the list can change (a header line
 // dropped, another version), so every note is matched to the lyrics loaded now by its time instead
 function remapNotes(notes){
@@ -721,11 +723,11 @@ function endQuick(){ ktv.quick = false; ktv.rate = 1; pauseSong(); try { ktv.pla
 // 音高條上下範圍（純函式）：去掉最高和最低各 2% 的音（多半是抓歪的），再各留 2 個半音；至少 minRows 個半音寬
 // 一個字唱得怎樣（跟歌詞框 ktvTick 的染色同規則）：'good'|'warn'|'bad'|null（沒量到／不判斷）
 function wordMk(k, wi){
-  const s = ktv.wstats[k] && ktv.wstats[k][wi]; if (!s || s.n < 8) return null;
+  const s = ktv.wstats[k] && ktv.wstats[k][wi]; if (!s || !s.n) return null;   // 有評到就上色，再短的字也跟彩帶同一個顏色
   const r = s.ok / s.n;
   if (s.conf) return r >= 0.6 ? 'good' : (r >= 0.35 ? 'warn' : 'bad');
   if (!(ktv.stats[k] && ktv.stats[k].ref)) return r >= 0.65 ? 'good' : (r >= 0.4 ? 'warn' : 'bad');
-  return null;
+  return r >= 0.6 ? 'good' : null;   // 標準音不確定的字：唱對了照樣變綠（跟彩帶一致），沒對上不怪你
 }
 // E10：下一句的大字提示（唱歌中每句開口前約 2 秒、練這一句每輪開始前），放在「現在」線右邊、第一個格子上方，不蓋格子和現在線
 // 驗收第三批第 4 項：即時提示（在音上／偏低・往上…）放大放在音高條頂端、「現在」線旁邊（眼睛在看的地方）；文字跟 setCue 同一份（已過不亂閃規則）
@@ -895,9 +897,8 @@ function _ktvBandTxt(k, wi, origTxt, hasWords, rmOn, rmSub){
 function drawLaneKtvBand(g, o){
   const T = ktv.times; if (!T || !T.length || !ktv.lines) return;
   if (typeof lyFull === 'function' && lyFull()) return;   // 全部歌詞模式：時間不可信，音高條底部不畫「目前這句」
-  const { W, H, padL, lyBand, dpr, font, small, fs, origFs, yb, ltLy, rmOn, rmSub, marks, MK, col } = o;
+  const { W, H, padL, lyBand, dpr, font, small, fs, origFs, yb, ltLy, rmOn, rmSub, marks, MK, col, cx } = o;
   const bandTop = H - lyBand;
-  g.save(); g.globalAlpha = col.bgAlpha; g.fillStyle = col.bg; g.fillRect(padL, bandTop, W - padL, lyBand); g.restore();
   g.textBaseline = 'bottom';
   const hits = ui.laneWordHits;
   const drill = ui.state === 'drill' && ktv.drill;
@@ -922,7 +923,7 @@ function drawLaneKtvBand(g, o){
     g.fillStyle = col.dots;
     for (let i = 0; i < n; i++){ g.beginPath(); g.arc(xr - dotR - i * (2*dotR + dotGap), cy, dotR, 0, Math.PI*2); g.fill(); }
   };
-  const x0 = Math.round(padL + dotsW + 14*dpr), xMax = W - 10*dpr;   // 句首左邊整首固定留倒數點位置：換句、倒數出現消失都 0 位移
+  const xMin = Math.round(padL + dotsW + 14*dpr), xMax = W - (dotsW + 14*dpr);   // 兩邊一樣寬，整句才會在正中間；左邊留給倒數點，出現消失都 0 位移
   // ---- 目前這句：靜態排版 ----
   const hasWords = !!(ktv.words && ktv.words[k] && ktv.words[k].length);
   const rawWs = hasWords ? ktv.words[k] : [[T[k], lineEnd(k) - T[k], String(ktv.lines[k] || '')]];
@@ -944,12 +945,15 @@ function drawLaneKtvBand(g, o){
     for (const it of items){ x += gapFor(prev, it.mainTxt, fsz); it.rx = x; it.tw = _laneMeasure(g, f, it.mainTxt); x += it.tw; prev = it.mainTxt; }
     return x;
   };
-  const avail = Math.max(40*dpr, xMax - x0);
+  const avail = Math.max(40*dpr, xMax - xMin);
   let lineFs = fs, totW = layout(fs);
   if (totW > avail){
     lineFs = Math.max(Math.round((small ? 11 : 14) * dpr), Math.floor(fs * avail / totW));
     totW = layout(lineFs);
   }
+  // 置中的位置可以往播放線靠（cx）：眼睛從正在唱的音往下看就是歌詞；再長的句子也不超出兩邊
+  const centerAt = w => Math.round(Math.max(xMin, Math.min(xMax - w, (cx == null ? (xMin + xMax) * 0.5 : cx) - w * 0.5)));
+  const x0 = centerAt(Math.min(totW, avail));
   const fr = items.map(it => lyWordFrac(k, hasWords ? it.wi : 0, ltLy));
   // 最小字級仍放不下的超長句：跟著掃色點平移，掃到的位置永遠看得到
   let pan = 0;
@@ -976,7 +980,10 @@ function drawLaneKtvBand(g, o){
     }
     if (g.font !== mainFont) g.font = mainFont;
     let sungC = col.sung;
-    if (f >= 1 && marks && hasWords){ const mk = wordMk(k, it.wi); if (mk) sungC = MK[mk]; }   // 唱完的字：綠／黃／紅＝你唱得怎樣
+    if (f > 0 && marks && hasWords){   // 唱過的字：綠／橘＝你唱得怎樣，沒評分的留白；正在唱的字評滿 0.3 秒就先上色，不用等唱完
+      const mk = wordMk(k, it.wi), s = ktv.wstats[k] && ktv.wstats[k][it.wi];
+      if (mk && (f >= 1 || s.n >= 18)) sungC = MK[mk];
+    }
     if (f >= 1){ g.fillStyle = sungC; g.fillText(it.mainTxt, xw, yb); }
     else {
       g.fillStyle = col.unsung; g.fillText(it.mainTxt, xw, yb);
@@ -986,7 +993,7 @@ function drawLaneKtvBand(g, o){
         g.restore();
       }
     }
-    if (hits) hits.push({ x0: xw / dpr, x1: (xw + it.tw) / dpr, y0: bandTop / dpr, y1: H / dpr, t: Math.max(0, (hasWords ? it.w[0] : T[k]) + ktv.offset), k, text: it.origTxt });
+    if (hits) hits.push({ x0: xw / dpr, x1: (xw + it.tw) / dpr, y0: bandTop / dpr, y1: (yb + 4*dpr) / dpr, t: Math.max(0, (hasWords ? it.w[0] : T[k]) + ktv.offset), k, text: it.origTxt });
   });
   g.globalAlpha = 1;
   const lineRight = x0 + totW - pan;
@@ -998,24 +1005,19 @@ function drawLaneKtvBand(g, o){
     else g.fillText(lab, x0, Math.round(yb - lineFs - (rmOn ? origFs + 10*dpr : 6*dpr)));
     return;
   }
-  // ---- 同列右側：下一句淡色預告（含倒數點）；放不下就只留倒數點 ----
+  // ---- 正下方：下一句小字預告 ----
   const nk = k + 1;
   if (drill || nk >= T.length || !ktv.lines[nk]) return;
-  const nFs = Math.max(Math.round(11*dpr), Math.round(lineFs * 0.6)), nFont = '600 ' + nFs + 'px ' + font;
-  const nDots = countIn(nk), dotsSpace = gapBefore(nk) >= KTV_COUNTIN_GAP ? dotsW + 8*dpr : 0;
-  const xn = Math.round(lineRight + 26*dpr), room = xMax - xn;
-  if (nDots && room >= dotsW) drawDots(nDots, xn + dotsW, yb - nFs * 0.36);
+  const nFs = Math.round((small ? 13 : 19) * dpr), nFont = '500 ' + nFs + 'px ' + font, nyb = Math.round(H - (small ? 5 : 9)*dpr);
   let nTxt = romajiMain ? (romajiLineText(nk) || String(ktv.lines[nk])) : String(ktv.lines[nk]);
-  const roomTxt = room - dotsSpace;
-  if (roomTxt < 3 * nFs) return;
-  if (_laneMeasure(g, nFont, nTxt) > roomTxt){
+  if (_laneMeasure(g, nFont, nTxt) > avail){
     const chars = [...nTxt];
-    while (chars.length > 1 && _laneMeasure(g, nFont, chars.join('') + '…') > roomTxt) chars.pop();
+    while (chars.length > 1 && _laneMeasure(g, nFont, chars.join('') + '…') > avail) chars.pop();
     nTxt = chars.join('') + '…';
   }
-  const xt = xn + dotsSpace;
-  g.font = nFont; g.fillStyle = col.next; g.fillText(nTxt, xt, yb);
-  if (hits) hits.push({ x0: xt / dpr, x1: (xt + _laneMeasure(g, nFont, nTxt)) / dpr, y0: bandTop / dpr, y1: H / dpr, t: Math.max(0, T[nk] + ktv.offset), k: nk, text: String(ktv.lines[nk]) });
+  const nw = _laneMeasure(g, nFont, nTxt), xt = centerAt(nw);
+  g.font = nFont; g.fillStyle = col.next; g.fillText(nTxt, xt, nyb);
+  if (hits) hits.push({ x0: xt / dpr, x1: (xt + nw) / dpr, y0: (nyb - nFs * 1.4) / dpr, y1: H / dpr, t: Math.max(0, T[nk] + ktv.offset), k: nk, text: String(ktv.lines[nk]) });
 }
 function drawLaneKline(now){
   const cv = $('lane'); if (!cv || !cv.offsetParent) return;
@@ -1350,11 +1352,11 @@ function _getLaneCssSize(cv){
   return _laneSize;
 }
 const _pianoCache = { cv: null, ctx: null, key: '' };
-const _hitSrcBuf = [];
+const _hitSrcBuf = [], HIT_INK = [['ok', '64,206,142', .5], ['off', '240,136,72', .6]];   // 彩帶上唱準／唱偏的顏色
 const _nowGlowCache = { key: '', grd: null };
 // 音高條顯示範圍：跟著「畫面前後要唱的音＋你正在唱的音」平滑擴展／收縮。
 // 動態鎖定 14～22 半音，讓每半音保底 16～26px 呼吸高度；離主音域一個八度以上或孤立離群虛線音不拉範圍（改用柔和 ▲▼ 提示）。
-const LANE_VIEW = { past: 6, ahead: 9, maxSpan: 21, minRows: 13, pad: 2, tau: 0.35, shrinkHold: 2500, shrinkMin: 4, grow: 1 };
+const LANE_VIEW = { past: 6, ahead: 9, maxSpan: 21, minRows: 11, pad: 1, tau: 0.35, shrinkHold: 2500, shrinkMin: 4, grow: 0 };   // 12-23 整首模擬：留 1 格不多擴，晃動次數差不多、音大一成；把前後看的秒數縮短會多晃 5 倍，不要改
 function laneCore(){
   const mel = ktv.melody && !ktv.solo ? ktv.melody : null, sh = ktv.melShift || 0;
   const key = (mel ? 'm' + mel.notes.length : 'n') + '|' + sh + '|' + ktv.laneLo + '|' + ktv.laneHi;
@@ -1501,6 +1503,22 @@ function laneView(lt, now){
 }
 
 let _lanePal = null;   // 每格都要用：只在換主題時重讀 CSS 變數
+// 音條的亮度漸層只跟畫布寬、播放線位置、主題有關：算一次存起來，不必每一格重建
+const _barGradCache = { key: '', grd: null };
+function _laneBarGrad(g, th, x0, xNow, x1, flat){
+  const key = [th.theme, x0, Math.round(xNow), x1, flat ? 1 : 0].join('|');
+  if (_barGradCache.key !== key){
+    const c = a => 'rgba(' + th.barRgb + ',' + a + ')', at = x => Math.max(0, Math.min(1, (x - x0) / Math.max(1, x1 - x0)));
+    const grd = g.createLinearGradient(x0, 0, x1, 0), n = at(xNow), w = 0.012;
+    if (flat){ grd.addColorStop(0, c(.8)); grd.addColorStop(1, c(.8)); }   // 單句練習：整句同時看，不分前後
+    else {
+      grd.addColorStop(0, c(0)); grd.addColorStop(Math.min(.05, n * .3), c(.3)); grd.addColorStop(Math.max(0, n - w), c(.36));
+      grd.addColorStop(Math.min(1, n + w), c(1)); grd.addColorStop(Math.min(1, n + (1 - n) * .55), c(.72)); grd.addColorStop(.93, c(.34)); grd.addColorStop(1, c(0));
+    }
+    _barGradCache.key = key; _barGradCache.grd = grd;
+  }
+  return _barGradCache.grd;
+}
 function _laneThemePalette(){
   const theme = document.documentElement.dataset.theme || 'oled';
   if (!_lanePal || _lanePal.theme !== theme) _lanePal = _readLanePalette(theme);
@@ -1510,12 +1528,12 @@ function _readLanePalette(theme){
   const bg = cssVar('--bg') || (theme === 'midnight' ? '#0a0f1a' : theme === 'warm' ? '#0d0c0a' : '#08090b');
   const panel = cssVar('--panel') || (theme === 'midnight' ? '#111827' : theme === 'warm' ? '#151310' : '#101116');
   if (theme === 'midnight'){
-    return { theme, bg, panel, w0: '#162033', w1: '#23314c', b0: '#090e1a', b1: '#141e32', b2: '#070b14', blackRow: 'rgba(6,10,20,.34)' };
+    return { theme, bg, panel, barRgb: '168,188,255', w0: '#162033', w1: '#23314c', b0: '#090e1a', b1: '#141e32', b2: '#070b14', blackRow: 'rgba(6,10,20,.34)' };
   }
   if (theme === 'warm'){
-    return { theme, bg, panel, w0: '#1c1915', w1: '#2a251f', b0: '#0c0a08', b1: '#181410', b2: '#090806', blackRow: 'rgba(0,0,0,.28)' };
+    return { theme, bg, panel, barRgb: '236,200,150', w0: '#1c1915', w1: '#2a251f', b0: '#0c0a08', b1: '#181410', b2: '#090806', blackRow: 'rgba(0,0,0,.28)' };
   }
-  return { theme, bg, panel, w0: '#16161b', w1: '#212127', b0: '#060608', b1: '#121218', b2: '#050507', blackRow: 'rgba(0,0,0,.34)' };
+  return { theme, bg, panel, barRgb: '176,190,255', w0: '#16161b', w1: '#212127', b0: '#060608', b1: '#121218', b2: '#050507', blackRow: 'rgba(0,0,0,.34)' };
 }
 
 const _FLAT_KEY_MAP = { Db: 1, Eb: 3, Gb: 6, Ab: 8, Bb: 10, Cb: 11, Fb: 4 };
@@ -1548,6 +1566,20 @@ function _laneKeyChanges(ks){
   return out;
 }
 
+// 彩帶、你的線、字捲到兩邊時一起淡出，不被邊界切一刀。底是透明的，直接把兩條窄邊擦淡（每格兩個小矩形）
+const _edgeFadeCache = { key: '', l: null, r: null };
+function _laneEdgeFade(g, x0, x1, h, dpr){
+  const c = _edgeFadeCache, wl = 44*dpr, wr = 72*dpr, key = x0 + '|' + x1 + '|' + dpr;
+  if (c.key !== key){
+    c.key = key;
+    c.l = g.createLinearGradient(x0, 0, x0 + wl, 0); c.l.addColorStop(0, '#000'); c.l.addColorStop(1, 'rgba(0,0,0,0)');
+    c.r = g.createLinearGradient(x1 - wr, 0, x1, 0); c.r.addColorStop(0, 'rgba(0,0,0,0)'); c.r.addColorStop(1, '#000');
+  }
+  g.save(); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = c.l; g.fillRect(x0, 0, wl, h);
+  g.fillStyle = c.r; g.fillRect(x1 - wr, 0, wr, h);
+  g.restore();
+}
 function drawLane(now){
   if (ui.klineMode){ drawLaneKline(now); return; }
   const cv = $('lane'); if (!cv) return;
@@ -1561,9 +1593,7 @@ function drawLane(now){
   if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; _pianoCache.key = ''; }
   const th = _laneThemePalette();
   const g = cv.getContext('2d');
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = th.bg;
-  g.fillRect(0, 0, W, H);
+  g.clearRect(0, 0, W, H);   // 底是透明的：後面舞台的封面微光直接透過來
   const d0 = ui.state === 'drill' ? ktv.drill : null;
   // 統一時間基準：音高條、標準音、播放頭與底部歌詞一律 0ms 跟著耳朵聽到的音樂（與歌詞頁同一個時鐘）；
   // 麥克風收音會晚 ui.lat，只把「你唱的線條／圓點」往左移 ui.lat 對齊音樂時間（評分仍用 lt − ui.lat，完全不變）
@@ -1584,14 +1614,14 @@ function drawLane(now){
   // E2：底部歌詞放大成主要歌詞（桌機 30 px、手機 20 px），留一條自己的位置，不蓋到最下面的格子
   const cssW = W / dpr, small = cssW < 560, lyOn = !!(ktv.times && !ktv.solo) && !(typeof lyFull === 'function' && lyFull());   // 全部歌詞模式底部不畫目前這句：不留空白帶
   const rmOnLane = typeof romajiActive === 'function' && romajiActive();
-  const lyFs = (small ? 20 : 30) * dpr, lyBand = lyOn ? lyFs + (rmOnLane ? 34 : 20)*dpr : 0;
+  const lyFs = (small ? 20 : 36) * dpr, lyBand = lyOn ? lyFs + ((rmOnLane ? 14 : 0) + (small ? 32 : 58))*dpr : 0;
   const topPad = (small && (H - lyBand) >= 140*dpr) ? 24*dpr : 0;
   const availH = Math.max(80 * dpr, H - lyBand - topPad);
   const availCssH = availH / dpr;
-  // 依畫布高度動態限制可視半音數在 14～22 半音（絕不再撐爆到 38 半音！確保每半音保底 16～26px 呼吸高度，藍條厚實好鎖定）
+  // 依畫布高度動態限制可視半音數（最多 22 半音）：每半音 16～42px，要唱的音少時就放大，不留一大片空白
   if (!d0){
     const maxCapRows = Math.max(14, Math.min(22, Math.floor(availCssH / 16)));
-    const minFloorRows = Math.max(14, Math.min(maxCapRows, Math.ceil(availCssH / 26)));
+    const minFloorRows = Math.min(maxCapRows, Math.ceil(availCssH / 42));
     if (rows < minFloorRows){
       const extra = (minFloorRows - rows) * 0.5;
       vLo -= extra; vHi += extra; rows = vHi - vLo + 1;
@@ -1602,13 +1632,19 @@ function drawLane(now){
       rows = maxCapRows;
     }
   }
-  const maxRowH = 34 * dpr;
+  const maxRowH = 42 * dpr;
   const lo = Math.ceil(vLo - 1e-6), hi = Math.floor(vHi + 1e-6);
   const rowH = Math.min(availH / rows, maxRowH), top = topPad + (availH - rowH*rows)/2;
   const y = m => top + (vHi - m + 0.5) * rowH;
   const padL = (small ? 48 : 58) * dpr, font = _getLaneFont();
   const d = ui.state === 'drill' ? ktv.drill : null;
   let x, xLy, t0, t1, xNow;
+  // 音條上的字：先記下來，等你的線畫完才蓋上去，線穿過去時字照樣讀得到
+  const topLbl = [], flushLbl = () => {
+    g.textBaseline = 'bottom'; g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 3*dpr; g.strokeStyle = 'rgba(14,14,18,.5)';
+    for (const l of topLbl){ g.globalAlpha = l.a; g.font = l.f; g.strokeText(l.s, l.x, l.y); g.fillStyle = l.c; g.fillText(l.s, l.x, l.y); }
+    g.globalAlpha = 1;
+  };
   const span = small ? 4.5 : 6, pps = (W - padL) / span;   // 手機窄：畫面上少放一點秒數，字才不會擠成一團
   ui.lanePpsCss = pps / dpr;
   if (d){ t0 = d.a - ktv.offset; t1 = d.b - ktv.offset + 0.1; x = T => padL + (T - t0) / (t1 - t0) * (W - padL - 8*dpr); xLy = x; xNow = lt != null ? x(lt) : padL; }
@@ -1653,7 +1689,7 @@ function drawLane(now){
   } else {
     keySegs.push({ x0: padL, x1: W, key: K, splitX: null });
   }
-  // 三層清晰音階線階層：Do 主音（柔和亮線 0.28 + 淡淡主音帶底色 0.035）、Mi/Sol 骨幹穩定音（0.12）、Re/Fa/La/Si 輕量微線（0.05）
+  // 格線退到最後面：Do 稍亮，其他一樣淡
   for (let si = 0; si < keySegs.length; si++){
     const seg = keySegs[si];
     if (seg.splitX != null) continue;
@@ -1666,34 +1702,16 @@ function drawLane(now){
         if (MAJOR.includes(segRel(m))) g.fillRect(sx0, y(m) - band, sw, band * 2);
       }
     }
-    // 主音 Do 淡淡底色帶
-    g.fillStyle = 'rgba(124,155,255,0.035)';
-    for (let m = lo; m <= hi; m++){
-      if (segRel(m) === 0) g.fillRect(sx0, y(m) - rowH * 0.5, sw, rowH);
+    g.lineWidth = 1 * dpr;
+    for (const tonic of [false, true]){
+      g.strokeStyle = tonic ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.045)';
+      g.beginPath();
+      for (let m = lo; m <= hi; m++){
+        const r = segRel(m);
+        if (tonic ? r === 0 : (r !== 0 && MAJOR.includes(r))){ const ym = Math.round(y(m)); g.moveTo(sx0, ym); g.lineTo(sx1, ym); }
+      }
+      g.stroke();
     }
-    // Tier 3：其餘調內音 Re / Fa / La / Si
-    g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 1 * dpr;
-    g.beginPath();
-    for (let m = lo; m <= hi; m++){
-      const r = segRel(m);
-      if (r === 2 || r === 5 || r === 9 || r === 11){ const ym = y(m); g.moveTo(sx0, ym); g.lineTo(sx1, ym); }
-    }
-    g.stroke();
-    // Tier 2：骨幹穩定音 Mi / Sol
-    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1 * dpr;
-    g.beginPath();
-    for (let m = lo; m <= hi; m++){
-      const r = segRel(m);
-      if (r === 4 || r === 7){ const ym = y(m); g.moveTo(sx0, ym); g.lineTo(sx1, ym); }
-    }
-    g.stroke();
-    // Tier 1：主音 Do 明確柔和亮線
-    g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 1.5 * dpr;
-    g.beginPath();
-    for (let m = lo; m <= hi; m++){
-      if (segRel(m) === 0){ const ym = y(m); g.moveTo(sx0, ym); g.lineTo(sx1, ym); }
-    }
-    g.stroke();
   }
   // 轉調時間點優雅細垂直虛線與小字提示（如「轉 C 調」）
   for (let si = 0; si < keySegs.length; si++){
@@ -1735,7 +1753,8 @@ function drawLane(now){
       const pts = ktv.pts;
       for (let pi = 0; pi < pts.length; pi++){
         const p = pts[pi];
-        if (p.cls === 'good' && p.lt != null && p.lt >= t0 - 0.6 && p.lt <= t1 + 0.6) _hitSrcBuf.push({lt: p.lt, ok: true});
+        const ok = p.cls === 'good', off = !p.mv && (p.cls === 'warn' || p.cls === 'bad');
+        if ((ok || off) && p.lt != null && p.lt >= t0 - 0.6 && p.lt <= t1 + 0.6) _hitSrcBuf.push({lt: p.lt, ok, off});
       }
       hitSrc = _hitSrcBuf;
     }
@@ -1822,7 +1841,8 @@ function drawLane(now){
         labeledWords.add(wkey);
         const rawW = String(ktv.words[n.line][n.word][2]).trim();
         const lblW = rmOnLane ? (romajiWordText(n.line, n.word, rawW, false) || rawW) : rawW;
-        wordLabels.push({ txt: lblW, orig: (rmOnLane && rawW && lblW !== rawW) ? rawW : '', x0: x(n.t), yy: y(m) });
+        const pv = ns[i - 1], slope = pv && pv.line === n.line && n.t - (pv.t + pv.d) < 0.14 && pv.midi - n.midi >= 1 && pv.midi - n.midi <= 2;   // 從高音滑下來：字往右讓開斜坡
+        wordLabels.push({ n, txt: lblW, orig: (rmOnLane && rawW && lblW !== rawW) ? rawW : '', x0: x(n.t) + (slope ? Math.min(16*dpr, n.d * pps * 0.4) : 0), yy: y(m), past: n.t + n.d < (lt ?? 0) });
       }
     }
 
@@ -1926,53 +1946,83 @@ function drawLane(now){
       }
     };
 
+    const coreH = Math.max(6*dpr, Math.min(h * 0.7, 28*dpr)), barGrad = _laneBarGrad(g, th, padL, xNow, W, !!d);
+    // 兩段彩帶中間的空檔：一條很淡的點線牽到下一個音，看得到下一口從多高開始。頭尾的鄰居可能在畫面外，各多找一個
+    if (phrases.length || dw1 < ns.length){
+      const nearHi = (i, step) => { while (i >= 0 && i < ns.length && ns[i].conf !== 'high') i += step; const n = ns[i]; return n ? { x0: x(n.t), x1: x(n.t + n.d), m: n.midi + ktv.melShift } : null; };
+      const ends = phrases.map(ph => ({ x0: x(ph[0].n.t), x1: x(ph[ph.length-1].n.t + ph[ph.length-1].n.d), m: ph[0].m, m1: ph[ph.length-1].m }));
+      const before = nearHi(dw0 - 1, -1), after = nearHi(dw1, 1);
+      if (before) ends.unshift(before); if (after) ends.push(after);
+      const yIn = m => y(Math.max(lo, Math.min(hi, m)));
+      g.save(); g.strokeStyle = barGrad; g.globalAlpha = .5; g.lineWidth = 2*dpr; g.lineCap = 'round'; g.setLineDash([.1, 9*dpr]);
+      for (let i = 1; i < ends.length; i++){
+        const a = ends[i-1], b = ends[i], xa = a.x1 + 12*dpr, xb = b.x0 - 12*dpr;
+        if (xb - xa < 40*dpr || xb < padL || xa > W) continue;
+        const ya = yIn(a.m1 ?? a.m), yb = yIn(b.m), bend = Math.min(90*dpr, (xb - xa) * .8);   // 從下一個音往回畫：平平牽過來，只在靠近上一個音時才轉
+        g.beginPath(); g.moveTo(xb, yb); g.lineTo(xa + bend, yb); g.bezierCurveTo(xa + bend * .5, yb, xa + bend * .5, ya, xa, ya); g.stroke();
+      }
+      g.restore();
+    }
     for (const ph of phrases){
       const phStart = ph[0].n.t, phEnd = ph[ph.length - 1].n.t + ph[ph.length - 1].n.d;
       if (phEnd < t0 || phStart > t1) continue;
       g.save();
       g.lineCap = 'round'; g.lineJoin = 'round';
       tracePhraseCenter(ph);
-      // 外層溫潤象牙香檳細框（寬度精準等於 ±st.tol 流行樂容錯區間）
-      // 新手 12-04：練唱頁的標準音跟唱完卡片用同一個藍色（以前這裡是香檳灰、卡片是藍框，被當成兩種東西）
-      g.strokeStyle = 'rgba(125,156,255,.62)'; g.lineWidth = h; g.stroke();
-      // 內層主題深色遮罩＋淡藍光帶（跟綠／黃演唱線條仍有對比）
-      g.strokeStyle = th.panel; g.lineWidth = Math.max(2*dpr, h - 2.2*dpr); g.stroke();
-      g.strokeStyle = 'rgba(125,156,255,.22)'; g.lineWidth = Math.max(2*dpr, h - 2.2*dpr); g.stroke();
-      // 唱準變綠：合併命中點為單一 clip 區間，整條樂句只重畫 1 次（取代原本逐點重畫 100+ 次造成嚴重掉幀）
-      if (lt >= phStart && hitSrc.length){
+      // 外圈很淡＝唱在裡面都算準（±st.tol）；中間的實心線＝原唱的音。亮度由 _laneBarGrad 決定：唱過的暗、現在最亮、越遠越淡
+      g.strokeStyle = barGrad;
+      g.globalAlpha = .15; g.lineWidth = h; g.stroke();
+      g.globalAlpha = 1; g.lineWidth = coreH; g.stroke();
+      // 唱準變綠、唱偏變橘：合併成幾個區間，整條樂句每種顏色只重畫 1 次（取代原本逐點重畫 100+ 次造成嚴重掉幀）
+      if (lt >= phStart && hitSrc.length) for (const [key, rgb, al] of HIT_INK){
         const segs = [];
-        const halfW = 2.5 * dpr;
+        const halfW = 2.5 * dpr, joinW = Math.max(2*dpr, x(0.1) - x(0));   // 斷不到 0.1 秒的補起來（線的顏色照樣看得出來）
         for (let hiIdx = 0; hiIdx < hitSrc.length; hiIdx++){
           const p = hitSrc[hiIdx];
-          if (p.ok && p.lt >= phStart && p.lt <= phEnd){
+          if (p[key] && p.lt >= phStart && p.lt <= phEnd){
             const xL = x(p.lt) - halfW, xR = xL + halfW * 2;
             const prev = segs.length ? segs[segs.length - 1] : null;
-            if (prev && xL <= prev[1] + 2*dpr) prev[1] = Math.max(prev[1], xR);
+            if (prev && xL <= prev[1] + joinW) prev[1] = Math.max(prev[1], xR);
             else segs.push([xL, xR]);
           }
         }
         if (segs.length){
-          g.save();
-          g.beginPath();
-          for (let si = 0; si < segs.length; si++) g.rect(segs[si][0], top, segs[si][1] - segs[si][0], rowH * rows);
-          g.clip();
-          tracePhraseCenter(ph);
-          g.strokeStyle = 'rgba(60,207,138,.52)'; g.lineWidth = Math.max(2*dpr, h - 2.2*dpr); g.stroke();
-          g.restore();
+          // 用一條水平漸層決定哪裡要上色：兩端柔和淡入淡出，同一條路徑直接再描一次，不用裁切
+          const gx0 = segs[0][0], gw = Math.max(1, segs[segs.length - 1][1] - gx0), grd = g.createLinearGradient(gx0, 0, gx0 + gw, 0);
+          for (const [a, b] of segs){
+            const r = Math.min(9*dpr, (b - a) / 2), at = v => Math.max(0, Math.min(1, (v - gx0) / gw));
+            grd.addColorStop(at(a), 'rgba(' + rgb + ',0)'); grd.addColorStop(at(a + r), 'rgba(' + rgb + ',' + al + ')');
+            grd.addColorStop(at(b - r), 'rgba(' + rgb + ',' + al + ')'); grd.addColorStop(at(b), 'rgba(' + rgb + ',0)');
+          }
+          g.strokeStyle = grd; g.lineWidth = coreH; g.stroke();
         }
+      }
+      // 同一個音連唱好幾個字：每個字的起點切一條細縫，看得出哪裡換字
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.62)';
+      for (let k = 1; k < ph.length; k++){
+        const a = ph[k-1], b = ph[k];
+        if (a.m === b.m && a.n.word !== b.n.word) g.fillRect(Math.round(x(b.n.t) - dpr), y(b.m) - coreH*.5, 2*dpr, coreH);
       }
       g.restore();
     }
 
     // 每個字的歌詞標在對應音高上方（開拼音時成對加上原本台語／日語小字；高音貼頂自動移至音條下方，並做矩形防撞避免疊字）
-    const wfs = Math.round(Math.max(12, Math.min(18, rowH/dpr*0.52))*dpr);
+    const wfs = Math.round(Math.max(small ? 12 : 15, Math.min(24, rowH/dpr*0.76))*dpr);
     const origWfs = Math.round(Math.max(10, Math.min(13, wfs/dpr*0.74))*dpr);
     const origGap = 2*dpr;
-    const mainFont = '600 ' + wfs + 'px ' + font;
+    const mainFont = '700 ' + wfs + 'px ' + font;
     const origFont = '500 ' + origWfs + 'px ' + font;
     g.textBaseline = 'bottom';
     const minTopY = topPad + wfs + 2*dpr, maxBotY = H - lyBand - 3*dpr;
     const placedLbl = [];
+    // 字放音條上方還是下方：第一次出現時決定，之後就不換邊。以前每格重選，左邊的字捲出去、位置空出來，還看得到的字就突然跳上跳下
+    const sideKey = Math.round(pps) + '|' + (rmOnLane ? 1 : 0) + '|' + (ktv.melShift || 0);
+    const pickLbl = (n, cands, xa, xb) => {
+      const st0 = n._lblSide && n._lblSide.key === sideKey ? n._lblSide.side : null;
+      const c = (st0 && cands.find(q => q.side === st0 && !hitLbl(xa, xb, q.top, q.bot))) || cands.find(q => !hitLbl(xa, xb, q.top, q.bot));
+      if (c && c.side !== st0) n._lblSide = { key: sideKey, side: c.side };
+      return c || null;
+    };
     const hitLbl = (x0, x1, y0, y1) => placedLbl.some(b => x0 < b[1] && x1 > b[0] && y0 < b[3] && y1 > b[2]);
     wordLabels.sort((a, b) => a.x0 - b.x0);
     for (const wl of wordLabels){
@@ -1980,10 +2030,11 @@ function drawLane(now){
       const tw = _laneMeasure(g, mainFont, wl.txt);
       const ow = wl.orig ? _laneMeasure(g, origFont, wl.orig) : 0;
       const lblW = Math.max(tw, ow);
-      if (wl.x0 > W - 6*dpr) continue;
-      const x0 = Math.max(padL + 2*dpr, Math.min(W - lblW - 6*dpr, wl.x0));
+      if (wl.x0 > W || wl.x0 + lblW < padL) continue;
+      const x0 = d ? Math.max(padL + 2*dpr, Math.min(W - lblW - 6*dpr, wl.x0)) : wl.x0;   // 捲動中：字黏著自己的音走，到兩邊淡出，不卡在邊上
+      const edgeA = d ? 1 : Math.max(0, Math.min(1, (x0 + lblW*0.5 - padL) / (30*dpr))) * Math.max(0, Math.min(1, (W - x0 - 30*dpr) / (70*dpr)));
       const x1 = x0 + lblW + 3*dpr;
-      const aboveY = wl.yy - halfH - 3*dpr;
+      const aboveY = wl.yy - halfH - 7*dpr;
       const belowY = wl.yy + halfH + wfs + 2*dpr;
       let chosen = null;
       if (wl.orig){
@@ -1993,40 +2044,31 @@ function drawLane(now){
         const dnOrigY = belowY + origWfs + origGap;
         const upFit = (upOrigY - origWfs) >= topPad + 1*dpr && aboveY <= maxBotY;
         const dnFit = (belowY - wfs) >= topPad + 1*dpr && dnOrigY <= maxBotY;
-        if (upFit) pairCands.push({ mainY: aboveY, origY: upOrigY, top: upOrigY - origWfs, bot: aboveY });
-        if (dnFit) pairCands.push({ mainY: belowY, origY: dnOrigY, top: belowY - wfs, bot: dnOrigY });
+        if (upFit) pairCands.push({ side: 'u', mainY: aboveY, origY: upOrigY, top: upOrigY - origWfs, bot: aboveY });
+        if (dnFit) pairCands.push({ side: 'd', mainY: belowY, origY: dnOrigY, top: belowY - wfs, bot: dnOrigY });
         if (!upFit && !dnFit){
           const clampMain = topPad + origWfs + origGap + wfs + 1*dpr;
-          if (clampMain <= maxBotY) pairCands.push({ mainY: clampMain, origY: clampMain - wfs - origGap, top: topPad + 1*dpr, bot: clampMain });
+          if (clampMain <= maxBotY) pairCands.push({ side: 't', mainY: clampMain, origY: clampMain - wfs - origGap, top: topPad + 1*dpr, bot: clampMain });
         }
-        for (const c of pairCands){
-          if (!hitLbl(x0, x1, c.top, c.bot)){ chosen = c; break; }
-        }
+        chosen = pickLbl(wl.n, pairCands, x0, x1);
       }
       if (!chosen){
         const sx1 = x0 + tw + 3*dpr;
-        const cands = aboveY >= minTopY ? [aboveY, belowY] : [belowY, minTopY];
-        for (const cy of cands){
-          if (cy < minTopY - 1 || cy > maxBotY) continue;
-          if (!hitLbl(x0, sx1, cy - wfs, cy)){ chosen = { mainY: cy, origY: null, top: cy - wfs, bot: cy, x1: sx1 }; break; }
+        const cands = [];
+        for (const [side, cy] of [['u', aboveY], ['d', belowY], ['t', minTopY]]){
+          if (cy >= minTopY - 1 && cy <= maxBotY) cands.push({ side, mainY: cy, origY: null, top: cy - wfs, bot: cy, x1: sx1 });
         }
-        if (!chosen && !hitLbl(x0, sx1, minTopY - wfs, minTopY)){
-          chosen = { mainY: minTopY, origY: null, top: minTopY - wfs, bot: minTopY, x1: sx1 };
-        }
+        chosen = pickLbl(wl.n, cands, x0, sx1);
       }
       if (!chosen) continue;
       const rx = Math.round(x0), ry = Math.round(chosen.mainY);
       if (wl.orig && chosen.origY != null){
-        g.font = origFont; g.fillStyle = 'rgba(196,210,234,.88)';
-        g.fillText(wl.orig, rx, Math.round(chosen.origY));
+        topLbl.push({ s: wl.orig, x: rx, y: Math.round(chosen.origY), f: origFont, w: ow, h: origWfs, c: 'rgba(196,210,234,.88)', a: edgeA });
       }
-      g.font = mainFont;
-      g.lineJoin = 'round'; g.lineWidth = 2.4 * dpr; g.strokeStyle = 'rgba(9,9,11,.88)';
-      g.strokeText(wl.txt, rx, ry);
-      g.fillStyle = '#f1f5fc';
-      g.fillText(wl.txt, rx, ry);
+      topLbl.push({ s: wl.txt, x: rx, y: ry, f: mainFont, w: tw, h: wfs, c: wl.past ? 'rgba(241,245,252,.6)' : 'rgba(241,245,252,.94)', a: edgeA });
       placedLbl.push([x0, chosen.x1 || x1, chosen.top, chosen.bot]);
     }
+    g.globalAlpha = 1;
     if (tech){
       // 技巧符號預設畫在音條下方；若高音歌詞字標被推到音條下方，動態錯開 Y 座標（絕不與字標重疊）
       const techFs = 14 * dpr, techH = 15 * dpr;
@@ -2071,9 +2113,9 @@ function drawLane(now){
   if (ktv.times && lt != null && !ktv.solo){
     const rmSubLane = rmOnLane && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
     drawLaneKtvBand(g, { W, H, padL, lyBand, dpr, font, small, fs: rmOnLane ? Math.round((small ? 19 : 26) * dpr) : lyFs, origFs: Math.round((small ? 10.5 : 11.5) * dpr),
-      yb: Math.round(H - 12*dpr), ltLy: ltLy ?? lt, rmOn: rmOnLane, rmSub: rmSubLane, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
-      MK: {good: '#3ccf8a', warn: '#f0b43c', bad: '#ff7466'},
-      col: { bg: th.panel, bgAlpha: 0.94, sung: '#ffffff', unsung: 'rgba(214,224,244,.5)', next: 'rgba(176,192,218,.5)', sub: 'rgba(176,192,218,.78)', subNow: 'rgba(232,240,255,.94)', dots: '#f5c542' } });
+      yb: Math.round(H - (small ? 24 : 42)*dpr), cx: d || small ? null : xNow, ltLy: ltLy ?? lt, rmOn: rmOnLane, rmSub: rmSubLane, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
+      MK: {good: '#8cebbd', warn: '#ffb070', bad: '#ffb070'},
+      col: { sung: '#ffffff', unsung: 'rgba(226,232,246,.46)', next: 'rgba(226,232,246,.55)', sub: 'rgba(176,192,218,.78)', subNow: 'rgba(232,240,255,.94)', dots: '#f5c542' } });
   }
   g.restore();
   // 左側音階尺規（首調唱名用 Studio 極簡直式音階尺規、絕對音名才畫精準 C 大調黑白鋼琴鍵；離屏快取單次 drawImage <0.05ms）
@@ -2087,7 +2129,7 @@ function drawLane(now){
     const tgtNow = targetAt(lt);
     if (tgtNow && tgtNow.midi != null) activeRefM = Math.round(tgtNow.midi + (ktv.melShift || 0));
   }
-  const activeYouM = (st.disp != null && st.started) ? Math.round(st.disp) : null;
+  const activeYouM = (useNoteName && st.disp != null && st.started) ? Math.round(st.disp) : null;
   const pKey = [th.theme, pW, keyAreaH, lo, hi, Math.round(vHi * 100), K, st.keyKnown ? 1 : 0, useNoteName ? 0 : 1, Math.round(top), Math.round(rowH * 10), pingM, activeRefM, activeYouM, small ? 1 : 0].join('|');
   if (_pianoCache.key !== pKey || !_pianoCache.cv){
     const labelFs = (small ? 9.5 : 10.5) * dpr;
@@ -2105,13 +2147,10 @@ function drawLane(now){
     if (_pianoCache.cv.width !== pW || _pianoCache.cv.height !== keyAreaH){ _pianoCache.cv.width = pW; _pianoCache.cv.height = keyAreaH; }
     const pg = _pianoCache.ctx;
     pg.clearRect(0, 0, pW, keyAreaH);
-    pg.fillStyle = th.bg;
-    pg.fillRect(0, 0, pW, keyAreaH);
+    if (useNoteName){ pg.fillStyle = th.bg; pg.fillRect(0, 0, pW, keyAreaH); }
     pg.textBaseline = 'middle';
     if (!useNoteName){
       // Studio 極簡直式音階尺規（徹底解決 C 大調黑鍵壓扁非 C 調 Do/Fa 的視覺矛盾）
-      pg.fillStyle = 'rgba(255,255,255,0.018)';
-      pg.fillRect(0, 0, padL - 1*dpr, keyAreaH);
       const octInfo = laneSolfOctInfo(lo, hi, K);
       const rulerFs = Math.round(Math.max(small ? 9.5 : 10.5, Math.min(12, rowH / dpr * 0.56)) * dpr);
       const maxTxtW = Math.max(16*dpr, padL - 14*dpr);
@@ -2122,44 +2161,23 @@ function drawLane(now){
         const inScale = MAJOR.includes(rel);
         const isTonic = rel === 0;
         const isAnchor = rel === 4 || rel === 7;
-        const isPing = pingM === m, isRef = activeRefM === m, isYou = activeYouM === m;
+        const isPing = pingM === m, isRef = activeRefM === m;
         if (inScale){
-          // 右側對應水平線刻度
-          const tickW = isTonic ? 6*dpr : (isAnchor ? 4.5*dpr : 3*dpr);
-          pg.fillStyle = isTonic ? 'rgba(255,255,255,0.5)' : (isAnchor ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)');
-          pg.fillRect(padL - 1*dpr - tickW, ym - (isTonic ? 0.75*dpr : 0.5*dpr), tickW, isTonic ? 1.5*dpr : 1*dpr);
           const sTxt = octInfo.format(m, solfIn(m, K));
           if (sTxt && (rowH >= 11*dpr || isTonic || isAnchor || isPing || isRef || labelMidiSet.has(m))){
-            if (isPing || isRef){
+            // 目前要唱的音＝純白粗體，Do 次之，其他退到後面；只有自己點來試聽的音才有底色
+            if (isPing){
               const pillH = Math.min(Math.max(13*dpr, rowH - 2*dpr), 18*dpr);
-              const pillW = padL - 10*dpr;
-              pg.fillStyle = isPing ? 'rgba(244,236,216,0.92)' : 'rgba(255,255,255,0.24)';
+              pg.fillStyle = 'rgba(244,236,216,0.92)';
               pg.beginPath();
-              if (pg.roundRect) pg.roundRect(3*dpr, ym - pillH * 0.5, pillW, pillH, 4*dpr);
-              else pg.rect(3*dpr, ym - pillH * 0.5, pillW, pillH);
+              if (pg.roundRect) pg.roundRect(3*dpr, ym - pillH * 0.5, padL - 8*dpr, pillH, 4*dpr);
+              else pg.rect(3*dpr, ym - pillH * 0.5, padL - 8*dpr, pillH);
               pg.fill();
-              pg.fillStyle = isPing ? '#090b10' : '#fff';
-              pg.font = '700 ' + rulerFs + 'px ' + font;
-              pg.textAlign = 'center';
-              pg.fillText(sTxt, 3*dpr + pillW * 0.5, ym, pillW - 4*dpr);
-            } else if (isTonic){
-              const pillH = Math.min(Math.max(13*dpr, rowH - 3*dpr), 17.5*dpr);
-              const pillW = padL - 11*dpr;
-              pg.fillStyle = 'rgba(255,255,255,0.09)';
-              pg.beginPath();
-              if (pg.roundRect) pg.roundRect(3*dpr, ym - pillH * 0.5, pillW, pillH, 4.5*dpr);
-              else pg.rect(3*dpr, ym - pillH * 0.5, pillW, pillH);
-              pg.fill();
-              pg.fillStyle = '#f6f9ff';
-              pg.font = '700 ' + rulerFs + 'px ' + font;
-              pg.textAlign = 'center';
-              pg.fillText(sTxt, 3*dpr + pillW * 0.5, ym, pillW - 4*dpr);
-            } else {
-              pg.fillStyle = isAnchor ? '#dce5f7' : '#828fa8';
-              pg.font = (isAnchor ? '600 ' : '500 ') + rulerFs + 'px ' + font;
-              pg.textAlign = 'right';
-              pg.fillText(sTxt, padL - 8.5*dpr, ym, maxTxtW);
             }
+            pg.fillStyle = isPing ? '#090b10' : isRef ? '#fff' : isTonic ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.5)';
+            pg.font = (isPing || isRef ? '700 ' : isTonic ? '600 ' : '500 ') + rulerFs + 'px ' + font;
+            pg.textAlign = 'right';
+            pg.fillText(sTxt, padL - 12*dpr, ym, maxTxtW);
           }
         } else if (isPing || isRef){
           const pillH = Math.min(Math.max(12*dpr, rowH - 3*dpr), 16*dpr);
@@ -2174,14 +2192,7 @@ function drawLane(now){
           pg.textAlign = 'center';
           pg.fillText(name(m), 3*dpr + pillW * 0.5, ym, pillW - 4*dpr);
         }
-        if (isYou){
-          pg.fillStyle = '#3ccf8a';
-          const barH = Math.max(4*dpr, rowH * 0.72);
-          pg.fillRect(padL - 3.5*dpr, ym - barH * 0.5, 2.5*dpr, barH);
-        }
       }
-      pg.fillStyle = 'rgba(255,255,255,.10)';
-      pg.fillRect(padL - 1*dpr, 0, 1*dpr, keyAreaH);
     } else {
       // 絕對音名模式（C4 / D#4）：繪製精準 C 大調黑白鋼琴鍵（黑白鍵與絕對音名 100% 吻合，預留充足寬度絕不壓扁字）
       const whiteGrad = pg.createLinearGradient(0, 0, kw, 0);
@@ -2295,36 +2306,26 @@ function drawLane(now){
   }
   placeBigCue({g, x, y, lo, hi, h: Math.max(10*dpr, band*2), lt, d, xNow, dpr, W, H, lyBand, refShown, rowH, blindNow});
   placeLaneCue(xNow / dpr, W / dpr);
-  // now line / drill playhead（象牙白極簡柔光光柱＋頂端精緻播放頭，漸層快取免每幀重建）
+  // 播放線：一條上下淡出的細線，只畫到歌詞上緣（漸層只跟高度有關，存起來重用）
   {
-    const glowW = 10 * dpr;
-    const gKey = Math.round(xNow) + '|' + glowW + '|' + (d ? 1 : 0);
+    const nowBot = H - lyBand, gKey = nowBot + '|' + (d ? 1 : 0);
     if (_nowGlowCache.key !== gKey){
-      const grd = g.createLinearGradient(xNow - glowW, 0, xNow + glowW, 0);
-      grd.addColorStop(0, 'rgba(246,242,232,0)');
-      grd.addColorStop(0.5, d ? 'rgba(246,242,232,.22)' : 'rgba(246,242,232,.14)');
-      grd.addColorStop(1, 'rgba(246,242,232,0)');
-      _nowGlowCache.key = gKey;
-      _nowGlowCache.grd = grd;
+      const grd = g.createLinearGradient(0, 0, 0, nowBot), a = d ? .95 : .8;
+      grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(.12, 'rgba(255,255,255,' + a + ')');
+      grd.addColorStop(.88, 'rgba(255,255,255,' + a + ')'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+      _nowGlowCache.key = gKey; _nowGlowCache.grd = grd;
     }
     g.fillStyle = _nowGlowCache.grd;
-    // 播放頭只畫到歌詞帶上緣：靜態 KTV 歌詞不再被豎線切過（也不會誤導成「線下那個字是現在」）
-    const nowBot = H - lyBand;
-    g.fillRect(xNow - glowW, 0, glowW * 2, nowBot);
-    g.strokeStyle = d ? 'rgba(255,250,240,.92)' : 'rgba(244,240,232,.78)';
-    g.lineWidth = 1.6 * dpr;
-    g.setLineDash([]);
-    g.beginPath(); g.moveTo(xNow, 0); g.lineTo(xNow, nowBot); g.stroke();
-    g.fillStyle = 'rgba(248,244,236,.92)';
-    g.beginPath();
-    g.moveTo(xNow - 4.5 * dpr, 0);
-    g.lineTo(xNow + 4.5 * dpr, 0);
-    g.lineTo(xNow, 5.5 * dpr);
-    g.closePath();
-    g.fill();
+    // 碰到字就斷開一小段，線不穿過字
+    const lx = Math.round(xNow - dpr * 0.75), lw = Math.max(1, Math.round(1.5 * dpr));
+    let ly = 0;
+    for (const l of topLbl.filter(l => l.x - 4*dpr < xNow && l.x + l.w + 4*dpr > xNow).sort((a, b) => a.y - b.y)){
+      g.fillRect(lx, ly, lw, Math.max(0, l.y - l.h - 3*dpr - ly)); ly = l.y + 1*dpr;
+    }
+    g.fillRect(lx, ly, lw, Math.max(0, nowBot - ly));
   }
-  if (!st.analyser) return;
-  const col = {good:'#3ccf8a', warn:'#f0b43c', bad:'#ff7466', neutral:'#c9d3e3', tail:'#c9d3e3', slide:'#f0b43c'};   // tail＝音的收尾不判斷（跟其他不判斷一樣白灰，只留一種）、slide＝你開口滑上來（黃；紫色只給原唱）
+  if (!st.analyser){ flushLbl(); if (!d) _laneEdgeFade(g, padL, W, H - lyBand, dpr); return; }
+  const col = {good:'#86f5bf', warn:'#ff9a4d', bad:'#ff9a4d', neutral:'#c9d3e3', tail:'#c9d3e3', slide:'#ff9a4d'};   // tail＝音的收尾不判斷（跟其他不判斷一樣白灰，只留一種）、slide＝你開口滑上來（黃；紫色只給原唱）
   const yC = m => y(Math.max(vLo, Math.min(vHi, m)));
   const clipTop = topPad, clipBot = H - lyBand;
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -2408,7 +2409,7 @@ function drawLane(now){
         const x0 = i > 1 ? Math.max(padL, (run[i - 2].x + run[i - 1].x) * 0.5) : x1;
         const y0 = i > 1 ? (sy[i - 2] + sy[i - 1]) * 0.5 : y1;
         const cls = run[i].pt.cls || 'neutral';
-        const isMutedSeg = !ghost && (cls === 'neutral' || cls === 'tail');
+        const isMutedSeg = !ghost && (cls === 'neutral' || cls === 'tail' || run[i].pt.mv);
         g.globalAlpha = baseAlpha * edgeFade;
         g.lineWidth = isMutedSeg ? Math.max(1.8*dpr, lw * 0.6) : lw;
         g.strokeStyle = ghost ? 'rgba(201,211,227,.35)' : (isMutedSeg ? 'rgba(201,211,227,.34)' : col[cls]);
@@ -2425,9 +2426,10 @@ function drawLane(now){
   if (d){
     if (d.phase !== 'listen' && !d.paused && last && last.m != null && last.lt != null && (!d.curPts.length || d.curPts[d.curPts.length-1].lt !== last.lt)) d.curPts.push(last);
     drawSmoothRuns(d.ghostPts, p => x(p.lt), (a, b) => b.lt - a.lt, 0.16, 2*dpr, true);
-    drawSmoothRuns(d.curPts, p => x(p.lt), (a, b) => b.lt - a.lt, 0.16, 3.4*dpr, false);
+    drawSmoothRuns(d.curPts, p => x(p.lt), (a, b) => b.lt - a.lt, 0.16, 4*dpr, false);
   } else {
-    drawSmoothRuns(ktv.pts, p => xNow - ((now - p.t)/1000 + meLag) * pps, (a, b) => b.t - a.t, 160, 3.4*dpr, false);
+    drawSmoothRuns(ktv.pts, p => xNow - ((now - p.t)/1000 + meLag) * pps, (a, b) => b.t - a.t, 160, 4*dpr, false);
+    _laneEdgeFade(g, padL, W, H - lyBand, dpr);
   }
   const xMe = d ? (lt != null ? x(lt - meLag) : xNow) : xNow - meLag * pps;
   if (last && last.m != null && now - last.t < 150){
@@ -2490,10 +2492,22 @@ function drawLane(now){
     }
     g.font = '700 '+(14*dpr)+'px '+font; g.textBaseline = 'middle'; g.textAlign = 'left';
     const glyphY = v => Math.max(clipTop + 9*dpr, Math.min(clipBot - 9*dpr, v));
-    if (last.tgt != null && ui.offSince && now - ui.offSince > 300){   // off target for a while: an arrow toward the target
-      const up = last.tgt > last.m; g.fillStyle = '#f0b43c'; g.fillText(up ? '▲' : '▼', xMe - 6*dpr, glyphY(yy + (up ? -18 : 18)*dpr));
+    const cue = ui.cueTxt && !ui.cueCls.includes('stale') && /^(warn|bad)$/.test(ui.cueCls) ? ui.cueTxt : '';
+    if ($('app').classList.contains('singStage')){
+      // 寬版：要你往上還是往下，直接寫在圓點右邊、彩帶下緣（高度跟著彩帶，不跟著圓點抖），眼睛不用離開正在唱的地方
+      if (cue && last.tgt != null){
+        ui.cueM = last.tgt;
+        const gap = Math.abs(last.tgt - last.m); ui.cueFar = gap > (ui.cueFar ? .9 : 1.2);   // 差超過一個半音才算差很多；兩個門檻，字才不會來回跳
+      }
+      if (cue && ui.cueM != null){
+        const s = (cue.startsWith('偏低') ? '▲ ' : cue.startsWith('偏高') ? '▼ ' : '') + cue.split('・').pop() + (ui.cueFar ? '' : '一點'), tx = xMe + 24*dpr, ty = glyphY(yC(ui.cueM) + 36*dpr);
+        g.font = '700 ' + (19*dpr) + 'px ' + font; g.lineJoin = 'round'; g.lineWidth = 5*dpr; g.strokeStyle = 'rgba(14,14,18,.9)'; g.strokeText(s, tx, ty); g.fillStyle = '#ffb27a'; g.fillText(s, tx, ty);
+      }
+    } else if (last.tgt != null && ui.offSince && now - ui.offSince > 300){   // off target for a while: an arrow toward the target
+      const up = last.tgt > last.m; g.font = '700 '+(18*dpr)+'px '+font; g.textAlign = 'center'; g.fillStyle = dotCol; g.fillText(up ? '▲' : '▼', xMe, glyphY(yy + (up ? -22 : 23)*dpr)); g.textAlign = 'left';
     }
   }
+  flushLbl();
 }
 // 按住音高條左側鋼琴鍵持續發聲（真實 2 層黑白鍵 12 半音含 # 精準命中），可上下滑鍵無縫切換，放開柔和淡出
 (function wireLaneAxisTone(){
@@ -3044,7 +3058,7 @@ function mixUpdateBtn(){
   const ks = mix.keyShift || 0;
   const os = ktv.octShift || 0;
   const kTxt = ks === 0 ? '原調 (0)' : ((ks > 0 ? '升 ' + ks : '降 ' + Math.abs(ks)) + ' 半音');
-  const oTxt = os < 0 ? '−8度' : (os > 0 ? '+8度' : '8度：原');
+  const oTxt = os < 0 ? '低八度' : (os > 0 ? '高八度' : '原八度');
   for (const [kbId, dnId, valId, upId, octId] of [
     ['railKeyBar', 'railKeyDn', 'railKeyVal', 'railKeyUp', 'railOctBtn'],
     ['lmKeyBar', 'lmKeyDn', 'lmKeyVal', 'lmKeyUp', 'lmOctBtn']
@@ -3059,6 +3073,8 @@ function mixUpdateBtn(){
     if (ob){ ob.textContent = oTxt; ob.classList.toggle('on', os !== 0); ob.setAttribute('aria-pressed', os !== 0 ? 'true' : 'false'); }
   }
   const prNorm = mixClampRate(pr);
+  // 調音抽屜收起來時，改過的 Key／八度／速度寫在按鈕上，不會忘記自己調過
+  setTxt($('lmTuneSum'), [ks ? (ks > 0 ? '+' : '−') + Math.abs(ks) : '', os ? (os > 0 ? '高 8 度' : '低 8 度') : '', Math.abs(prNorm - 1) > 0.001 ? mixFmtRateNum(prNorm) + 'x' : ''].filter(Boolean).join('・'));
   const rTxt = Math.abs(prNorm - 1) < 0.001 ? '原速 (1x)' : (mixFmtRateNum(prNorm) + 'x');
   for (const [rbId, dnId, valId, upId] of [
     ['railRateBar', 'railRateDn', 'railRateVal', 'railRateUp'],

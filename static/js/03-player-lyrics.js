@@ -1025,7 +1025,7 @@ function renderSyncWarn(){
   const adjusted = !!vid && sget(ktv.offKey || ('sing-off:' + vid), null) != null;
   const autoShow = ((sc != null && sc < 0.8) || nUn > 0) && !sget('sing-syncwarn-off', false) && !adjusted;
   // 歌詞時間不可信（有「全部歌詞／跟唱」那一行）：不再自動跳出 ±0.5 秒微調（版本對不上調秒數救不了，兩種說法也會打架）；
-  // 全部歌詞模式連「調對時」打開的也不顯示（歌詞本來就不跟時間跑）
+  // 全部歌詞模式連「歌詞對時」打開的也不顯示（歌詞本來就不跟時間跑）
   const show = !!ktv.times && !ktv.solo && !!vid && (live ? !lyFull() : (autoShow && !ktv.lyBarOn));
   e.hidden = !show; e.textContent = '';
   if (!show) return;
@@ -1044,7 +1044,7 @@ function renderSyncWarn(){
     e.appendChild(rb);
   }
   const x = el('button', 'swBtn swX', live ? '好了' : '✕'); x.type = 'button';
-  x.title = live ? '調好了，收起提示（隨時可點下方「調對時」再打開）' : '不再提醒（隨時可點「調對時」再打開）'; x.setAttribute('aria-label', x.title);
+  x.title = live ? '調好了，收起提示（隨時可點下方「歌詞對時」再打開）' : '不再提醒（隨時可點「歌詞對時」再打開）'; x.setAttribute('aria-label', x.title);
   x.onclick = () => { if (live) ui.syncHintVid = null; else sset('sing-syncwarn-off', true); renderSyncWarn(); };
   e.appendChild(x);
 }
@@ -2038,11 +2038,11 @@ function syncLyDot(k){
   const cls = 'dot' + (s ? ' ' + s : (map[k] === 'learned' ? ' good' : ''));
   if (row.firstChild.className !== cls) row.firstChild.className = cls;
 }
-function scrollListTo(k){
-  if (performance.now() < listHold || (lyFull() && !ui.listenSingTab)) return;   // 全部歌詞模式不自動捲（讓人自己看整首）；練唱時沒空自己捲，照樣帶到大約的位置
+function scrollListTo(k, force){
+  if ((!force && performance.now() < listHold) || (lyFull() && !ui.listenSingTab)) return;   // 全部歌詞模式不自動捲（讓人自己看整首）；練唱時沒空自己捲，照樣帶到大約的位置
   const v = $('lyView'), c = v.children[k]; if (!c) return;
   const top = c.offsetTop, bot = top + c.offsetHeight, vt = v.scrollTop, vb = vt + v.clientHeight;
-  if (top < vt || bot > vb - c.offsetHeight) v.scrollTo({top: Math.max(0, top - v.clientHeight/3), behavior:'smooth'});
+  if (force || $('app').classList.contains('singStage') || top < vt || bot > vb - c.offsetHeight) v.scrollTo({top: Math.max(0, top - v.clientHeight/3), behavior:'smooth'});
 }
 function onLineClick(k){
   if (ktv.loading || k < 0 || k >= ktv.lines.length) return;
@@ -2250,7 +2250,7 @@ function ktvTick(){
     if (u < T.length){
       const gap = u > 0 ? T[u] - lySingEnd(u-1) : T[u], left = T[u] - lt;
       const inGap = u === 0 || lt > lySingEnd(u-1) + 0.5;
-      if (gap >= (typeof KTV_COUNTIN_GAP !== 'undefined' ? KTV_COUNTIN_GAP : 3) && left <= 3) hint = '●'.repeat(Math.max(1, Math.ceil(left)));
+      if (gap >= (typeof KTV_COUNTIN_GAP !== 'undefined' ? KTV_COUNTIN_GAP : 3) && left <= 3) hint = $('app').classList.contains('singStage') && !lyFull() ? '' : '●'.repeat(Math.max(1, Math.ceil(left)));   // 寬版的大歌詞前面已經有倒數點
       else if (ktv.playing && inGap && gap >= 8 && left > 3) hint = (u === 0 ? '前奏 ' : '間奏 ') + Math.round(left) + ' 秒…';
     }
   }
@@ -2429,7 +2429,7 @@ function scoring(){ return (ui.state === 'singing' && !ktv.paused) || (ui.state 
 // ===== 即時提示防閃（CUE-BEGIN：純函式，測試會抽出來）=====
 // 實驗（tools/design/即時降噪實驗.md）：每格立刻換字＝連完美原唱每秒都換 7–13 次。
 // 改成：判斷用最近 0.3 秒有聲格的中位數；「準」要連續成立 0.15 秒、「不準」0.4 秒才換；換上後至少顯示 1 秒；沒聲 0.5 秒才清
-const CUE = {win: 300, okHold: 150, badHold: 400, minShow: 1000, clear: 500};
+const CUE = {win: 300, okHold: 150, badHold: 400, minShow: 1000, clear: 500, dropGood: 300, settle: 80};
 function cueMedian(buf, now, m){
   buf.push([now, m]); while (buf.length && now - buf[0][0] > CUE.win) buf.shift();
   const v = []; for (const p of buf) if (p[1] != null) v.push(p[1]);
@@ -2446,18 +2446,56 @@ function cueStep(s, now, key, bad){
   const dt = s.lastT ? Math.min(100, Math.max(0, now - s.lastT)) : 0; s.lastT = now;
   if (key == null){
     if (!s.silentSince) s.silentSince = now;
+    if (s.lastBad && s.shown != null && s.shown.endsWith('\u0001good')){ s.shown = null; s.shownAt = now; }   // 停下來前最後唱的是偏的：空檔不能還掛著綠色「在音上」
     if (now - s.silentSince >= CUE.clear){ s.cand = null; s.candDur = 0; if (s.shown != null){ s.shown = null; s.shownAt = now; } }
     return s.shown;
   }
-  s.silentSince = 0;
+  s.silentSince = 0; s.lastBad = bad;
   if (cueTxt(key) === cueTxt(s.shown)){ s.shown = key; s.cand = null; s.candDur = 0; return s.shown; }   // 同一句提示：只跟著換顏色
   if (cueTxt(key) !== cueTxt(s.cand)){ s.cand = key; s.candDur = 0; } else { s.cand = key; s.candDur += dt; }
+  // 線都紅了，綠色的「在音上」不能還掛著：先收掉，湊滿 0.4 秒再說偏低／偏高。0.3 秒是量出來的：照原唱唱每分鐘只多換 0.4 次字；改 0.15 秒會多閃 10 次
+  if (bad && s.shown != null && s.shown.endsWith('\u0001good') && s.candDur >= CUE.dropGood){ s.shown = null; s.shownAt = now; }
   if (s.candDur >= (bad ? CUE.badHold : CUE.okHold) && (s.shown == null || now - s.shownAt >= CUE.minShow)){ s.shown = key; s.shownAt = now; s.cand = null; s.candDur = 0; }
   return s.shown;
 }
+// 你的線、圓點、彩帶變綠、提示的顏色都只看這一個判斷（跟算分同一個 ktvJudge）。新的判斷連續 0.08 秒才換色（一兩格的抖動不閃），
+// 換色時把這段時間的線補回當下真正的判斷。以前線的顏色看「過去 0.3 秒的中位數」：線已經掉下去了還是綠的，跟提示、分數三個各說各話
+function verdictStep(s, pts, now, raw){
+  if (s.cls == null || raw === s.cls){ s.cls = raw; s.t0 = 0; return raw; }
+  if (!s.t0) s.t0 = now;
+  if (now - s.t0 < CUE.settle) return s.cls;
+  for (let i = pts.length - 1; i >= 0 && pts[i].t >= s.t0 && pts[i].m != null; i--) pts[i].cls = raw;
+  s.cls = raw; s.t0 = 0;
+  return raw;
+}
 // ===== CUE-END =====
-function cueNew(){ return {shown: null, shownAt: 0, cand: null, candDur: 0, lastT: 0, silentSince: 0}; }
-ui.cue = cueNew(); ui.cueBuf = [];
+function cueNew(){ return {shown: null, shownAt: 0, cand: null, candDur: 0, lastT: 0, silentSince: 0, lastBad: false}; }
+ui.cue = cueNew(); ui.cueBuf = []; ui.vd = {cls: null, t0: 0, m: 0, t: null}; ui.praise = {k: -1, until: 0, at: 0, streak: 0, ok: 0, n: 0, lv: -1};
+// 唱完一句：八成以上在播放線上面寫「這句很準」1.6 秒；左欄上面的大數字是這次錄音到目前為止的總成績和連續唱準幾句（唱完的句子跟唱完分析同一個算法，正在唱的這句每半秒加進去，才不會明明唱偏了還寫 100%）
+function linePraise(now, k){
+  const p = ui.praise;
+  if (ui.state !== 'singing'){ if (p.k >= 0){ p.k = -1; p.until = p.streak = p.ok = p.n = 0; setTxt($('lsPct'), '–'); setTxt($('lsRun'), ''); } return false; }
+  const lv = Math.min(12, Math.round(Math.sqrt(Math.max(0, st.rms - .002) / .12) * 12));   // 麥克風音量：12 格，變了才寫
+  if (lv !== p.lv){ p.lv = lv; $('lsMic').style.setProperty('--lv', lv); }
+  if (k !== p.k){
+    if (p.k >= 0){
+      const {ok, n} = lineOkN(p.k), r = n ? ok / n : 0;
+      if (n >= 40){   // 沒唱、或只唱一兩個字：不給分
+        p.ok += ok; p.n += n; p.streak = r >= .8 ? p.streak + 1 : 0; if (p.streak) p.until = now + 1600;
+      }
+    }
+    p.k = k; p.at = 0;
+  }
+  if (now - p.at >= 500){
+    p.at = now;
+    const c = k >= 0 ? ktv.stats[k] : null, on = !!c && c.n >= 40, n = p.n + (on ? c.n : 0), good = !on || c.ok / c.n >= .8;
+    if (n){
+      setTxt($('lsPct'), Math.round((p.ok + (on ? c.ok : 0)) / n * 100) + '%');
+      setTxt($('lsRun'), good && p.streak > 1 ? '連續 ' + p.streak + ' 句唱準' : '');
+    }
+  }
+  return now < p.until;
+}
 // 這一格（或平滑後的音高）該怎麼判：回傳 {judged, sliding, cls, err, shown, fold, txt, tc, tgtTxt, tgt}
 function ktvJudge(midi, now, fr){
   const flt = fr ? fr.flt : null, k = fr ? fr.k : -1;
@@ -2497,7 +2535,7 @@ function ktvFrame(midi, now, fr){
   const rd = $('rdMain'), flt = fr ? fr.flt : null;
   const klineCueTxt = t => {
     if (!ui.klineMode || !t || t === '…') return t;
-    if (t === '在音上' || t === '準 ✓' || t === '站在音上 ✓' || t.includes('這句準') || t === '準') return '漲停鎖死 🔥';
+    if (t === '在音上' || t === '準 ✓' || t === '站在音上 ✓' || t.includes('這句準') || t.startsWith('這句很準') || t === '準') return '漲停鎖死 🔥';
     if (t.includes('再高一點') || t.includes('偏低')) return '跌破季線 ▲ 拉起來';
     if (t.includes('再低一點') || t.includes('偏高')) return '追高過熱 ▼ 降溫';
     if (t.includes('開口滑上來')) return '低開追高 ↗';
@@ -2506,13 +2544,19 @@ function ktvFrame(midi, now, fr){
     if (t.includes('穩')) return '站穩均線 ▲';
     return t;
   };
-  const setRd = (t, c) => { const show = klineCueTxt(t); rd.textContent = show === '…' ? '' : show; rd.className = (c || '') + (show.length > 6 ? ' long' : ''); setCue(show, c); };
+  const setRd = (t, c) => {
+    if (praised && (t === '…' || c === 'good')){ t = ui.praise.k >= 0 ? '上一句很準' : '這句很準'; c = 'good praise'; }
+    else if (t !== '…' && (c === 'good' ? off : (c === 'warn' || c === 'bad') && vd === 'good')) c += ' stale';   // 字還沒換、但現在唱的已經不是這樣：先變灰
+    const show = klineCueTxt(t); rd.textContent = show === '…' ? '' : show; rd.className = (c || '') + (show.length > 6 ? ' long' : ''); setCue(show, c);
+  };
+  let vd = null, off = false;
+  const praised = !d && linePraise(now, fr ? fr.k : -1);
   if (d && d.onset){ onsetFrame(midi, now); return; }   // 起音模式：自己收音、自己顯示
   const sm = cueMedian(ui.cueBuf, now, midi);
   // E3（RE2 N1）：這一輪已經結束（暫停、學會、量不到、今天先到這裡）：不再出即時提示（拉長的尾音會被說「站在音上 ✓」）
   const frozen = !!(d && (d.paused || d.done || d.capped || d.unmeasured || d.preroll));
   if (midi == null){
-    ktv.pts.push({t:now, lt: flt, m:null}); trimPts(now); ui.offSince = 0;
+    ktv.pts.push({t:now, lt: flt, m:null}); trimPts(now); ui.offSince = 0; ui.vd.cls = null; ui.vd.t0 = 0;
     // RE2 N2：只有句子開始前才顯示「換你唱」（一句唱完到出結果那 0.5 秒不要再閃一次）
     const before = d && flt != null && ktv.times && flt < ktv.times[d.k] + 0.2;
     if (d){ ui.cue = cueNew(); setRd(frozen ? '…' : (listen ? '先聽' : (before ? (d.phase === 'hum' ? '用「嗯」哼' : d.blind ? '盲唱' : '換你唱') : '…')), listen || frozen ? '' : 'accent'); }
@@ -2521,9 +2565,10 @@ function ktvFrame(midi, now, fr){
   }
   const near = Math.round(midi);
   if (st.keyAuto){ st.pc[mod12(near)] += 1; st.pcN++; if (++st.frame % 120 === 0) estimateKey(); }
-  const J = ktvJudge(midi, now, fr);                                   // 這一格：算分、畫線的位置
-  const S = sm == null ? null : (Math.abs(sm - midi) < 1e-6 ? J : ktvJudge(sm, now, fr));   // 0.3 秒中位數：提示、線的顏色
+  const J = ktvJudge(midi, now, fr);                                   // 這一格：算分、畫線的位置和顏色
+  const S = sm == null ? null : (Math.abs(sm - midi) < 1e-6 ? J : ktvJudge(sm, now, fr));   // 0.3 秒中位數：只用在提示文字
   const {judged, cls, err, shown, fold, tgt} = J;
+  vd = verdictStep(ui.vd, ktv.pts, now, listen ? 'neutral' : cls); off = vd === 'warn' || vd === 'bad';
   if (listen){ ui.cue = cueNew(); setRd('先聽'); }
   else if (frozen){ ui.cue = cueNew(); setRd('…'); }
   else if (d && d.blind){ ui.cue = cueNew(); setRd('盲唱中…', 'accent'); }   // 盲唱：唱完才揭曉
@@ -2542,12 +2587,16 @@ function ktvFrame(midi, now, fr){
   // 「你：／目標：」兩行小字只在準備畫面顯示（唱歌中一秒換好幾次、沒人讀得了）
   if (ui.state === 'ready'){ $('rdYou').textContent = '你：' + label(near); $('rdTarget').textContent = S ? S.tgtTxt : ''; }
   else { $('rdYou').textContent = ''; $('rdTarget').textContent = ''; }
-  const V = S || J;
-  if (V.judged && V.cls !== 'good'){ if (!ui.offSince) ui.offSince = now; } else ui.offSince = 0;
+  if (off){ if (!ui.offSince) ui.offSince = now; } else ui.offSince = 0;
   // singing an octave below/above the target is fine: say so once it lasts 2 s
   if (fold && !listen){ if (ui.octSign !== fold){ ui.octSign = fold; ui.octSince = now; } if (now - ui.octSince > 2000){ const c = $('octChip'); c.textContent = fold < 0 ? '你唱低八度，沒問題 ✓' : '你唱高八度，沒問題 ✓'; c.hidden = false; } }
   else if (!fold){ if (ui.octSign !== 0){ ui.octSign = 0; ui.octSince = now; } if (now - ui.octSince > 1200) $('octChip').hidden = true; }
-  ktv.pts.push({t:now, lt: flt, m:shown, fold: fold || 0, cls: listen ? 'neutral' : V.cls, tgt: judged && tgt ? tgt.midi + ktv.melShift : null}); trimPts(now);
+  // 線離彩帶多遠＝你跟原唱差多少（就是拿來判斷的那個 err），所以位置和顏色永遠一致：在彩帶上就是綠的，離開就是橘的。
+  // 彩帶畫在整數音上、原唱實際常差零點幾個音，直接畫你的音高會「離得遠卻是綠的」。只管畫面；下面的 takePts 和分數用原本的音高。換字換音時用 45 毫秒滑過去，跟彩帶的轉彎一樣，不會跳
+  const tm = tgt && tgt.conf === 'high' ? tgt.midi + ktv.melShift : null, v = ui.vd, at = tm != null ? tm + err / 100 : shown;
+  v.m = v.t == null || now - v.t > 150 ? at : v.m + (at - v.m) * (1 - Math.exp((v.t - now) / 45)); v.t = now;
+  // mv＝正從一個音移到另一個音，那一小段畫成淡線
+  ktv.pts.push({t:now, lt: flt, m: v.m, fold: fold || 0, cls: vd, mv: Math.abs(at - v.m) > .6, tgt: judged ? tm : null}); trimPts(now);
   if (ui.state === 'singing' && flt != null) (ktv.takePts || (ktv.takePts = [])).push({lt: flt, m: shown, cls: judged || cls === 'tail' || cls === 'slide' ? cls : 'neutral'});
   if (scoring()){ lfrPush(fr, midi, J.sliding); ktvScore(fr, judged, cls === 'good', err, !!(tgt && tgt.conf === 'high')); }
 }
