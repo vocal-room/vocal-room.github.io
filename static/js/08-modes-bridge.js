@@ -4844,7 +4844,7 @@ function placeSingTools(wide){
   for (const box in SING_TOOLS) for (const id of SING_TOOLS[box]){
     const e = $(id);
     if (!singToolHome[id]){ e.before(singToolHome[id] = document.createComment(id)); }
-    if (wide !== (e.parentElement === $(box)) && e.parentElement.id !== 'earTip') wide ? $(box).append(e) : singToolHome[id].after(e);   // 外放提醒正借用「防錄伴奏」時不搶
+    if (wide !== (e.parentElement === $(box))) wide ? $(box).append(e) : singToolHome[id].after(e);
   }
 }
 function syncLmFocusUI(){
@@ -4854,7 +4854,7 @@ function syncLmFocusUI(){
   const stage = active && lmWideTab() === 'sing';
   placeSingTools(stage);
   if (app){
-    if (app.classList.contains('singStage') !== stage){ app.classList.toggle('singStage', stage); syncListenPlayerUI(); }
+    if (app.classList.contains('singStage') !== stage){ app.classList.toggle('singStage', stage); syncListenPlayerUI(); renderEarTip(); }
     if (app.classList.contains('lmFocusStage') !== active) requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));   // 右邊歌單、音高條、吉他譜都從這裡照新版面重排
       drawLane(performance.now());

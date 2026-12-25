@@ -6,7 +6,7 @@ function renderNoRefChip(){
   const nr = $('noRefChip'); if (!nr) return;
   const s = ui.state, strip = s === 'ready' || s === 'singing' || s === 'drill';
   const melBuilding = !!(ktv.melBusy || ktv.syncBusy);
-  nr.hidden = !(ktv.song && !ktv.melody && strip && ktv.times && !ktv.solo);
+  nr.hidden = !(ktv.song && !ktv.melody && strip && ktv.times && !ktv.solo && $('melBuildCard').hidden);   // 「正在準備」的卡片已經在說了，不說兩次
   nr.textContent = ktv.helperDown ? '練唱小幫手斷線了，標準音暫時讀不到（接回後重新點一次歌）'
     : melBuilding ? '正在建立標準音…（約 1～2 分鐘，完成會自動出現）' : (!ktv.words ? '這首只有整句的歌詞時間，沒有標準音' : (ktv.mode === 'kara' ? '伴奏版還沒有標準音，先用原唱版唱一次' : (deferMelodyDownload() ? '這首還沒有標準音，按「開始唱」才會抓' : '這首還沒有標準音，選原唱版會自動抓')));
 }

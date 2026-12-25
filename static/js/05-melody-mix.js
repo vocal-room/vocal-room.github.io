@@ -1693,7 +1693,7 @@ function drawLane(now){
   placeCue(d ? null : (small ? Math.max(padL/dpr + 64, Math.min(cssW - 64, xNow / dpr)) : xNow / dpr));   // 即時提示固定在「現在」線正上方（手機防蓋左側標籤）
   const refShown = !!(ktv.melody && !ktv.solo);
   const tol = refShown ? st.tol : NOREF_TOL, band = (tol/100) * rowH;
-  const useNoteName = (ui.axisMode === 'note') || !st.keyKnown;
+  const useNoteName = ui.axisMode === 'note';   // 只有自己選「音名」才畫鋼琴鍵；還不知道調時（音高條還沒做好）長得跟平常一樣，唱名先用音名代替
   const isBlackKey = m => { const p = ((m % 12) + 12) % 12; return p===1||p===3||p===6||p===8||p===10; };
   const ks = (typeof mix !== 'undefined' && mix && isFinite(mix.keyShift)) ? Math.round(mix.keyShift) : 0;
   const K = st.keyKnown ? mod12(keyAt(lt) + ks) : 0;
@@ -1736,12 +1736,6 @@ function drawLane(now){
     const sx0 = seg.x0, sx1 = seg.x1, sw = sx1 - sx0;
     if (sw <= 0.5) continue;
     const segRel = m => st.keyKnown ? mod12(m - seg.key) : mod12(m);
-    if (!refShown){
-      g.fillStyle = 'rgba(60,207,138,.065)';
-      for (let m = lo; m <= hi; m++){
-        if (MAJOR.includes(segRel(m))) g.fillRect(sx0, y(m) - band, sw, band * 2);
-      }
-    }
     // 像五線譜一樣看得清楚：Do 最亮最粗，Mi／Sol 次之，其他也看得到；都比彩帶暗
     for (const [ink, lw, on] of LANE_LINES){
       g.strokeStyle = ink; g.lineWidth = Math.max(1, Math.round(lw * dpr));
@@ -2154,7 +2148,7 @@ function drawLane(now){
     const labelFs = (small ? 9.5 : 10.5) * dpr;
     const sharpFs = (small ? 8 : 8.8) * dpr;
     const minGap = Math.max(14*dpr, labelFs * 1.45);
-    const labels = pickLaneLabels(lo, hi, !useNoteName, K, y, labelFs * 0.65, keyAreaH - labelFs * 0.65, minGap, rowH, gridRel, solfIn, name);
+    const labels = pickLaneLabels(lo, hi, !useNoteName && st.keyKnown, K, y, labelFs * 0.65, keyAreaH - labelFs * 0.65, minGap, rowH, gridRel, solfIn, name);
     ui.laneAxis = {
       mode: useNoteName ? 'note' : 'solf',
       padL: padL / dpr, kw: kw / dpr, bw: bw / dpr, maxY: keyAreaH / dpr,
@@ -2182,7 +2176,7 @@ function drawLane(now){
         const isAnchor = rel === 4 || rel === 7;
         const isPing = pingM === m, isRef = activeRefM === m;
         if (inScale){
-          const sTxt = octInfo.format(m, solfIn(m, K));
+          const sTxt = st.keyKnown ? octInfo.format(m, solfIn(m, K)) : name(m);
           if (sTxt && (rowH >= 11*dpr || isTonic || isAnchor || isPing || isRef || labelMidiSet.has(m))){
             // 目前要唱的音＝純白粗體，Do 次之，其他退到後面；只有自己點來試聽的音才有底色
             if (isPing){

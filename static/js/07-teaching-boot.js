@@ -295,13 +295,14 @@ function renderEarTip(){
   const spOn = typeof speakerOn === 'function' ? speakerOn() : false;
   // 減法優化：平常不佔一整條文字橫幅，把垂直空間還給音高條；只有真的偵測到外放漏音且未開防錄伴奏時才跳出黃色警示條
   const on = ui.state === 'ready' && !ui.other && !!ktv.song && !ktv.quick && (!ui.listenMode || ui.listenSingTab) && leak && !spOn;
-  if (sp){
+  const stage = $('app').classList.contains('singStage');   // 寬版：防錄伴奏一直在下面那排，不搬走（搬走整排會移位）
+  if (sp && !stage){
     if (on){ if (sp.parentElement !== e) e.appendChild(sp); }
-    else if (sp.parentElement === e){ const st = $('app').classList.contains('singStage'); st ? $('srMix').append(sp) : $('laneTop').insertBefore(sp, $('axisModeBtn').parentElement === $('laneTop') ? $('axisModeBtn') : null); }
+    else if (sp.parentElement === e) $('laneTop').insertBefore(sp, $('axisModeBtn').parentElement === $('laneTop') ? $('axisModeBtn') : null);
   }
   e.hidden = !on; if (!on) return;
   e.classList.toggle('warn', true);
-  const txt = '偵測到外放：建議戴耳機，或打開';
+  const txt = stage ? '偵測到外放：建議戴耳機，或打開下面的「防錄伴奏」' : '偵測到外放：建議戴耳機，或打開';
   if (e.dataset.txt !== txt){
     e.dataset.txt = txt;
     e.querySelectorAll(':scope > .ico, :scope > .etTxt').forEach(n => n.remove());

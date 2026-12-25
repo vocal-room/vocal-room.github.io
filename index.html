@@ -10,9 +10,9 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=c60649f9">
+<link rel="stylesheet" href="/static/css/base.css?v=64955cd0">
 <link rel="stylesheet" href="/static/css/views.css?v=3032bb3b">
-<link rel="stylesheet" href="/static/css/modes.css?v=8d82a97f">
+<link rel="stylesheet" href="/static/css/modes.css?v=e90808ed">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -266,7 +266,7 @@
         <div id="melBuildCard" hidden role="status" aria-live="polite">
           <span class="mbSpin" aria-hidden="true"></span>
           <div class="mbTxt">
-            <div class="mbTitle">正在準備練唱用的音高線（藍條）…</div>
+            <div class="mbTitle">正在準備練唱用的音高線…</div>
             <div class="mbSub">約 1～2 分鐘，以後大家點開就秒出；現在也能先唱</div>
           </div>
           <button id="melBuildClose" type="button" title="暫時收起" aria-label="暫時收起">✕</button>
@@ -812,12 +812,12 @@
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=2e81c71d"></script>
 <script src="/static/js/02-pitch-core.js?v=fae6eee5"></script>
-<script src="/static/js/03-player-lyrics.js?v=447c28c4"></script>
-<script src="/static/js/04-take-review.js?v=7920c8f5"></script>
-<script src="/static/js/05-melody-mix.js?v=1d24f2be"></script>
+<script src="/static/js/03-player-lyrics.js?v=ba241aeb"></script>
+<script src="/static/js/04-take-review.js?v=1bef9897"></script>
+<script src="/static/js/05-melody-mix.js?v=0e87d3ac"></script>
 <script src="/static/js/06-home-records.js?v=3c0c64e7"></script>
-<script src="/static/js/07-teaching-boot.js?v=db1ef0f1"></script>
-<script src="/static/js/08-modes-bridge.js?v=3444abe0"></script>
+<script src="/static/js/07-teaching-boot.js?v=66c64f57"></script>
+<script src="/static/js/08-modes-bridge.js?v=8b729791"></script>
 <script src="/static/js/09-tour.js?v=686340ae"></script>
 <script src="/static/js/10-guitar-chords.js?v=dfec4e0e"></script>
 <script src="/static/js/11-mascot.js?v=e68d710a"></script>

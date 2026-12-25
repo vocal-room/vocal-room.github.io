@@ -3287,7 +3287,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   & #lmSingHost #laneTop > #laneTip{order:3;margin-left:6px;font-size:12.5px;color:rgba(236,240,248,.8);white-space:nowrap}
   &[data-state=ready]:not(:has(#lmSingMicBtn.on)) #lmSingHost #laneTip{display:block}
   /* 外放提醒：代替左邊那句說明 */
-  & #lmSingHost #earTip{left:0;right:auto;height:32px;top:2px;max-width:100%;padding:0 4px 0 10px;border-radius:9px}
+  & #lmSingHost #earTip{left:0;right:auto;height:32px;top:2px;max-width:100%;padding:0 4px 0 10px;background:none;font-weight:600}
   & #stripRow:has(#earTip:not([hidden])) :is(#readout,#lyStrip,#laneTip,.lmSingMeta){visibility:hidden}
 }
 #app.singStage:has(#songSeekRow[hidden]) #songJumpBar{visibility:hidden}
