@@ -3514,6 +3514,18 @@ function renderMixPop(){
   rGuide.append(bGuide, sGuide, pGuide);
   pop.appendChild(rGuide);
 
+  // 1b. 耳返（耳機裡聽到自己）
+  const rEar = el('div', 'mixRow'), bEar = el('button', 'mixTog' + (monitor.on ? ' on' : ''));
+  bEar.append(ICO.node('headphone'), el('span', null, monitor.on ? '耳返：開' : '耳返：關'));
+  bEar.type = 'button'; bEar.title = '在耳機裡聽到自己唱歌（要戴有線耳機）';
+  bEar.onclick = async () => { if (monitor.on || sget('sing-mon-ok', false)) { await monitorSet(!monitor.on); renderMixPop(); } else monitorToggle(_mixPopAnchor); };
+  const sEar = document.createElement('input');
+  sEar.type = 'range'; sEar.min = '0'; sEar.max = '100'; sEar.value = String(monVol()); sEar.setAttribute('aria-label', '耳返音量');
+  const pEar = el('span', 'mixPct', monVol() + '%');
+  sEar.oninput = () => { setMonVol(sEar.value); pEar.textContent = sEar.value + '%'; };
+  rEar.append(bEar, sEar, pEar);
+  pop.appendChild(rEar);
+
   // 2. 原唱人聲 ＋ 背景伴奏軌（拆過直接顯示雙軌開關與音量；沒拆過顯示一鍵拆軌）
   if (hasReady){
     const mkTrackRow = (icoOn, icoOff, labelOn, labelOff, isOn, volVal, onToggle, onVol) => {

@@ -12,7 +12,7 @@
 </script>
 <link rel="stylesheet" href="/static/css/base.css?v=64955cd0">
 <link rel="stylesheet" href="/static/css/views.css?v=3032bb3b">
-<link rel="stylesheet" href="/static/css/modes.css?v=e90808ed">
+<link rel="stylesheet" href="/static/css/modes.css?v=2faa3b57">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -401,6 +401,7 @@
             <!-- 三組：聲音開關｜跳句＋開始唱｜練習。寬版時 08 的 SING_TOOLS 會把混音、Key、倍速、上一句／下一句搬進來 -->
             <div id="srMix">
               <button id="lmSingMicBtn" type="button" title="開啟或關閉麥克風（開著就能即時看到音高線）" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M12 19v3M8 22h8"/></svg><span>麥克風：關</span></button>
+              <button id="lmEarBtn" type="button" aria-pressed="false" title="耳返：在耳機裡聽到自己唱歌"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>耳返<span class="swSt">：關</span></button>
             </div>
             <div id="srGo">
               <button id="lmSingStart" type="button"><svg class="ico fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><span>開始錄音練唱</span></button>
@@ -613,6 +614,7 @@
   <!-- ======== floating ======== -->
   <div id="pop" class="float" hidden></div>
   <div id="favCatPop" class="float" hidden role="dialog" aria-label="加入歌單分類"></div>
+  <div id="monPop" class="float" hidden role="dialog" aria-label="打開耳返"></div>
   <div id="mixPop" class="float" hidden role="dialog" aria-label="3 軌混音台"></div>
   <div id="artistModal" hidden role="dialog" aria-modal="true" aria-label="歌手熱門歌與專輯"></div>
   <div id="sug" class="float" hidden role="listbox" aria-label="建議的歌"></div>
@@ -631,8 +633,8 @@
     <fieldset><legend>耳機與聲音</legend>
       <label title="你的線總是比格子晚一點時選大一點">聲音延遲補償<select id="latSel"><option value="auto">自動（建議）</option><option value="0.12">有線耳機</option><option value="0.3">藍牙耳機</option><option value="0.05">幾乎無延遲</option></select></label>
       <label class="row" title="預設關閉；開啟可壓低外放伴奏，但 iPhone 會切通話模式使音樂變小聲，戴耳機請保持關閉"><input type="checkbox" id="optSpeaker"> <span>防錄伴奏（外放時開，戴耳機請關閉）</span></label>
-      <label class="row" title="把麥克風聲音即時送回耳機；藍牙會有 0.15–0.3 秒延遲，外放時偵測到漏音會自動關閉"><input type="checkbox" id="optMonitor"> <span>耳機監聽（僅建議有線耳機）</span></label>
-      <div class="monRow"><span class="small">監聽音量</span><input type="range" id="monVol" min="0" max="100" value="60" aria-label="耳機裡自己的音量"><span class="small" id="monVolTxt">60</span></div>
+      <label class="row" title="在耳機裡聽到自己唱歌。要戴有線耳機；藍牙會慢半拍。打開時會先關掉防錄伴奏，關掉耳返就恢復"><input type="checkbox" id="optMonitor"> <span>耳返：耳機裡聽到自己（要有線耳機）</span></label>
+      <div class="monRow"><span class="small">耳返音量</span><input type="range" id="monVol" min="0" max="100" value="60" aria-label="耳機裡自己的音量"><span class="small" id="monVolTxt">60</span></div>
       <div class="monRow" title="調整網站錄音時的麥克風收音增益（50%–200%，內建防爆音限制器）"><span class="small">麥克風音量</span><input type="range" id="micGainVol" min="50" max="200" step="5" value="100" aria-label="麥克風收音音量"><span class="small" id="micGainTxt">100%</span></div>
       <p class="small" id="monNote" hidden></p>
       <label class="row" title="分析錄音前先分離人聲與伴奏，音樂外放也能判得準，每次多約 10 秒"><input type="checkbox" id="optSep" checked> <span>分析前分離人聲（外放也判得準）</span></label>
@@ -811,12 +813,12 @@
 <div id="uGate" hidden role="dialog" aria-modal="true" aria-label="使用者"><div id="uBox"></div></div>
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=2e81c71d"></script>
-<script src="/static/js/02-pitch-core.js?v=fae6eee5"></script>
+<script src="/static/js/02-pitch-core.js?v=28ce0614"></script>
 <script src="/static/js/03-player-lyrics.js?v=ba241aeb"></script>
 <script src="/static/js/04-take-review.js?v=1bef9897"></script>
-<script src="/static/js/05-melody-mix.js?v=0e87d3ac"></script>
-<script src="/static/js/06-home-records.js?v=3c0c64e7"></script>
-<script src="/static/js/07-teaching-boot.js?v=66c64f57"></script>
+<script src="/static/js/05-melody-mix.js?v=4c729a7a"></script>
+<script src="/static/js/06-home-records.js?v=059c6740"></script>
+<script src="/static/js/07-teaching-boot.js?v=8366922c"></script>
 <script src="/static/js/08-modes-bridge.js?v=8b729791"></script>
 <script src="/static/js/09-tour.js?v=686340ae"></script>
 <script src="/static/js/10-guitar-chords.js?v=dfec4e0e"></script>

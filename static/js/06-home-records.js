@@ -1120,8 +1120,8 @@ function openRecent(r, opts){
   }
   pickVersion(r.v, r.mode || 'orig', opts);
 }
-function floatOpen(){ return ['pop','favCatPop','mixPop','plRowMore','plSelPop','menu','drawer','editor','melPanel','reportBox','rangeModal','artistModal'].some(id => $(id) && !$(id).hidden) || !!($('sug') && !$('sug').hidden); }
-function closeFloats(){ if ($('pop') && !$('pop').hidden) setVersionUI(ktv.mode); if ($('pop')) $('pop').hidden = true; if (typeof sugHide === 'function') sugHide(); if ($('favCatPop')) $('favCatPop').hidden = true; if ($('favCatBtn')) $('favCatBtn').setAttribute('aria-expanded', 'false'); if ($('mixPop')) $('mixPop').hidden = true; if ($('plRowMore')) $('plRowMore').hidden = true; if ($('plSelPop')) $('plSelPop').hidden = true; for (const id of ['mixBtn','railMixCfg','lmMixCfg']){ if ($(id)) $(id).setAttribute('aria-expanded', 'false'); } if ($('menu')) $('menu').hidden = true; document.body.classList.remove('menuOpen'); if ($('drawer')) $('drawer').hidden = true; if ($('kSettings')) $('kSettings').setAttribute('aria-expanded', 'false'); if ($('editor')) $('editor').hidden = true; if ($('melPanel')) $('melPanel').hidden = true; if ($('reportBox')) $('reportBox').hidden = true; }
+function floatOpen(){ return ['pop','favCatPop','monPop','mixPop','plRowMore','plSelPop','menu','drawer','editor','melPanel','reportBox','rangeModal','artistModal'].some(id => $(id) && !$(id).hidden) || !!($('sug') && !$('sug').hidden); }
+function closeFloats(){ if ($('pop') && !$('pop').hidden) setVersionUI(ktv.mode); if ($('pop')) $('pop').hidden = true; if (typeof sugHide === 'function') sugHide(); if ($('favCatPop')) $('favCatPop').hidden = true; if ($('favCatBtn')) $('favCatBtn').setAttribute('aria-expanded', 'false'); $('monPop').hidden = true; if ($('mixPop')) $('mixPop').hidden = true; if ($('plRowMore')) $('plRowMore').hidden = true; if ($('plSelPop')) $('plSelPop').hidden = true; for (const id of ['mixBtn','railMixCfg','lmMixCfg']){ if ($(id)) $(id).setAttribute('aria-expanded', 'false'); } if ($('menu')) $('menu').hidden = true; document.body.classList.remove('menuOpen'); if ($('drawer')) $('drawer').hidden = true; if ($('kSettings')) $('kSettings').setAttribute('aria-expanded', 'false'); if ($('editor')) $('editor').hidden = true; if ($('melPanel')) $('melPanel').hidden = true; if ($('reportBox')) $('reportBox').hidden = true; }
 function hideAllViews(){
   ['emptyView','focusBar','stripRow','lyrics','review','transport','other','plView','histView','mvListView','listenStage'].forEach(id => { if ($(id)) $(id).hidden = true; });
 }
@@ -8125,16 +8125,14 @@ $('optTech').onchange=e=>{ ui.showTech = e.target.checked; sset('sing-tech-v2', 
 $('optSpeaker').onchange = e => setSpeakerMode(e.target.checked);
 $('optBlind').onchange = e => { sset('sing-blind', e.target.checked); };
 $('optStartTone').onchange = e => { sset('sing-starttone', e.target.checked); };
-$('optMonitor').onchange = e => { monitorSet(e.target.checked); };
-$('monVol').addEventListener('input', e => { sset('sing-monvol', +e.target.value); $('monVolTxt').textContent = e.target.value; if (monitor.gain) monitor.gain.gain.value = monVol(); });
+$('optMonitor').onchange = e => { const b = e.target; b.checked = monitor.on; monitorToggle(b); };
+$('monVol').addEventListener('input', e => setMonVol(e.target.value));
 _onReady(() => {
   ui.showTech = !!sget('sing-tech-v2', false); $('optTech').checked = ui.showTech;
   ui.showPurple = !!sget('sing-purple-v3', false); $('optPurple').checked = ui.showPurple;   // 預設關閉紫線讓音高條最乾淨（打分仍照常比對，需要時可於設定開啟）
   $('optSpeaker').checked = speakerOn();
   $('optBlind').checked = blindOn();
   $('optStartTone').checked = !!sget('sing-starttone', true);
-  $('optMonitor').checked = !!sget('sing-monitor', false);
-  const v = Math.round(monVol() / 1.2 * 100); $('monVol').value = v; $('monVolTxt').textContent = v;
   $('optSep').checked = !!sget('sing-sep', true);
 });
 $('optSep').onchange=e=>{ sset('sing-sep', e.target.checked); };
@@ -8179,7 +8177,7 @@ document.addEventListener('keydown', e=>{
     if ($('miniQueuePop') && !$('miniQueuePop').hidden){ if (typeof closeMiniQueuePop === 'function') closeMiniQueuePop(); return; }
     if ($('plRowMore') && !$('plRowMore').hidden){ closePlRowMore(); return; }
     if ($('plSelPop') && !$('plSelPop').hidden){ $('plSelPop').hidden = true; return; }
-    if (!$('pop').hidden || ($('favCatPop') && !$('favCatPop').hidden) || ($('mixPop') && !$('mixPop').hidden) || !$('menu').hidden || !$('drawer').hidden || !$('editor').hidden || !$('melPanel').hidden || ($('reportBox') && !$('reportBox').hidden)){ closeFloats(); return; }
+    if (!$('pop').hidden || !$('monPop').hidden || ($('favCatPop') && !$('favCatPop').hidden) || ($('mixPop') && !$('mixPop').hidden) || !$('menu').hidden || !$('drawer').hidden || !$('editor').hidden || !$('melPanel').hidden || ($('reportBox') && !$('reportBox').hidden)){ closeFloats(); return; }
     if ($('app') && $('app').classList.contains('searchOpen')){ setSearchOpen(false); return; }
     if ($('app').classList.contains('lyOpen')){ setLyDrawer(false); return; }   // 先關浮出視窗，免得想關設定卻把錄音結束掉
     if (ktv.rec){ endTake(); return; }   // a recording can always be ended with Esc (暫停中也可以)

@@ -338,48 +338,79 @@ function leakTick(now){
       c.hidden = false; c.style.cursor = 'pointer';
       c.onclick = () => { ui.leakMuted = true; c.hidden = true; };
       setTimeout(() => { c.hidden = true; }, 6000);
-      if (monitor.on) monitorSet(false, '偵測到外放：耳機裡聽到自己會從喇叭繞回麥克風（嘯叫），已自動關掉。');
+      sset('sing-mon-ok', false);   // 下次開耳返再問一次有沒有戴耳機
+      if (monitor.on) monitorSet(false, '聽起來是喇叭外放，耳返會嘯叫，已自動關掉。');
     }
   }
 }
-// ---- 7. 耳機裡聽到自己：麥克風 → 音量 → 耳機（預設關；只建議有線耳機）----
-const monitor = {on: false, src: null, gain: null};
+// ---- 7. 耳返（耳機裡聽到自己）：麥克風 → 音量 → 耳機。只建議有線耳機 ----
+// want＝這次開著網頁時要不要；故意不跨重新整理記住：下次可能沒戴耳機，一開麥克風就嘯叫
+const monitor = {want: false, on: false, src: null, gain: null};
 function monitorOn(){
   const ctx = ensureCtx(); if (!st.stream) return false;
   monitorOff();
   monitor.src = ctx.createMediaStreamSource(st.stream); monitor.gain = ctx.createGain();
-  monitor.gain.gain.value = monVol();
-  monitor.src.connect(monitor.gain).connect(ctx.destination);   // 唯一接到喇叭的麥克風：使用者自己在設定打開才會有聲音
-  monitor.on = true; return true;
+  monitor.gain.gain.value = monGain();
+  monitor.src.connect(monitor.gain).connect(ctx.destination);   // 唯一接到喇叭的麥克風：使用者自己打開才會有聲音
+  monitor.on = true; syncMonUI(); return true;
 }
 function monitorOff(){
   try { if (monitor.src) monitor.src.disconnect(); } catch(e){} try { if (monitor.gain) monitor.gain.disconnect(); } catch(e){}
-  monitor.src = null; monitor.gain = null; monitor.on = false;
+  monitor.src = null; monitor.gain = null; monitor.on = false; syncMonUI();
 }
-function monVol(){ return Math.max(0, Math.min(1, (+sget("sing-monvol", 60)) / 100)) * 1.2; }
-async function monitorSet(want, why){
-  const box = $('optMonitor'), note = $('monNote');
-  const say = t => { note.textContent = t || ''; note.hidden = !t; };
-  if (!want){ monitorOff(); box.checked = false; sset('sing-monitor', false); say(why || ''); if (why) toast(why, 9000, 'now'); return; }
-  if (speakerOn()){ box.checked = false; say('防錄到音樂（回音消除）開著時不能開：聲音會從喇叭繞回麥克風、嘯叫。'); return; }
-  if (ktv.leakGuess && !ui.monForce){
-    box.checked = false; say('這次唱歌時聽起來音樂是從喇叭出來的：戴上耳機再開。');
-    // E5（RE3 N4）：已經戴上耳機的人不用再唱一次才能開
-    note.appendChild(document.createTextNode(' ')); note.appendChild(btn('我已經戴上耳機了，照樣打開', () => { ui.monForce = true; monitorSet(true); }));
-    return;
+function monVol(){ const v = +sget('sing-monvol', 60); return isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 60; }
+function monGain(){ return 2 * (monVol() / 100) ** 2; }   // 60 → 0.72 倍、100 → 2 倍（小聲的麥克風也聽得到）
+function setMonVol(v){ sset('sing-monvol', +v); if (monitor.gain) monitor.gain.gain.value = monGain(); syncMonUI(); }
+// 三個地方（下面那排、設定、各軌音量）都只照這裡的狀態顯示
+function syncMonUI(){
+  const b = $('lmEarBtn');
+  if (b){
+    b.classList.toggle('on', monitor.on); b.setAttribute('aria-pressed', monitor.on ? 'true' : 'false');
+    b.querySelector('.swSt').textContent = monitor.on ? '：開' : '：關';
+    b.title = monitor.on ? '耳返開著：耳機裡聽得到自己（點擊關閉；音量在「更多 → 各軌音量」）' : '耳返：在耳機裡聽到自己唱歌（要戴有線耳機）';
   }
-  if (!(await start())){ box.checked = false; say('麥克風還沒開，開了才能聽到自己。'); return; }
-  if (!monitorOn()){ box.checked = false; return; }
-  box.checked = true; sset('sing-monitor', true);
-  let msg = '已打開：耳機裡會聽到自己。覺得聲音慢半拍（像回音），就是藍牙延遲，建議換有線耳機或關掉這個。';
-  try {
-    const devs = await navigator.mediaDevices.enumerateDevices();
-    const outs = devs.filter(x => x.kind === 'audiooutput'), def = outs.find(x => x.deviceId === 'default') || outs[0];
-    const bt = /bluetooth|藍牙|airpods|buds|hands-free|headset|wf-|wh-|bose|jabra|beats/i;
-    if (def && bt.test(def.label || '')) msg = '⚠ 看起來你用的是藍牙耳機（' + def.label + '）：藍牙會慢 0.15–0.3 秒，聽到的自己會慢半拍、干擾唱歌。建議用有線耳機，或把這個關掉。';
-  } catch(e){}
-  say(msg);
+  $('optMonitor').checked = monitor.on;
+  $('monVol').value = monVol(); $('monVolTxt').textContent = monVol();
 }
+// 開耳返＝你戴著耳機，不需要防錄伴奏（兩個一起開會互相打架）→ 自動關掉，關耳返時恢復
+async function monitorSet(want, why){
+  const note = $('monNote'), say = t => { note.textContent = t || ''; note.hidden = !t; };
+  monitor.want = !!want;
+  if (!want){
+    monitorOff(); say(why);
+    if (sget('sing-mon-eco', false)){ sset('sing-mon-eco', false); if (!speakerOn()) await setSpeakerMode(true); }
+    toast(why || '耳返已關閉', 9000, 'now'); return;
+  }
+  if (!(await start())){ monitor.want = false; syncMonUI(); say('麥克風還沒開，開了才能聽到自己。'); return; }
+  if (speakerOn()){ sset('sing-mon-eco', true); await setSpeakerMode(false); }
+  if (!monitor.want) return;   // 等麥克風重開時又被關掉
+  if (!monitor.on && !monitorOn()){ await monitorSet(false, '麥克風沒開成功，耳返沒有打開。'); return; }
+  say(''); toast('耳返已打開：耳機裡聽得到自己', 1800, 'now');
+  try {
+    const outs = (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'audiooutput'), def = outs.find(x => x.deviceId === 'default') || outs[0];
+    if (def && /bluetooth|藍牙|airpods|buds|hands-free|wf-|wh-/i.test(def.label || '')){
+      const t = '你用的像是藍牙耳機，聽到的自己會慢半拍；換有線耳機會好很多。';
+      say(t); toast(t, 9000, 'err');
+    }
+  } catch(e){}
+}
+// 按鈕：第一次（或上次聽起來是喇叭外放）先問有沒有戴耳機，之後一按就開
+function monitorToggle(anchor){
+  if (monitor.on || monitor.want){ monitorSet(false); return; }
+  if (sget('sing-mon-ok', false)){ monitorSet(true); return; }
+  const a = anchor.getBoundingClientRect(), p = $('monPop'); closeFloats(); p.textContent = '';
+  const ok = btn('戴好了，打開', () => { p.hidden = true; sset('sing-mon-ok', true); monitorSet(true); });
+  p.append(el('span', null, '先戴上耳機，用喇叭會嘯叫'), ok);
+  p.hidden = false;
+  const r = p.getBoundingClientRect();
+  p.style.left = Math.round(Math.max(8, Math.min(a.left + a.width / 2 - r.width / 2, innerWidth - r.width - 8))) + 'px';
+  p.style.top = Math.round(a.top - r.height - 8 > 8 ? a.top - r.height - 8 : a.bottom + 8) + 'px';
+  ok.focus({preventScroll: true});
+}
+$('lmEarBtn').addEventListener('click', e => { e.stopPropagation(); monitorToggle(e.currentTarget); });
+$('monPop').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => { $('monPop').hidden = true; });
+_onReady(() => { if (sget('sing-mon-eco', false)){ sset('sing-mon-eco', false); sset('sing-speaker', true); $('optSpeaker').checked = true; } syncMonUI(); });   // 上次開著耳返就關網頁：防錄伴奏恢復
 
 
 // =====================================================================

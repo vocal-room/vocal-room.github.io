@@ -384,7 +384,7 @@ async function setSpeakerMode(want){
   want = !!want;
   sset('sing-speaker', want);
   const box = $('optSpeaker'); if (box) box.checked = want;
-  if (want && (monitor.on || sget('sing-monitor', false))) monitorSet(false, '防錄伴奏打開了：「耳機裡聽到自己」會嘯叫，已自動關掉。');
+  if (want && (monitor.on || monitor.want)) monitorSet(false, '防錄伴奏打開了，耳返已自動關掉。');
   const inTake = !!(ktv.rec || ui.state === 'singing');
   const iosHint = (want && isIOSDevice()) ? '（iPhone 若音樂變小聲可關防錄伴奏）' : '';
   if (inTake){
@@ -531,7 +531,7 @@ async function openMic(){
     chip.className='chip topIcoBtn mHideTop on'; ICO.set(chip, 'mic', ''); chip.title = st.speakerOn ? '麥克風已開啟（防錄伴奏模式，點擊關閉）' : '麥克風已開啟（點擊關閉）'; syncSingMicUI(); showMicErr(null);
     if (initEco && !st.speakerOn) toast('這個瀏覽器沒有開啟回音消除，外放模式沒有作用。', 7000);
     if (st.mode==='match') newTarget(true);
-    if (sget('sing-monitor', false) && !st.speakerOn) monitorOn(); else if (monitor.on) monitorOff();
+    if (monitor.want && !st.speakerOn) monitorOn(); else if (monitor.on) monitorOff();
     if (!st.looping){ st.looping = true; requestAnimationFrame(loop); }   // 重開麥克風（切外放模式）時不要多跑一個迴圈
     if (ui.state === 'ready'){ $('rdYou').textContent = ''; $('laneStartTip').hidden = true; }
     return true;
