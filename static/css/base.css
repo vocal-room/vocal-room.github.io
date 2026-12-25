@@ -384,10 +384,10 @@ select{background:var(--panel);border:1px solid var(--line2);border-radius:9px;p
 #rdMain.long{font-size:12px;letter-spacing:.02em}
 #rdMain.good{color:#c4ebd7;background:rgba(60,201,133,.09);border-color:rgba(60,201,133,.20)}
 #rdMain.good::before{background:#49c98f;box-shadow:0 0 8px rgba(73,201,143,.65)}
-#rdMain.warn{color:#f0d6a2;background:rgba(240,180,60,.09);border-color:rgba(240,180,60,.22)}
-#rdMain.warn::before{background:#e6b65c;box-shadow:0 0 8px rgba(230,182,92,.55)}
-#rdMain.bad{color:#f2b6b0;background:rgba(232,93,93,.10);border-color:rgba(232,93,93,.24)}
-#rdMain.bad::before{background:#e57a73;box-shadow:0 0 8px rgba(229,122,115,.55)}
+/* 唱偏不上色（白灰），只有唱準才有綠；紅色只留給錄音 */
+#rdMain:is(.warn,.bad){color:#e6eaf5;background:rgba(226,232,246,.12);border-color:rgba(226,232,246,.28)}
+#rdMain:is(.warn,.bad)::before{background:#e2e8f6;box-shadow:0 0 8px rgba(226,232,246,.55)}
+.lyline .dot:is(.warn,.bad){background:#e2e8f6}
 #rdMain.stale,#laneCue.stale{color:var(--dim);background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
 #rdMain.stale::before,#laneCue.stale::before{background:var(--dim);box-shadow:none}
 #rdMain.accent{color:#cddcff;background:rgba(124,155,255,.10);border-color:rgba(124,155,255,.24)}

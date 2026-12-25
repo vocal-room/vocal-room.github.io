@@ -2601,7 +2601,7 @@ function ktvFrame(midi, now, fr){
   // singing an octave below/above the target is fine: say so once it lasts 2 s
   if (fold && !listen){ if (ui.octSign !== fold){ ui.octSign = fold; ui.octSince = now; } if (now - ui.octSince > 2000){ const c = $('octChip'); c.textContent = fold < 0 ? '你唱低八度，沒問題 ✓' : '你唱高八度，沒問題 ✓'; c.hidden = false; } }
   else if (!fold){ if (ui.octSign !== 0){ ui.octSign = 0; ui.octSince = now; } if (now - ui.octSince > 1200) $('octChip').hidden = true; }
-  // 線離彩帶多遠＝你跟原唱差多少（就是拿來判斷的那個 err），所以位置和顏色永遠一致：在彩帶上就是綠的，離開就是橘的。
+  // 線離彩帶多遠＝你跟原唱差多少（就是拿來判斷的那個 err），所以位置和顏色永遠一致：在彩帶上就是綠的，離開就是白的。
   // 彩帶畫在整數音上、原唱實際常差零點幾個音，直接畫你的音高會「離得遠卻是綠的」。只管畫面；下面的 takePts 和分數用原本的音高。換字換音時用 45 毫秒滑過去，跟彩帶的轉彎一樣，不會跳
   const tm = tgt && tgt.conf === 'high' ? tgt.midi + ktv.melShift : null, v = ui.vd, at = tm != null ? tm + err / 100 : shown;
   v.m = v.t == null || now - v.t > 150 ? at : v.m + (at - v.m) * (1 - Math.exp((v.t - now) / 45)); v.t = now;

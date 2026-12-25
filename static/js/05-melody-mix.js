@@ -964,7 +964,7 @@ function drawLaneKtvBand(g, o){
     }
     if (g.font !== mainFont) g.font = mainFont;
     let sungC = col.sung;
-    if (f > 0 && marks && hasWords){   // 唱過的字：綠／橘＝你唱得怎樣，沒評分的留白；正在唱的字評滿 0.3 秒就先上色，不用等唱完
+    if (f > 0 && marks && hasWords){   // 唱過的字：唱準變綠，唱偏和沒評分的留白；正在唱的字評滿 0.3 秒就先上色，不用等唱完
       const mk = wordMk(k, it.wi), s = ktv.wstats[k] && ktv.wstats[k][it.wi];
       if (mk && (f >= 1 || s.n >= 18)) sungC = MK[mk];
     }
@@ -1343,7 +1343,7 @@ function _getLaneCssSize(cv){
   return _laneSize;
 }
 const _pianoCache = { cv: null, ctx: null, key: '' };
-const _hitSrcBuf = [], HIT_INK = [['ok', '104,222,164', .44], ['off', '255,152,82', .46]];   // 音條上唱準／唱偏的顏色：半透明疊在音條上，你的亮線畫在上面才跳得出來
+const _hitSrcBuf = [], HIT_INK = '104,222,164', HIT_AL = .44;   // 音條上唱準的顏色（唱偏不上色）：半透明疊在音條上，你的亮線畫在上面才跳得出來
 const _nowGlowCache = { key: '', grd: null };
 // 音高條顯示範圍：跟著「畫面前後要唱的音＋你正在唱的音」平滑擴展／收縮。
 // 動態鎖定 14～22 半音，讓每半音保底 16～26px 呼吸高度；離主音域一個八度以上或孤立離群虛線音不拉範圍（改用柔和 ▲▼ 提示）。
@@ -1784,8 +1784,8 @@ function drawLane(now){
       const pts = ktv.pts;
       for (let pi = 0; pi < pts.length; pi++){
         const p = pts[pi];
-        const ok = p.cls === 'good', off = !p.mv && (p.cls === 'warn' || p.cls === 'bad');
-        if ((ok || off) && p.lt != null && p.lt >= t0 - 0.6 && p.lt <= t1 + 0.6) _hitSrcBuf.push({lt: p.lt, ok, off});
+        const ok = p.cls === 'good';
+        if (ok && p.lt != null && p.lt >= t0 - 0.6 && p.lt <= t1 + 0.6) _hitSrcBuf.push({lt: p.lt, ok});
       }
       hitSrc = _hitSrcBuf;
     }
@@ -1991,13 +1991,13 @@ function drawLane(now){
       g.strokeStyle = barGrad.edge; g.lineWidth = coreH; g.stroke();
       g.globalCompositeOperation = 'destination-out'; g.strokeStyle = '#000'; g.lineWidth = inH; g.stroke();
       g.globalCompositeOperation = 'source-over'; g.strokeStyle = barGrad.fill; g.stroke();
-      // 唱準變綠、唱偏變橘：合併成幾個區間，整條樂句每種顏色只重畫 1 次（取代原本逐點重畫 100+ 次造成嚴重掉幀）
-      if (lt >= phStart && hitSrc.length) for (const [key, rgb, al] of HIT_INK){
+      // 只有唱準的地方變綠，唱偏維持音條原色：合併成幾個區間，整條樂句只重畫 1 次（取代原本逐點重畫 100+ 次造成嚴重掉幀）
+      if (lt >= phStart && hitSrc.length){
         const segs = [];
         const halfW = 2.5 * dpr, joinW = Math.max(2*dpr, x(0.1) - x(0));   // 斷不到 0.1 秒的補起來（線的顏色照樣看得出來）
         for (let hiIdx = 0; hiIdx < hitSrc.length; hiIdx++){
           const p = hitSrc[hiIdx];
-          if (p[key] && p.lt >= phStart && p.lt <= phEnd){
+          if (p.ok && p.lt >= phStart && p.lt <= phEnd){
             const xL = x(p.lt) - halfW, xR = xL + halfW * 2;
             const prev = segs.length ? segs[segs.length - 1] : null;
             if (prev && xL <= prev[1] + joinW) prev[1] = Math.max(prev[1], xR);
@@ -2009,8 +2009,8 @@ function drawLane(now){
           const gx0 = segs[0][0], gw = Math.max(1, segs[segs.length - 1][1] - gx0), grd = g.createLinearGradient(gx0, 0, gx0 + gw, 0);
           for (const [a, b] of segs){
             const r = Math.min(9*dpr, (b - a) / 2), at = v => Math.max(0, Math.min(1, (v - gx0) / gw));
-            grd.addColorStop(at(a), 'rgba(' + rgb + ',0)'); grd.addColorStop(at(a + r), 'rgba(' + rgb + ',' + al + ')');
-            grd.addColorStop(at(b - r), 'rgba(' + rgb + ',' + al + ')'); grd.addColorStop(at(b), 'rgba(' + rgb + ',0)');
+            grd.addColorStop(at(a), 'rgba(' + HIT_INK + ',0)'); grd.addColorStop(at(a + r), 'rgba(' + HIT_INK + ',' + HIT_AL + ')');
+            grd.addColorStop(at(b - r), 'rgba(' + HIT_INK + ',' + HIT_AL + ')'); grd.addColorStop(at(b), 'rgba(' + HIT_INK + ',0)');
           }
           g.strokeStyle = grd; g.stroke();
         }
@@ -2126,7 +2126,7 @@ function drawLane(now){
     const rmSubLane = rmOnLane && typeof romajiIsSubMode === 'function' && romajiIsSubMode();
     drawLaneKtvBand(g, { W, H, padL, lyBand, dpr, font, small, fs: rmOnLane ? Math.round((small ? 19 : 26) * dpr) : lyFs, origFs: Math.round((small ? 10.5 : 11.5) * dpr),
       yb: Math.round(H - (small ? 24 : 35)*dpr), cx: d || sz.cx == null ? null : sz.cx * dpr, ltLy: ltLy ?? lt, rmOn: rmOnLane, rmSub: rmSubLane, marks: ui.state === 'singing' || ui.state === 'drill' || (ui.state === 'ready' && st.started),
-      MK: {good: '#8cebbd', warn: '#ffb070', bad: '#ffb070'},
+      MK: {good: '#8cebbd', warn: '#e6eaf5', bad: '#e6eaf5'},
       col: { sung: '#ffffff', unsung: 'rgba(226,232,246,.46)', next: 'rgba(226,232,246,.55)', sub: 'rgba(176,192,218,.78)', subNow: 'rgba(232,240,255,.94)', dots: '#f5c542' } });
   }
   g.restore();
@@ -2142,7 +2142,7 @@ function drawLane(now){
     if (tgtNow && tgtNow.midi != null) activeRefM = Math.round(tgtNow.midi + (ktv.melShift || 0));
   }
   const activeYouM = (useNoteName && st.disp != null && st.started) ? Math.round(st.disp) : null;
-  const youCol = /^(warn|bad)$/.test(ui.vd.cls || '') ? '#ff9a4d' : '#3ccf8a';   // 鋼琴鍵邊的小色條跟音高線同一個判斷
+  const youCol = /^(warn|bad)$/.test(ui.vd.cls || '') ? '#e6eaf5' : '#3ccf8a';   // 鋼琴鍵邊的小色條跟音高線同一個判斷
   const pKey = [laneSongMid(), th.theme, pW, keyAreaH, lo, hi, Math.round(vHi * 100), K, st.keyKnown ? 1 : 0, useNoteName ? 0 : 1, Math.round(top), Math.round(rowH * 10), pingM, activeRefM, activeYouM, activeYouM == null ? '' : youCol, small ? 1 : 0].join('|');
   if (_pianoCache.key !== pKey || !_pianoCache.cv){
     const labelFs = (small ? 9.5 : 10.5) * dpr;
@@ -2338,7 +2338,7 @@ function drawLane(now){
     g.fillRect(lx, ly, lw, Math.max(0, nowBot - ly));
   }
   if (!st.analyser){ flushLbl(); if (!d) _laneEdgeFade(g, padL, W, H - lyBand, dpr); return; }
-  const col = {good:'#b9ffdc', warn:'#ffc48f', bad:'#ffc48f', neutral:'#c9d3e3', tail:'#c9d3e3', slide:'#ff9a4d'};   // tail＝音的收尾不判斷（跟其他不判斷一樣白灰，只留一種）、slide＝你開口滑上來（黃；紫色只給原唱）
+  const col = {good:'#b9ffdc', warn:'#e6eaf5', bad:'#e6eaf5', neutral:'#c9d3e3', tail:'#c9d3e3', slide:'#e6eaf5'};   // tail＝音的收尾不判斷（跟其他不判斷一樣白灰，只留一種）、slide＝你開口滑上來（黃；紫色只給原唱）
   const yC = m => y(Math.max(vLo, Math.min(vHi, m)));
   const clipTop = topPad, clipBot = H - lyBand;
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -2514,7 +2514,7 @@ function drawLane(now){
       }
       if (cue && ui.cueM != null){
         const s = (cue.startsWith('偏低') ? '▲ ' : cue.startsWith('偏高') ? '▼ ' : '') + cue.split('・').pop() + (ui.cueFar ? '' : '一點'), tx = xMe + 24*dpr, ty = glyphY(yC(ui.cueM) + 36*dpr);
-        g.font = '700 ' + (19*dpr) + 'px ' + font; g.lineJoin = 'round'; g.lineWidth = 5*dpr; g.strokeStyle = 'rgba(14,14,18,.9)'; g.strokeText(s, tx, ty); g.fillStyle = '#ffb27a'; g.fillText(s, tx, ty);
+        g.font = '700 ' + (19*dpr) + 'px ' + font; g.lineJoin = 'round'; g.lineWidth = 5*dpr; g.strokeStyle = 'rgba(14,14,18,.9)'; g.strokeText(s, tx, ty); g.fillStyle = '#e6eaf5'; g.fillText(s, tx, ty);
       }
     } else if (last.tgt != null && ui.offSince && now - ui.offSince > 300){   // off target for a while: an arrow toward the target
       const up = last.tgt > last.m; g.font = '700 '+(18*dpr)+'px '+font; g.textAlign = 'center'; g.fillStyle = dotCol; g.fillText(up ? '▲' : '▼', xMe, glyphY(yy + (up ? -22 : 23)*dpr)); g.textAlign = 'left';

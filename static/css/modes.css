@@ -1459,10 +1459,9 @@
     color:#fff;
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
   }
-  #lyView .lyline .dot{width:7px;height:7px;flex:0 0 7px;background:rgba(255,255,255,.16)}
+  #lyView .lyline .dot{width:7px;height:7px;flex:0 0 7px}
+  #lyView .lyline .dot:not(.warn,.bad){background:rgba(255,255,255,.16)}
   #lyView .lyline .dot.good{background:var(--good)}
-  #lyView .lyline .dot.warn{background:var(--warn)}
-  #lyView .lyline .dot.bad{background:var(--bad)}
   #lyView .lyline .relNote.out{
     width:6px;
     height:6px;
@@ -3148,10 +3147,6 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   & #lmBgArt::after{background:radial-gradient(ellipse 62% 78% at 40% 40%,var(--glow1),var(--glow2) 55%,transparent 84%),#0b0c10}
   --glow1:rgba(var(--vinyl-rgb),.34);--glow2:rgba(var(--vinyl-rgb),.12);   /* 只借封面的色相，亮度和濃度固定：封面再暗，光還是看得到 */
   @supports (color:oklch(from red l c h)){--glow1:oklch(from rgb(var(--vinyl-rgb)) .6 min(calc(c*1.5),.1) h / .25);--glow2:oklch(from rgb(var(--vinyl-rgb)) .5 min(calc(c*1.5),.09) h / .1)}
-  --off:255,154,77;   /* 唱偏一律用橘色系；紅色只留給錄音 */
-  & #rdMain:is(.warn,.bad):not(.stale){color:#ffcda6;background:rgba(var(--off),.12);border-color:rgba(var(--off),.28)}
-  & #rdMain:is(.warn,.bad):not(.stale)::before{background:rgb(var(--off));box-shadow:0 0 8px rgba(var(--off),.55)}
-  & #lmSingLy .lyline .dot:is(.warn,.bad){background:rgb(var(--off))}
   & #lmFocusBtn span{visibility:hidden}   /* 只留圖示；寬度不變，跟吉他譜頁同一個位置、同一個大小 */
   /* 控制列：跟視訊通話那排一樣，每顆都是圓圖示＋下面一行字。開著＝亮底白圖示白字，關著＝只剩一圈細框，不能按＝整顆變淡（不用整顆白底，才不會比歌詞和「開始唱」還搶眼）；整排唯一有顏色的是「開始唱」。
      聲音（麥克風、原唱、伴奏、導唱、防錄伴奏、Key、倍速、更多）｜上一句、暫停、下一句、開始唱｜只練這句、歌詞對時、從頭唱、查看分析。每格寬度固定，換字換狀態都不會推到別人 */
@@ -3267,7 +3262,7 @@ body.hasMiniDock #plView.selOn{padding-bottom:230px}
   & #lsMic i::before{content:'';position:absolute;inset:0;background:rgba(236,240,248,.85);transform-origin:0 50%;transform:scaleX(calc(var(--lv,0) / 12))}
   & #laneTop #kVerdict{display:none !important}   /* 上一句的結果已經寫成百分比，不用再一個「穩」 */
   & #lmArtist :is(.smSep,.smAlbum,.smPlain){display:none}   /* 專輯名在歌詞頁看得到；這裡只留歌手 */
-  & #miniProgFill{background:rgba(236,240,248,.7)}   /* 綠和橘只留給音準 */
+  & #miniProgFill{background:rgba(236,240,248,.7)}   /* 綠只留給唱準 */
   /* 音高條：沒有外框沒有底色；上緣一排只有小字 */
   & #lmSingHost #stripRow{border:none;border-radius:0;background:none}
   & #lmSingHost #laneWrap{background:none}

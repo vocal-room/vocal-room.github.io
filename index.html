@@ -10,9 +10,9 @@
 // 首屏零閃爍：在樣式渲染前同步套用目前帳號的客製化主題、密度與歌詞字級（0ms，零重繪）
 (function(){try{var d=document.documentElement,u=localStorage.getItem('sing-user')||'';try{u=JSON.parse(u);}catch(e){}if(u&&typeof u==='object')u=u.id||'';u=typeof u==='string'&&/^[a-z0-9_-]{1,32}$/.test(u.trim())?u.trim():'me';var g=function(k){var v=localStorage.getItem('u:'+u+':'+k);if(v==null&&u==='me')v=localStorage.getItem(k);if(v!=null){try{var p=JSON.parse(v);if(typeof p==='string')return p;}catch(e){}}return v;};var t=g('sing-ui-theme'),n=g('sing-ui-density'),l=g('sing-ui-lysize'),c=g('sing-ui-cover')||'sleeve';if(t)d.dataset.theme=t;if(n)d.dataset.density=n;if(l)d.dataset.lysize=l;if(c)d.dataset.cover=c;}catch(e){}})();
 </script>
-<link rel="stylesheet" href="/static/css/base.css?v=64955cd0">
+<link rel="stylesheet" href="/static/css/base.css?v=94de05c1">
 <link rel="stylesheet" href="/static/css/views.css?v=3032bb3b">
-<link rel="stylesheet" href="/static/css/modes.css?v=2faa3b57">
+<link rel="stylesheet" href="/static/css/modes.css?v=0a64dba1">
 <link rel="stylesheet" href="/static/css/chords.css?v=1fcbaf63">
 <link rel="stylesheet" href="/static/css/mascot.css?v=7f597c8b">
 <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=bf39dc75">
@@ -241,7 +241,7 @@
 
     <section id="stripRow" hidden>
       <div id="laneTop">
-        <span id="laneTip">聲音跟著彩帶高低走，唱準變綠、偏了變橘</span>
+        <span id="laneTip">聲音跟著彩帶高低走，唱準就變綠</span>
         <div id="focusBar" hidden><span id="kFocus"></span></div>
         <span class="laneChip" id="noRefChip" hidden>這首還沒有標準音</span>
         <button id="topSpeakerBtn" type="button" aria-pressed="false" title="防錄伴奏：用喇叭唱時打開，音高線不會被喇叭的歌帶著跑；錄音不變"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg><span class="sp-full">防錄伴奏：關</span><span class="sp-short">防伴奏：關</span></button>
@@ -275,7 +275,7 @@
         <div id="laneCue" aria-hidden="true"></div>
         <div id="blindCover" hidden></div>
       </div>
-        <div id="techLegend" hidden><span id="legLine"><span id="legBox"><b class="lgSolid">▭</b> 實心＝標準音(計分)　<b class="lgDash">┄</b> 虛線＝氣音/弱音(不扣分)　<b style="color:#d2b4ff">♪</b> 原唱加唱　</span><span id="legYou">你的線 <b style="color:#3ccf8a">綠</b>準 <b style="color:#ff9a4d">橘</b>偏了</span></span><div id="legMore" hidden><div><b>實線條 vs 虛線框差在哪？</b> 實心藍條＝原唱音高明確、會計分（唱完卡片同色）；灰色虛線框＝氣音、過渡或音高較模糊的字，僅供對照參考、<b>不判斷也不扣分</b>；<b style="color:#d2b4ff">紫虛線 ♪</b>＝歌詞沒寫但原唱有唱的重複／加唱音（不計分，可自由跟唱）。</div><div><b>滑鼠左右拖曳音高條</b>：可直接微調時間點，放開立刻從該處開唱！</div><div>你的線：黃也可能是開口滑上來；<b style="color:#c9d3e3">白</b>＝這裡不判斷；<b style="color:#f0b43c">▲▼</b>＝往這邊修。</div><div>需要研究原唱真實滑音與轉音走勢時，可在「設定」開啟 <b style="color:#c896ff">顯示原唱音高線（紫色細線）</b>。</div><div id="legTech"><b style="color:#c896ff">╱</b> 滑上去　<b style="color:#c896ff">╲</b> 收尾往下　<b style="color:#c896ff">〰</b> 顫音　<b style="color:#c896ff">⌇</b> 轉音　<b style="color:#c896ff">━</b> 長音（紫色＝原唱的唱法，不是你的錯；設定裡可以關掉符號）</div><div>最下面一排是歌詞：亮白加底線＝唱到這裡，唱過的字變綠／黃／紅＝你唱得怎樣。</div></div></div>
+        <div id="techLegend" hidden><span id="legLine"><span id="legBox"><b class="lgSolid">▭</b> 實心＝標準音(計分)　<b class="lgDash">┄</b> 虛線＝氣音/弱音(不扣分)　<b style="color:#d2b4ff">♪</b> 原唱加唱　</span><span id="legYou">你的線 <b style="color:#3ccf8a">綠</b>準 <b style="color:#e6eaf5">白</b>還沒對上</span></span><div id="legMore" hidden><div><b>實線條 vs 虛線框差在哪？</b> 實心藍條＝原唱音高明確、會計分（唱完卡片同色）；灰色虛線框＝氣音、過渡或音高較模糊的字，僅供對照參考、<b>不判斷也不扣分</b>；<b style="color:#d2b4ff">紫虛線 ♪</b>＝歌詞沒寫但原唱有唱的重複／加唱音（不計分，可自由跟唱）。</div><div><b>滑鼠左右拖曳音高條</b>：可直接微調時間點，放開立刻從該處開唱！</div><div>你的線：<b style="color:#3ccf8a">綠</b>＝唱準；白＝偏了，或這裡不判斷；圓點旁出現 <b>▲▼</b>＝真的偏了，往這邊修。</div><div>需要研究原唱真實滑音與轉音走勢時，可在「設定」開啟 <b style="color:#c896ff">顯示原唱音高線（紫色細線）</b>。</div><div id="legTech"><b style="color:#c896ff">╱</b> 滑上去　<b style="color:#c896ff">╲</b> 收尾往下　<b style="color:#c896ff">〰</b> 顫音　<b style="color:#c896ff">⌇</b> 轉音　<b style="color:#c896ff">━</b> 長音（紫色＝原唱的唱法，不是你的錯；設定裡可以關掉符號）</div><div>最下面一排是歌詞：亮白加底線＝唱到這裡，唱過的字變綠＝唱準了。</div></div></div>
     </section>
     <section id="lyrics" hidden aria-live="polite">
       <div id="readout" aria-live="polite">
@@ -814,9 +814,9 @@
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=893e691e"></script>
 <script src="/static/js/02-pitch-core.js?v=c3035b1a"></script>
-<script src="/static/js/03-player-lyrics.js?v=9f576122"></script>
+<script src="/static/js/03-player-lyrics.js?v=000246cc"></script>
 <script src="/static/js/04-take-review.js?v=b1fadae5"></script>
-<script src="/static/js/05-melody-mix.js?v=02ee9b04"></script>
+<script src="/static/js/05-melody-mix.js?v=0daefd0e"></script>
 <script src="/static/js/echo-core.js?v=c22b1b07"></script>
 <script src="/static/js/05b-echo.js?v=fb3584b5"></script>
 <script src="/static/js/06-home-records.js?v=059c6740"></script>
