@@ -372,21 +372,17 @@ function yin(buf, sr, thresh = 0.15, maxF = 1100){
 function isIOSDevice(){
   try { return /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch(e){ return false; }
 }
-// 防錄伴奏（回音消除）：手機／觸控窄螢幕預設開啟，桌機預設關閉；使用者手動切換後寫入 localStorage 記住
-function speakerDefault(){
-  return true;
-}
-function speakerOn(){
-  const saved = sget('sing-speaker', null);
-  return saved == null ? speakerDefault() : !!saved;
-}
+// 防錄伴奏（回音消除）：所有人、所有裝置預設關（12-25：開著時聲音會斷斷續續，很多人不知道是它造成的）；自己打開才記住
+// v2：舊的 sing-speaker 不再讀，以前開著的人也一律回到關
+const SPEAKER_KEY = 'sing-speaker-v2';
+function speakerOn(){ return !!sget(SPEAKER_KEY, false); }
 async function setSpeakerMode(want){
   want = !!want;
-  sset('sing-speaker', want);
+  sset(SPEAKER_KEY, want);
   const box = $('optSpeaker'); if (box) box.checked = want;
   if (want && (monitor.on || monitor.want)) monitorSet(false, '防錄伴奏打開了，耳返已自動關掉。');
   const inTake = !!(ktv.rec || ui.state === 'singing');
-  const iosHint = (want && isIOSDevice()) ? '（iPhone 若音樂變小聲可關防錄伴奏）' : '';
+  const iosHint = (want && isIOSDevice()) ? '（iPhone 音樂也可能變小聲）' : '';
   if (inTake){
     let applied = false;
     try {
@@ -413,7 +409,7 @@ async function setSpeakerMode(want){
   }
   if (ui.state === 'ready' || ui.state === 'singing') renderTransport();
   syncTopSpeakerBtn();
-  toast(want ? ('防錄伴奏已開啟：外放練唱不容易錄到伴奏' + iosHint) : '防錄伴奏已關閉：戴耳機練音質最準', 2500, 'now');
+  toast(want ? ('防錄伴奏已開啟，聲音若斷斷續續請關掉' + iosHint) : '防錄伴奏已關閉：聲音最完整，建議戴耳機', 2500, 'now');
   return true;
 }
 function syncTopSpeakerBtn(){
@@ -422,7 +418,7 @@ function syncTopSpeakerBtn(){
   const spOn = speakerOn();
   b.classList.toggle('on', spOn);
   b.setAttribute('aria-pressed', spOn ? 'true' : 'false');
-  b.title = spOn ? '防錄伴奏已開啟（點擊可關閉；iPhone 若音樂變小聲可關閉）' : '防錄伴奏已關閉（點擊可開啟，外放較不易錄到伴奏）';
+  b.title = spOn ? '防錄伴奏開著：聲音斷斷續續或音樂變小聲時，點這裡關掉' : '防錄伴奏關著（建議）：用喇叭唱、伴奏被錄進去時才開，聲音可能會斷斷續續';
   b.textContent = '';
   const ic = ICO.node('shield');
   if (ic) b.appendChild(ic);

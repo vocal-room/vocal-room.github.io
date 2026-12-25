@@ -120,7 +120,7 @@ function uMigrate(store, stamp){
   return n;
 }
 // 新使用者第一次進來：耳機延遲、音量、分離人聲、外放、技巧符號從 me 複製當起點（練習紀錄、看過的提示不複製）
-const SEED_KEYS = ['sing-lat', 'sing-vol', 'sing-sep', 'sing-speaker', 'sing-tech'];
+const SEED_KEYS = ['sing-lat', 'sing-vol', 'sing-sep', 'sing-tech'];
 function uSeed(store, uid){
   if (!uid || uid === 'me') return 0;
   const flag = 'u:' + uid + ':sing-seeded';

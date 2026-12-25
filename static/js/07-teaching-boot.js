@@ -308,7 +308,7 @@ function renderEarTip(){
     e.querySelectorAll(':scope > .ico, :scope > .etTxt').forEach(n => n.remove());
     const ic = ICO.node('headphone'); if (ic) e.insertBefore(ic, e.firstChild);
     const s = el('span', 'etTxt', txt); e.insertBefore(s, sp && sp.parentElement === e ? sp : null);
-    e.title = '防錄伴奏開：喇叭的音樂比較不會被麥克風錄進去（用喇叭外放時開）。戴耳機時關掉，你的聲音收得最原汁原味，分數最準。';
+    e.title = '防錄伴奏開：喇叭的音樂比較不會被麥克風錄進去（用喇叭外放時開）。戴耳機時關掉，你的聲音收得最原汁原味，分數最準。打開後聲音可能會斷斷續續。';
   }
 }
 // ---- 6. 外放提醒：開唱後、前奏時，麥克風音量跟著音樂一起變大＝音樂從喇叭出來 ----
@@ -378,11 +378,11 @@ async function monitorSet(want, why){
   monitor.want = !!want;
   if (!want){
     monitorOff(); say(why);
-    if (sget('sing-mon-eco', false)){ sset('sing-mon-eco', false); if (!speakerOn()) await setSpeakerMode(true); }
+    if (sget('sing-mon-eco-v2', false)){ sset('sing-mon-eco-v2', false); if (!speakerOn()) await setSpeakerMode(true); }
     toast(why || '耳返已關閉', 9000, 'now'); return;
   }
   if (!(await start())){ monitor.want = false; syncMonUI(); say('麥克風還沒開，開了才能聽到自己。'); return; }
-  if (speakerOn()){ sset('sing-mon-eco', true); await setSpeakerMode(false); }
+  if (speakerOn()){ sset('sing-mon-eco-v2', true); await setSpeakerMode(false); }
   if (!monitor.want) return;   // 等麥克風重開時又被關掉
   if (!monitor.on && !monitorOn()){ await monitorSet(false, '麥克風沒開成功，耳返沒有打開。'); return; }
   say(''); toast('耳返已打開：耳機裡聽得到自己', 1800, 'now');
@@ -410,7 +410,7 @@ function monitorToggle(anchor){
 $('lmEarBtn').addEventListener('click', e => { e.stopPropagation(); monitorToggle(e.currentTarget); });
 $('monPop').addEventListener('click', e => e.stopPropagation());
 document.addEventListener('click', () => { $('monPop').hidden = true; });
-_onReady(() => { if (sget('sing-mon-eco', false)){ sset('sing-mon-eco', false); sset('sing-speaker', true); $('optSpeaker').checked = true; } syncMonUI(); });   // 上次開著耳返就關網頁：防錄伴奏恢復
+_onReady(() => { if (sget('sing-mon-eco-v2', false)){ sset('sing-mon-eco-v2', false); sset(SPEAKER_KEY, true); $('optSpeaker').checked = true; } syncMonUI(); });   // 上次開著耳返就關網頁：防錄伴奏恢復
 
 
 // =====================================================================
