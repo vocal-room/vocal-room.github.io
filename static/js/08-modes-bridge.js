@@ -3065,7 +3065,6 @@ function mountSingInListen(on){
     if (typeof PerfSched !== 'undefined' && PerfSched.wake) PerfSched.wake(true);
   }
   placeLyView();
-  if (typeof syncMicEco === 'function') syncMicEco();
   syncLmFocusUI();
   syncListenPlayerUI();
 }

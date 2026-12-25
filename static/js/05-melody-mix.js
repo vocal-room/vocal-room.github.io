@@ -1028,7 +1028,7 @@ function drawLaneKline(now){
   const padL = (small ? 50 : 66) * dpr, font = _getLaneFont();
   const d = ui.state === 'drill' ? ktv.drill : null;
   // 音高條、標準音與播放頭一律跟著「耳朵聽到的音樂」0ms 走；你的麥克風聲音會晚 ui.lat 才收到，所以只把你的線條／圓點往左移 ui.lat 對齊音樂時間（評分本身不變）
-  const meLagK = (st.analyser && st.started && isFinite(ui.lat)) ? ui.lat : 0;
+  const meLagK = (st.analyser && st.started) ? micLag() : 0;
   let lt = ltNow({ micLag: false });
   let ltLy = lt;
   if (ui.state === 'ready' && !ktv.playing && (lt == null || lt < 0.25) && ktv.times && ktv.times.length){
@@ -1638,7 +1638,7 @@ function drawLane(now){
   const d0 = ui.state === 'drill' ? ktv.drill : null;
   // 統一時間基準：音高條、標準音、播放頭與底部歌詞一律 0ms 跟著耳朵聽到的音樂（與歌詞頁同一個時鐘）；
   // 麥克風收音會晚 ui.lat，只把「你唱的線條／圓點」往左移 ui.lat 對齊音樂時間（評分仍用 lt − ui.lat，完全不變）
-  const meLag = (st.analyser && st.started && isFinite(ui.lat)) ? ui.lat : 0;
+  const meLag = (st.analyser && st.started) ? micLag() : 0;
   let lt = ltNow({ micLag: false });
   let ltLy = lt;
   if (ui.laneScrub && isFinite(ui.laneScrub.curT)){
@@ -2737,7 +2737,7 @@ const mix = {
   pollTimer: 0, lastVid: ''
 };
 function mixNeedStems(){
-  return !!(mix.aiMode || mix.keyShift !== 0 || !mix.vocOn || !mix.instOn || mix.vocVol < 0.99 || mix.instVol < 0.99);
+  return !!(echoNeedStems() || mix.aiMode || mix.keyShift !== 0 || !mix.vocOn || !mix.instOn || mix.vocVol < 0.99 || mix.instVol < 0.99);
 }
 const MIX_RATE_MIN = 0.5, MIX_RATE_MAX = 1.5, MIX_RATE_STEP = 0.05;
 const MIX_RATES = Array.from({ length: Math.round((MIX_RATE_MAX - MIX_RATE_MIN) / MIX_RATE_STEP) + 1 }, (_, i) => Math.round((MIX_RATE_MIN + i * MIX_RATE_STEP) * 20) / 20);
@@ -2853,13 +2853,9 @@ async function mixEnsurePitchGraph(){
   if (!mix.pitchGraph){
     if (!ctx.audioWorklet) return null;
     try {
-      if (!mix._pwLoaded){
-        const blob = new Blob([PITCH_WORKLET_CODE], { type: 'application/javascript' });
-        const url = URL.createObjectURL(blob);
-        await ctx.audioWorklet.addModule(url);
-        URL.revokeObjectURL(url);
-        mix._pwLoaded = true;
-      }
+      if (!mix._pwLoad) mix._pwLoad = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PITCH_WORKLET_CODE], { type: 'application/javascript' })));
+      await mix._pwLoad;
+      if (mix.pitchGraph) return mixEnsurePitchGraph();   // 等載入時別人（升降 Key、防錄伴奏）先建好了：一個音軌只能接一次，不能建第二份
       const node = new AudioWorkletNode(ctx, 'pitch-shifter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       const vocG = ctx.createGain(), instG = ctx.createGain(), aiG = ctx.createGain();
       vocG.connect(node); instG.connect(node); aiG.connect(node);
@@ -2869,7 +2865,7 @@ async function mixEnsurePitchGraph(){
       node.connect(lim); lim.connect(ctx.destination);
       mix.pitchGraph = { ctx, node, vocG, instG, aiG, lim, wired: new WeakMap() };
     } catch(e){
-      return null;
+      mix._pwLoad = null; return null;
     }
   }
   const pg = mix.pitchGraph;
@@ -3502,7 +3498,6 @@ function renderMixPop(){
   bGuide.onclick = () => {
     mix.guideOn = !mix.guideOn;
     if (!mix.guideOn) mixStopGuide();
-    if (mix.guideOn && speakerOn()) toast('提示：戴耳機開「音名導唱」最準，外放容易被麥克風收回', 3000, 'now');
     mixUpdateBtn();
     renderMixPop();
   };

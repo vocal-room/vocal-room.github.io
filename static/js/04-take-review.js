@@ -368,7 +368,6 @@ async function beginTake(solo, opts){
     if (!solo && keep) cap = captureFrom(keep);
     else stopTracks(keep);
     if (!st.started && !(await start())){ if (!solo) pauseSong(); renderTransport(); dropCapture(cap); return; }   // 新手 12-04：麥克風開不了就把音樂停下（不然看起來像在錄）
-    await syncMicEco(true);
     if (!ktv.server){ if (unlockedPlay) pauseSong(); toast('要用「開啟練唱調音器」打開，錄音才能自動分析。'); dropCapture(cap); return; }
     closeFloats(); stopPlayback(); drillRecStop(true); demoReset();
     const mime = pickMime(), chunks = [];
@@ -442,7 +441,6 @@ function cancelTake(opts){
   ktv.chunks = [];
   ktv.paused = null;
   ktv.ending = false;
-  syncMicEco(false);
   ktv.retestTake = null;
   ktv.leakProbe = null;
   ktv.leakGuess = null;
@@ -472,7 +470,6 @@ function endTake(opts){
   const inSingNow = !!(ui.listenSingTab && !ui.other && ui.listenMode);
   const keepPlaying = silentSwitch || bgOnly || (!showReview && ui.listenMode && !inSingNow);
   ktv.ending = true;
-  syncMicEco(false);
   if (ktv.paused){ ktv.pausedMs += performance.now() - ktv.paused; ktv.paused = null; }
   const rec = ktv.rec, chunks = ktv.chunks, id = ktv.takeSeq, song = ktv.song, key = (st.keyAuto && ktv.melody && Number.isInteger(ktv.melody.key)) ? ktv.melody.key : (st.keyKnown ? st.key : ''), kauto = st.keyAuto ? 1 : 0, sync = ktv.sync.slice();
   const keyShift = (typeof mix !== 'undefined' && mix) ? (Math.round(mix.keyShift || 0) || 0) : 0;
@@ -2367,7 +2364,6 @@ function enterDrill(k, opts){
   const seq = ktv.loadSeq;
   start().then(ok => {
     if (!ok || ktv.rec || seq !== ktv.loadSeq || ui.other || ui.state === 'empty'){ demoStopAudio(); return; }
-    syncMicEco(true);
     stopPlayback(pre ? pre.audio : null); drillRecStop(true); restoreDrillLine(); revokeDrillUrls();
     if (drillAudio) drillAudio.pause();
     applyPendingMelody();
@@ -2635,7 +2631,6 @@ function nextDrillLine(k){
 }
 function exitDrill(){
   drillRecStop(true); restoreDrillLine(); demoStopAudio(); if (drillAudio) drillAudio.pause(); revokeDrillUrls();
-  syncMicEco(false);
   pauseSong(); const k = ktv.drill ? ktv.drill.k : null; ktv.drill = null;
   if (ktv.live){ setState('review'); renderReview(ktv.live); if (k != null) showLineCard(k); }
   else setState('ready');

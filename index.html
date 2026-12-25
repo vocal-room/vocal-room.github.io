@@ -244,7 +244,7 @@
         <span id="laneTip">聲音跟著彩帶高低走，唱準變綠、偏了變橘</span>
         <div id="focusBar" hidden><span id="kFocus"></span></div>
         <span class="laneChip" id="noRefChip" hidden>這首還沒有標準音</span>
-        <button id="topSpeakerBtn" type="button" aria-pressed="false" title="防錄伴奏：用喇叭唱、伴奏被錄進去時才開，聲音可能會斷斷續續"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg><span class="sp-full">防錄伴奏：關</span><span class="sp-short">防伴奏：關</span></button>
+        <button id="topSpeakerBtn" type="button" aria-pressed="false" title="防錄伴奏：用喇叭唱時打開，音高線不會被喇叭的歌帶著跑；錄音不變"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg><span class="sp-full">防錄伴奏：關</span><span class="sp-short">防伴奏：關</span></button>
         <button id="autoOctBtn" class="chip" type="button" hidden title="切換自動八度與原唱真實八度"></button>
         <button id="axisModeBtn" class="chip" type="button" title="切換左側鋼琴音階標示：Do Re Mi（唱名）或 C4／D#4（音名）">音名：Do</button>
         <button id="romajiBtn" class="chip" type="button" title="切換日文／台語羅馬拼音顯示">日文拼音：關</button>
@@ -632,8 +632,8 @@
     <div class="row" style="justify-content:space-between"><b>設定</b><button id="drawerClose">關閉</button></div>
     <fieldset><legend>耳機與聲音</legend>
       <label title="你的線總是比格子晚一點時選大一點">聲音延遲補償<select id="latSel"><option value="auto">自動（建議）</option><option value="0.12">有線耳機</option><option value="0.3">藍牙耳機</option><option value="0.05">幾乎無延遲</option></select></label>
-      <label class="row" title="預設關閉。用喇叭唱、伴奏被錄進去時才開；開著時聲音可能會斷斷續續，iPhone 音樂會變小聲"><input type="checkbox" id="optSpeaker"> <span>防錄伴奏（只在用喇叭唱時開，聲音可能會斷）</span></label>
-      <label class="row" title="在耳機裡聽到自己唱歌。要戴有線耳機；藍牙會慢半拍。打開時會先關掉防錄伴奏，關掉耳返就恢復"><input type="checkbox" id="optMonitor"> <span>耳返：耳機裡聽到自己（要有線耳機）</span></label>
+      <label class="row" title="預設關閉。用喇叭唱時打開，音高線不會被喇叭的歌帶著跑。錄音不處理，喇叭聲還是會錄進去；戴耳機最乾淨"><input type="checkbox" id="optSpeaker"> <span>防錄伴奏（用喇叭唱時開，只影響音高線）</span></label>
+      <label class="row" title="在耳機裡聽到自己唱歌。要戴有線耳機；藍牙會慢半拍"><input type="checkbox" id="optMonitor"> <span>耳返：耳機裡聽到自己（要有線耳機）</span></label>
       <div class="monRow"><span class="small">耳返音量</span><input type="range" id="monVol" min="0" max="100" value="60" aria-label="耳機裡自己的音量"><span class="small" id="monVolTxt">60</span></div>
       <div class="monRow" title="調整網站錄音時的麥克風收音增益（50%–200%，內建防爆音限制器）"><span class="small">麥克風音量</span><input type="range" id="micGainVol" min="50" max="200" step="5" value="100" aria-label="麥克風收音音量"><span class="small" id="micGainTxt">100%</span></div>
       <p class="small" id="monNote" hidden></p>
@@ -813,13 +813,15 @@
 <div id="uGate" hidden role="dialog" aria-modal="true" aria-label="使用者"><div id="uBox"></div></div>
 <div id="uMenu" hidden role="menu" aria-label="使用者選單"></div>
 <script src="/static/js/01-auth-icons.js?v=893e691e"></script>
-<script src="/static/js/02-pitch-core.js?v=d5bdad5a"></script>
-<script src="/static/js/03-player-lyrics.js?v=ba241aeb"></script>
-<script src="/static/js/04-take-review.js?v=1bef9897"></script>
-<script src="/static/js/05-melody-mix.js?v=4c729a7a"></script>
+<script src="/static/js/02-pitch-core.js?v=c3035b1a"></script>
+<script src="/static/js/03-player-lyrics.js?v=9f576122"></script>
+<script src="/static/js/04-take-review.js?v=b1fadae5"></script>
+<script src="/static/js/05-melody-mix.js?v=02ee9b04"></script>
+<script src="/static/js/echo-core.js?v=c22b1b07"></script>
+<script src="/static/js/05b-echo.js?v=fb3584b5"></script>
 <script src="/static/js/06-home-records.js?v=059c6740"></script>
-<script src="/static/js/07-teaching-boot.js?v=9f8e2200"></script>
-<script src="/static/js/08-modes-bridge.js?v=fbf89532"></script>
+<script src="/static/js/07-teaching-boot.js?v=630e9715"></script>
+<script src="/static/js/08-modes-bridge.js?v=f95ffe02"></script>
 <script src="/static/js/09-tour.js?v=686340ae"></script>
 <script src="/static/js/10-guitar-chords.js?v=dfec4e0e"></script>
 <script src="/static/js/11-mascot.js?v=e68d710a"></script>

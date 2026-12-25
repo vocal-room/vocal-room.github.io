@@ -287,7 +287,7 @@ function renderFit(){
   if (typeof syncSingMetaUI === 'function') syncSingMetaUI();
 }
 // 準備畫面固定一行：「戴耳機唱，分數才準」（新手 12-04：整個畫面沒有一句請戴耳機）；上次偵測到外放（3 天內）就變黃字。不擋任何操作
-// 第四批：「防錄伴奏」開關（瀏覽器麥克風的回音消除）直接搬進這一行，跟提示合成一個控制：同一顆按鈕，準備畫面在這裡、其他時候回音高條頂列（不會同時出現兩處）
+// 第四批：「防錄伴奏」開關直接搬進這一行，跟提示合成一個控制：同一顆按鈕，準備畫面在這裡、其他時候回音高條頂列（不會同時出現兩處）
 function renderEarTip(){
   const e = $('earTip'); if (!e) return;
   const sp = $('topSpeakerBtn');
@@ -308,7 +308,7 @@ function renderEarTip(){
     e.querySelectorAll(':scope > .ico, :scope > .etTxt').forEach(n => n.remove());
     const ic = ICO.node('headphone'); if (ic) e.insertBefore(ic, e.firstChild);
     const s = el('span', 'etTxt', txt); e.insertBefore(s, sp && sp.parentElement === e ? sp : null);
-    e.title = '防錄伴奏開：喇叭的音樂比較不會被麥克風錄進去（用喇叭外放時開）。戴耳機時關掉，你的聲音收得最原汁原味，分數最準。打開後聲音可能會斷斷續續。';
+    e.title = '戴耳機最準。用喇叭唱就打開防錄伴奏：音高線不會被喇叭的歌帶著跑；錄音不變。';
   }
 }
 // ---- 6. 外放提醒：開唱後、前奏時，麥克風音量跟著音樂一起變大＝音樂從喇叭出來 ----
@@ -321,7 +321,7 @@ function leakJudge(base, play){
 }
 function leakTick(now){
   const P = ktv.leakProbe; if (!P || !ktv.rec || ui.state !== 'singing' || ktv.paused || ui.leakMuted) return;
-  const r = st.rms || 0;
+  const r = st.micRms || 0;
   if (!ktv.playing){ if (!P.playT0) P.base.push(r); if (P.base.length > 120) P.base.shift(); return; }
   if (!P.playT0) P.playT0 = now;
   const lt = ltNow(), firstLine = ktv.times && ktv.times.length ? ktv.times[0] : 99, nextLine = ktv.times ? ktv.times.find(t => t > (lt == null ? -1 : lt)) : null;
@@ -335,7 +335,7 @@ function leakTick(now){
     if (g){
       const c = $('leakChip');
       ICO.set(c, 'headphone', '聽起來像喇叭外放：戴耳機較準（點此關閉本回提醒）');
-      c.hidden = false; c.style.cursor = 'pointer';
+      c.hidden = speakerOn(); c.style.cursor = 'pointer';   // 已經開防錄伴奏的人知道自己用喇叭
       c.onclick = () => { ui.leakMuted = true; c.hidden = true; };
       setTimeout(() => { c.hidden = true; }, 6000);
       sset('sing-mon-ok', false);   // 下次開耳返再問一次有沒有戴耳機
@@ -372,18 +372,16 @@ function syncMonUI(){
   $('optMonitor').checked = monitor.on;
   $('monVol').value = monVol(); $('monVolTxt').textContent = monVol();
 }
-// 開耳返＝你戴著耳機，不需要防錄伴奏（兩個一起開會互相打架）→ 自動關掉，關耳返時恢復
+// 跟防錄伴奏各管各的：那個只改音高線看的聲音，不碰耳返
 async function monitorSet(want, why){
   const note = $('monNote'), say = t => { note.textContent = t || ''; note.hidden = !t; };
   monitor.want = !!want;
   if (!want){
     monitorOff(); say(why);
-    if (sget('sing-mon-eco-v2', false)){ sset('sing-mon-eco-v2', false); if (!speakerOn()) await setSpeakerMode(true); }
     toast(why || '耳返已關閉', 9000, 'now'); return;
   }
   if (!(await start())){ monitor.want = false; syncMonUI(); say('麥克風還沒開，開了才能聽到自己。'); return; }
-  if (speakerOn()){ sset('sing-mon-eco-v2', true); await setSpeakerMode(false); }
-  if (!monitor.want) return;   // 等麥克風重開時又被關掉
+  if (!monitor.want) return;   // 等麥克風開的時候又被關掉
   if (!monitor.on && !monitorOn()){ await monitorSet(false, '麥克風沒開成功，耳返沒有打開。'); return; }
   say(''); toast('耳返已打開：耳機裡聽得到自己', 1800, 'now');
   try {
@@ -410,7 +408,7 @@ function monitorToggle(anchor){
 $('lmEarBtn').addEventListener('click', e => { e.stopPropagation(); monitorToggle(e.currentTarget); });
 $('monPop').addEventListener('click', e => e.stopPropagation());
 document.addEventListener('click', () => { $('monPop').hidden = true; });
-_onReady(() => { if (sget('sing-mon-eco-v2', false)){ sset('sing-mon-eco-v2', false); sset(SPEAKER_KEY, true); $('optSpeaker').checked = true; } syncMonUI(); });   // 上次開著耳返就關網頁：防錄伴奏恢復
+_onReady(syncMonUI);
 
 
 // =====================================================================

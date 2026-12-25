@@ -101,7 +101,7 @@ function micTrackLive(stream){
   const tr = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
   return tr.length > 0 && tr.some(t => t && t.readyState === 'live');
 }
-// 關掉舊的麥克風重開一次（跟切外放模式一樣的做法）
+// 關掉舊的麥克風重開一次
 async function reopenMic(){
   if (st.stream) stopTracks(st.stream.getTracks());
   for (const n of ['srcNode', 'hpNode', 'lpNode', 'analyser', 'micGain', 'recComp', 'recDest']){
@@ -240,7 +240,7 @@ function playTone(m, dur, opts){
   if (ctx.state === 'suspended'){ try { ctx.resume(); } catch(e){} }
   const now0 = ctx.currentTime;
   const g = ctx.createGain(); g.gain.setValueAtTime(0, now0);
-  g.connect(ctx.destination);
+  g.connect(ctx.destination); if (echo.mixIn) g.connect(echo.mixIn);   // 從喇叭出去的導唱也算進防錄伴奏的對照
   // 電鋼琴（Rhodes）逐音敲擊模式：專供「音名導唱」使用，支援 WebAudio 樣本級精準排程（opts.when），零爆音、準拍不飄
   if (dur === 'piano'){
     const t0 = (opts && typeof opts.when === 'number') ? Math.max(now0, opts.when) : now0;
@@ -372,45 +372,16 @@ function yin(buf, sr, thresh = 0.15, maxF = 1100){
 function isIOSDevice(){
   try { return /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch(e){ return false; }
 }
-// 防錄伴奏（回音消除）：所有人、所有裝置預設關（12-25：開著時聲音會斷斷續續，很多人不知道是它造成的）；自己打開才記住
+// 防錄伴奏：即時音高線不看喇叭的歌（作法在 05b-echo.js）；錄音永遠不處理。所有人、所有裝置預設關，自己打開才記住
 // v2：舊的 sing-speaker 不再讀，以前開著的人也一律回到關
 const SPEAKER_KEY = 'sing-speaker-v2';
 function speakerOn(){ return !!sget(SPEAKER_KEY, false); }
-async function setSpeakerMode(want){
+function setSpeakerMode(want){
   want = !!want;
-  sset(SPEAKER_KEY, want);
-  const box = $('optSpeaker'); if (box) box.checked = want;
-  if (want && (monitor.on || monitor.want)) monitorSet(false, '防錄伴奏打開了，耳返已自動關掉。');
-  const inTake = !!(ktv.rec || ui.state === 'singing');
-  const iosHint = (want && isIOSDevice()) ? '（iPhone 音樂也可能變小聲）' : '';
-  if (inTake){
-    let applied = false;
-    try {
-      const tr = st.stream && st.stream.getAudioTracks && st.stream.getAudioTracks()[0];
-      if (tr && typeof tr.applyConstraints === 'function'){
-        await tr.applyConstraints({ echoCancellation: want });
-        const got = tr.getSettings ? tr.getSettings() : {};
-        applied = (got.echoCancellation === undefined) ? true : (!!got.echoCancellation === want);
-      }
-    } catch(e){ applied = false; }
-    if (applied){
-      st.speakerOn = want;
-      const chip = $('micChip');
-      if (chip && st.started){ ICO.set(chip, 'mic', ''); chip.title = st.speakerOn ? '麥克風已開啟（防錄伴奏模式，點擊關閉）' : '麥克風已開啟（點擊關閉）'; }
-      syncSingMicUI();
-    }
-    renderTransport();
-    syncTopSpeakerBtn();
-    toast(applied ? ('防錄伴奏已' + (want ? '開啟' : '關閉') + iosHint) : '已切換，下次開始練唱生效', 2500, 'now');
-    return true;
-  }
-  if (st.started && st.stream){
-    await reopenMic();
-  }
-  if (ui.state === 'ready' || ui.state === 'singing') renderTransport();
-  syncTopSpeakerBtn();
-  toast(want ? ('防錄伴奏已開啟，聲音若斷斷續續請關掉' + iosHint) : '防錄伴奏已關閉：聲音最完整，建議戴耳機', 2500, 'now');
-  return true;
+  sset(SPEAKER_KEY, want); echo.slow = false;   // 重開一次就再試一次跑不跑得動
+  $('optSpeaker').checked = want;
+  syncTopSpeakerBtn(); renderEarTip(); echoTick();
+  toast(want ? '防錄伴奏已開啟：音高線不看喇叭的歌，錄音不變' : '防錄伴奏已關閉', 2500, 'now');
 }
 function syncTopSpeakerBtn(){
   const b = $('topSpeakerBtn');
@@ -418,7 +389,7 @@ function syncTopSpeakerBtn(){
   const spOn = speakerOn();
   b.classList.toggle('on', spOn);
   b.setAttribute('aria-pressed', spOn ? 'true' : 'false');
-  b.title = spOn ? '防錄伴奏開著：聲音斷斷續續或音樂變小聲時，點這裡關掉' : '防錄伴奏關著（建議）：用喇叭唱、伴奏被錄進去時才開，聲音可能會斷斷續續';
+  b.title = echoTitle();
   b.textContent = '';
   const ic = ICO.node('shield');
   if (ic) b.appendChild(ic);
@@ -452,7 +423,7 @@ function syncSingMicUI(){
     ICO.set(btn, st.started ? 'mic' : 'micOff', '麥克風'); btn.append(el('span', 'swSt', st.started ? '：開' : '：關'));
   }
   btn.title = st.started
-    ? (st.speakerOn ? '麥克風已開啟（防錄伴奏模式，點擊關閉）' : '麥克風已開啟（點擊關閉）')
+    ? '麥克風已開啟（點擊關閉）'
     : (isErr ? '麥克風被封鎖（點擊檢視原因）' : '麥克風未開（點擊開啟，即可即時顯示音高線）');
 }
 function stopMic(opts){
@@ -477,33 +448,13 @@ function stopMic(opts){
   syncSingMicUI();
   if (!(opts && opts.silent)) toast('已關閉麥克風', 1400, 'now');
 }
-async function syncMicEco(activeSing){
-  if (isIOSDevice() || !st.started || !st.stream) return;
-  const wantActive = activeSing != null
-    ? !!activeSing
-    : !!(ktv.rec || ui.state === 'singing' || ui.state === 'drill' || (!ui.other && !isPureListenMode() && ui.state === 'ready'));
-  const want = !!(speakerOn() && wantActive);
-  const tr = st.stream.getAudioTracks && st.stream.getAudioTracks()[0];
-  if (!tr || typeof tr.applyConstraints !== 'function') return;
-  try {
-    const cur = tr.getSettings ? tr.getSettings().echoCancellation : undefined;
-    if (cur === want) return;
-    await tr.applyConstraints({ echoCancellation: want });
-    st.speakerOn = want;
-  } catch(e){}
-}
 async function openMic(){
   const chip = $('micChip');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ chip.className='chip err'; ICO.set(chip, 'mic', '瀏覽器不支援'); syncSingMicUI(); showMicErr('這個瀏覽器不能用麥克風，請用 Chrome 或 Edge。'); return false; }
   try{
     const ctx = ensureCtx();
-    // 防錄到音樂（回音消除）：只要在練唱頁／練唱分頁／錄音／單句練習且開著防錄伴奏，就立刻啟用回音消除避免外放伴奏灌入造成音高亂飄；只有純聽歌或逛歌單時才暫關保高音質
-    const speaker = speakerOn();
-    const activeSing = !!(ktv.rec || ui.state === 'singing' || ui.state === 'drill' || (!ui.other && !isPureListenMode() && ui.state === 'ready'));
-    const initEco = isIOSDevice() ? speaker : !!(speaker && activeSing);
-    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:initEco,noiseSuppression:false,autoGainControl:false}});
-    const tr = stream.getAudioTracks()[0], got = tr && tr.getSettings ? tr.getSettings() : {};
-    st.speakerOn = initEco && got.echoCancellation !== false;
+    // 瀏覽器的回音消除永遠不開：它會把你的聲音切得斷斷續續（防錄伴奏另外做，見 05b-echo.js）
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const src = ctx.createMediaStreamSource(stream);
     // 人聲帶通濾波（80Hz–2600Hz，僅接分析器不改動錄音原檔）：切掉低頻電扇／桌震與 3kHz+ 齒音雜訊，同時保留高音假音泛音
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 80; hp.Q.value = 0.7;
@@ -524,11 +475,10 @@ async function openMic(){
     }
     st.srcNode = src; st.hpNode = hp; st.lpNode = lp;
     st.stream=stream; st.analyser=an; st.buf=new Float32Array(an.fftSize); st.started=true; st.startTs=performance.now();
-    chip.className='chip topIcoBtn mHideTop on'; ICO.set(chip, 'mic', ''); chip.title = st.speakerOn ? '麥克風已開啟（防錄伴奏模式，點擊關閉）' : '麥克風已開啟（點擊關閉）'; syncSingMicUI(); showMicErr(null);
-    if (initEco && !st.speakerOn) toast('這個瀏覽器沒有開啟回音消除，外放模式沒有作用。', 7000);
+    chip.className='chip topIcoBtn mHideTop on'; ICO.set(chip, 'mic', ''); chip.title = '麥克風已開啟（點擊關閉）'; syncSingMicUI(); showMicErr(null);
     if (st.mode==='match') newTarget(true);
-    if (monitor.want && !st.speakerOn) monitorOn(); else if (monitor.on) monitorOff();
-    if (!st.looping){ st.looping = true; requestAnimationFrame(loop); }   // 重開麥克風（切外放模式）時不要多跑一個迴圈
+    if (monitor.want) monitorOn();
+    if (!st.looping){ st.looping = true; requestAnimationFrame(loop); }   // 重開麥克風時不要多跑一個迴圈
     if (ui.state === 'ready'){ $('rdYou').textContent = ''; $('laneStartTip').hidden = true; }
     return true;
   }catch(e){
@@ -543,6 +493,13 @@ function setHint(t,c){ const h=$('hint'); h.textContent=t; h.className='hint '+(
 function setNeedle(err){ st.disp = st.disp==null ? err : st.disp*0.8 + err*0.2; const x = Math.max(-100, Math.min(100, st.disp)); $('needle').style.left = (50 + x/2)+'%'; }
 function nearestRef(midi){ const near = Math.round(midi); let best=near, bd=99; for (let m=near-2; m<=near+2; m++){ if(inScale(m) && Math.abs(midi-m)<bd){ bd=Math.abs(midi-m); best=m; } } return best; }
 
+// 現在有沒有地方要看你的音高（音高條、錄音、練一句、對音練習、測音域）
+function micWatching(){
+  const vis = id => !!($(id) && !$(id).hidden);
+  return !!(ktv.rec || ui.state === 'singing' || ui.state === 'drill' || vis('other') || vis('rangeModal') || ktv.leakProbe || (!ui.other && !isPureListenMode() && ui.state === 'ready'));
+}
+// 音高線比音樂晚多少：麥克風本身＋防錄伴奏運算的時間（錄音沒有經過運算，照舊只看 ui.lat）
+function micLag(){ return (isFinite(ui.lat) ? ui.lat : 0) + (st.echoLate || 0); }
 let lastLoop = 0, lastLoopRun = 0;
 function loop(now){
   if (!st.looping) return;
@@ -561,13 +518,13 @@ function loopBody(now){
   lastLoopRun = now;
   const an = st.analyser; if(!an) return;
   const otherVis = !!($('other') && !$('other').hidden);
-  const rangeVis = !!($('rangeModal') && !$('rangeModal').hidden);
-  const listenNow = isPureListenMode();
   // 減法優化：在歌單／紀錄／AI素材／純聽歌（非練唱分頁）且未錄音、未測音域、未開對音練習時，直接跳過 60fps YIN 運算與隱藏畫布重繪
-  const needPitch = !!(ktv.rec || ui.state === 'singing' || ui.state === 'drill' || otherVis || rangeVis || ktv.leakProbe || (!ui.other && !listenNow && ui.state === 'ready'));
-  if (!needPitch){ st.rms = 0; st.midi = null; lastLoop = now; return; }
+  if (!micWatching()){ st.rms = 0; st.midi = null; lastLoop = now; return; }
   an.getFloatTimeDomainData(st.buf);
-  let rms=0; for (let i=0;i<st.buf.length;i++) rms+=st.buf[i]*st.buf[i]; rms=Math.sqrt(rms/st.buf.length);
+  const loud = b => { let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); };
+  // 麥克風有沒有聲音、是不是外放看原本的聲音；音高看扣掉喇叭聲的那一份（防錄伴奏有在作用才有）
+  const micRms = st.micRms = loud(st.buf), clean = echoBuf(), buf = clean || st.buf, rms = clean ? loud(clean) : micRms;
+  st.echoLate = clean ? .056 : 0;   // 運算 49 毫秒＋湊滿一塊＋傳遞，實測平均 56
   if (otherVis) $('lvl').style.width = Math.min(100, Math.max(0, (20*Math.log10(rms+1e-6)+60)/50*100))+'%';
   let midi=null;
   st.rms = rms;
@@ -575,7 +532,7 @@ function loopBody(now){
   // 14A：錄音中連續 10 秒麥克風完全靜音（或音軌斷線 1.2 秒）立即警告，避免背景白唱一整首
   if (ktv.rec && !ktv.paused){
     const dead = !micTrackLive(st.stream);
-    if (rms >= 0.0012 && !dead){
+    if (micRms >= 0.0012 && !dead){
       ktv.micSilentSince = 0;
       if (ktv.micSilentWarn){ ktv.micSilentWarn = false; if (typeof syncDesktopLyrics === 'function') syncDesktopLyrics(true); }
     } else {
@@ -594,14 +551,13 @@ function loopBody(now){
   const muted = now < st.mutedUntil;
   const fr = st.mode === 'ktv' ? frameInfo() : null;
   // 依音量＋頻段動態把關：明確大聲歌聲（rms > 0.015）或高音假音（>=370Hz）不因換字瞬間 conf=0.64~0.73 而無故斷線；小聲才用高門檻擋背景雜音
-  const hiSens = !speakerOn();
-  const rmsGate = hiSens ? 0.0025 : 0.0032, rmsMid = hiSens ? 0.0038 : 0.0055, maxF = 1400;
+  const rmsGate = 0.0025, rmsMid = 0.0038, maxF = 1400;
   if (rms > rmsGate){
-    const r = yin(st.buf, st.ctx.sampleRate, 0.35, maxF);
+    const r = yin(buf, st.ctx.sampleRate, 0.35, maxF);
     if (r && r.f > 70 && r.f < maxF){
-      const isUltra = r.f > 780, isHi = r.f >= 370 && !isUltra, loud = rms > 0.015;
-      // >780Hz（G5 以上）多半是咬字齒音／吸氣嘶聲，需極高信心度 0.88 才放行；370–780Hz 高音假音用 0.70 兼顧靈敏與防雜音
-      const needConf = isUltra ? 0.88 : (isHi ? (hiSens ? 0.68 : 0.72) : (loud ? 0.64 : (hiSens ? 0.70 : 0.74)));
+      const isUltra = r.f > 780, isHi = r.f >= 370 && !isUltra;
+      // >780Hz（G5 以上）多半是咬字齒音／吸氣嘶聲，需極高信心度 0.88 才放行；370–780Hz 高音假音用 0.68 兼顧靈敏與防雜音
+      const needConf = isUltra ? 0.88 : isHi ? 0.68 : rms > 0.015 ? 0.64 : 0.70;
       const rmsOk = isHi ? (rms > rmsGate) : (rms > rmsMid);
       if (rmsOk && r.conf > needConf) midi = f2m(r.f);
     }
@@ -742,10 +698,10 @@ setInterval(() => {
   if (n - PerfSched.lastRun > 150) laneTick(n);
 }, 150);   // 僅錄音／演唱切背景時補刷，平時零空轉
 
-// Which line and word the sound measured right now belongs to. The pitch is ui.lat behind the music, so it is placed at lyric time minus ui.lat.
+// Which line and word the sound measured right now belongs to. The pitch is micLag() behind the music, so it is placed at lyric time minus micLag().
 function frameInfo(){
   const d = ui.state === 'drill' ? ktv.drill : null;
-  const lt = ltNow(), flt = lt == null ? null : lt - ui.lat;
+  const lt = ltNow(), flt = lt == null ? null : lt - micLag();
   const timed = !!(ktv.times && !ktv.solo);
   let k = -1, w = -1;
   if (!timed) k = ui.state === 'singing' ? Math.max(0, ktv.i) : ktv.sing;   // lyrics without timing: the line on screen (moves on after a pause)

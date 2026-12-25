@@ -2249,7 +2249,7 @@ function ktvTick(){
   const pv = ui.pendingVerdict;
   if (pv && ui.state === 'singing'){
     const open = st.run && st.run.lastK === pv.k;
-    if ((!open && lt - ui.lat > lineEnd(pv.k) + 0.15) || nowMs - pv.t > 2500){ ui.pendingVerdict = null; showVerdict(pv.k); }
+    if ((!open && lt - micLag() > lineEnd(pv.k) + 0.15) || nowMs - pv.t > 2500){ ui.pendingVerdict = null; showVerdict(pv.k); }
   }
   // count-in dots before a line after a long gap; intro / interlude countdown
   let hint = '';
