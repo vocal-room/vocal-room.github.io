@@ -1501,11 +1501,6 @@ function guitarStrumChord(midis, opts) {
     return ((kp % 12) + 12) % 12;
   }
   const OPEN_DOM7_PCS = new Set([0, 2, 4, 7, 9, 11]); // C7, D7, E7, G7, A7, B7 皆為極好按開放指法
-  const FUNC_DIATONIC_SIMPLE = new Set(['0:', '0:7', '1:', '2:m', '2:', '2:7', '3:', '4:m', '4:', '4:7', '5:', '5:m', '7:', '7:7', '7:m', '8:', '9:m', '9:', '9:7', '10:', '10:7']);
-  const SIMPLE_DEG_MAP = [
-    [0, ''], [2, 'm'], [2, 'm'], [4, 'm'], [4, 'm'], [5, ''],
-    [7, ''], [7, ''], [9, 'm'], [9, 'm'], [10, ''], [7, ''],
-  ];
   function chordAt(seg, ks, capo, simple, playKeyPc) {
     const sounding = ((seg.r + ks) % 12 + 120) % 12;
     let shapePc = ((sounding - capo) % 12 + 120) % 12;
@@ -1522,16 +1517,10 @@ function guitarStrumChord(midis, opts) {
         shapePc = bShpSimp;
         q = OPEN_DOM7_PCS.has(shapePc) ? '7' : 'sus4';
       } else {
-        // 簡易模式：保留真實調內進行、轉調與開放副屬七和弦（如 B7/E7/G7/A7），僅簡化花俏七/掛留與過濾極端調外雜訊
+        // 簡易模式只換成好按的種類，根音和大小調一定照原本的：以前把不在調上的和弦換成別的根音，彈出來跟錄音合不起來
         if (q === 'maj7' || q === 'sus4') q = '';
         else if (q === 'm7') q = 'm';
         else if (q === '7' && !OPEN_DOM7_PCS.has(shapePc)) q = '';
-        const deg = ((shapePc - effPlayKeyPc) % 12 + 12) % 12;
-        if (!FUNC_DIATONIC_SIMPLE.has(deg + ':' + q)) {
-          const mapped = SIMPLE_DEG_MAP[deg];
-          shapePc = (effPlayKeyPc + mapped[0]) % 12;
-          q = mapped[1];
-        }
       }
     } else if (seg.b != null && isFinite(seg.b)) {
       const bShp = ((seg.b + ks - capo) % 12 + 120) % 12;
@@ -4839,6 +4828,7 @@ function guitarStrumChord(midis, opts) {
     setCapo: c => { gSt.capo = Math.max(0, Math.min(11, c | 0)); renderHost(); },
     setSimple: on => { gSt.simple = !!on; renderHost(); },
     recommendCapo,
+    chordAt,
     renderChordSvg,
     renderMiniChordSvg,
     getVoicing,
