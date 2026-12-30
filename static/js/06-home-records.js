@@ -6455,7 +6455,7 @@ $('brand').onclick = () => {
 $('homeBtn').onclick = goPickSong;
 if ($('navBackBtn')) $('navBackBtn').onclick = () => {
   if (ktv.rec || ui.state === 'singing') return;
-  if (ui.other){ closeOther(); return; }
+  if (ui.other){ if (!$('mvListView').hidden) leaveMvList(); else closeOther(); return; }
   if (ui.state === 'drill'){ exitDrill(); return; }
   if (ui.state === 'review'){ backToThisSong(); return; }
   if (ui.state !== 'empty'){
@@ -6885,7 +6885,7 @@ function openMvList(){
   if (ktv.rec || ktv.beginning) return;
   closeFloats(); stopPlayback(); stopTracks(cancelQuick()); if (ui.state === 'drill') exitDrill();
   ui.other = true; $('app').classList.add('other'); placeSearch(ui.state);
-  hideAllViews();
+  hideAllViews(); ui.mvFromHist = false;
   $('mvListView').hidden = false; syncNavAriaPressed(); renderTitle();
   if (typeof saveTabCur === 'function') saveTabCur();
   if (typeof syncListenStage === 'function') syncListenStage();
@@ -6893,7 +6893,14 @@ function openMvList(){
   loadMvList();
 }
 if ($('kMvTop')) $('kMvTop').onclick = () => { if (ui.other && !$('mvListView').hidden){ closeOther(); return; } if (ui.other) closeOther(); openMvList(); };
-if ($('mvListBack')) $('mvListBack').onclick = () => closeOther();
+// 從練習紀錄進來的，按返回要回到練習紀錄（同一首歌），不是跳回首頁
+function leaveMvList(){
+  const back = ui.mvFromHist; ui.mvFromHist = false;
+  closeOther();
+  if (back) openHist(ui.histSong);
+}
+if ($('mvListBack')) $('mvListBack').onclick = leaveMvList;
+if ($('histAiBtn')) $('histAiBtn').onclick = () => { openMvList(); ui.mvFromHist = !$('mvListView').hidden; };
 $('histBack').onclick=()=>{ closeOther(); };
 $('plBtn').onclick=()=>openPl();
 if ($('homeRangeToggle')) $('homeRangeToggle').onclick = () => toggleHomeRange();
