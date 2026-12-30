@@ -858,6 +858,7 @@ function renderAppSidebar(){
     ['navGoHome', onHomeMain],
     ['navGoStage', onStage],
     ['navGoHist', onHist],
+    ['navGoMv', tv === 'mv'],
     ['navGoExplore', onHomeExplore],
     ['navGoPlMgr', onPl]
   ];
@@ -1021,6 +1022,13 @@ function renderAppSidebar(){
       if (ui.other && $('histView') && !$('histView').hidden) return;
       if ($('kHist')) $('kHist').click();
       else if (typeof openHist === 'function') openHist('');
+    };
+    const mvBtn = $('navGoMv');
+    if (mvBtn) mvBtn.onclick = () => {
+      if (ktv.rec || ktv.beginning){ toast('錄音中，先按「結束」再看 AI 聲音訓練', 2400, 'now'); return; }
+      if (currentTopView() === 'mv') return;
+      if (ui.other) closeOther(true);
+      openMvList();
     };
     const expBtn = $('navGoExplore');
     if (expBtn) expBtn.onclick = () => {
